@@ -8,6 +8,13 @@ namespace Mokra {
         public Transform dropPoint;
         int progress;
         float next;
+        public MokraPlayer player;
+        void Update(){
+            if(!player)return;
+            bool near=Vector3.Distance(player.transform.position,transform.position)<2;
+            if(near&&Input.GetKeyDown(KeyCode.M))Mine();
+        }
+        void OnTriggerEnter(Collider c){if(c.GetComponentInParent<MokraPlayer>())Mine();}
         public void Mine(){
             if(Time.time<next||!reward)return;
             next=Time.time+cooldown;
