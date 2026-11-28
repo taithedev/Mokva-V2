@@ -130,13 +130,13 @@ namespace Mokra {
                         float h=(i+1)*.2f;
                         Part("Tread",x,h*.5f,-8.75f+i*.5f,3.2f,h,.5f);
                     }
-                    Part("Tread",x,3.08f,4,4,.24f,18);
+                    Part("Tread",x,3.08f,5.25f,4,.24f,12.5f);
                     for(int z=0;z<=10;z+=5) {
                         Part("Steel",x+side*1.8f,1.48f,z,.25f,2.96f,.25f);
                         Beam(new Vector3(x+side*1.8f,.4f,z),new Vector3(x-side*1.8f,2.96f,z),.17f);
                     }
-                    Guard(new Vector3(x+side*2,3.2f,-5),new Vector3(x+side*2,3.2f,10));
-                    Guard(new Vector3(x-side*2,3.2f,-1),new Vector3(x-side*2,3.2f,8));
+                    Guard(new Vector3(x+side*2,3.2f,-1),new Vector3(x+side*2,3.2f,11.5f));
+                    Guard(new Vector3(x-side*2,3.2f,-1),new Vector3(x-side*2,3.2f,8.5f));
                     Spawn(x,3.55f,5);
                     Lamp(x,5.7f,5,9,2.1f);
                 }
