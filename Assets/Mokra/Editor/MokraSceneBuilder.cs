@@ -29,6 +29,7 @@ namespace Mokra {
             var body=player.AddComponent<CapsuleCollider>();body.height=1.7f;body.center=new Vector3(0,.85f,0);body.radius=.28f;
             player.AddComponent<Rigidbody>();
             var p=player.AddComponent<MokraPlayer>();p.handSurfaces=1;
+            player.AddComponent<MokraComfort>();player.AddComponent<MokraRecovery>();
             p.head=Child(player,"Head",new Vector3(0,1.6f,0));p.head.gameObject.AddComponent<Camera>();p.head.gameObject.AddComponent<AudioListener>();p.head.gameObject.tag="MainCamera";
             p.leftHand=Child(player,"Left Hand",new Vector3(-.3f,1.05f,.45f));
             p.rightHand=Child(player,"Right Hand",new Vector3(.3f,1.05f,.45f));
@@ -38,7 +39,8 @@ namespace Mokra {
             round.scrapPrefabs=new[]{MakeScrap("Common",20,Color.gray),MakeScrap("Rare",45,new Color(.25f,.65f,.9f)),MakeScrap("Legendary",80,new Color(.9f,.65f,.15f))};
             round.spawnPoints=new[]{Point("Scrap A",new Vector3(-7.7f,1.05f,-7.4f)),Point("Scrap B",new Vector3(-4,.6f,4)),Point("Scrap C",new Vector3(7,.6f,6)),Point("Scrap D",new Vector3(9,.6f,-4)),Point("Scrap E",new Vector3(-8,.6f,7)),Point("Warehouse Scrap",new Vector3(-35,.6f,25)),Point("Service Scrap",new Vector3(35,.6f,25)),Point("Shop Scrap",new Vector3(35,.6f,-25))};
             var spawns=new System.Collections.Generic.List<Transform>(round.spawnPoints);spawns.AddRange(expansion);round.spawnPoints=spawns.ToArray();
-            round.roundLength=420;round.scoreGoal=200;
+            round.roundLength=420;round.scoreGoal=200;round.mode=MokraRound.Mode.Explore;
+            AddSupply(round,new Vector3(-8,0,-8));AddSupply(round,new Vector3(36,0,27));AddSupply(round,new Vector3(-76,0,0));AddSupply(round,new Vector3(76,0,0));AddSupply(round,new Vector3(0,0,-58));
             var extraction=Cube("Extraction",new Vector3(-8,.75f,-10),new Vector3(3,1.5f,2),new Color(.15f,.8f,.4f));extraction.GetComponent<Collider>().isTrigger=true;extraction.GetComponent<Renderer>().enabled=false;extraction.AddComponent<ExtractionZone>().round=round;
             var extractFrame=Cube("Extraction Threshold",new Vector3(-8,.035f,-9),new Vector3(3,.07f,.18f),Color.gray);extractFrame.GetComponent<Collider>().enabled=false;
             var water=Cube("Water",new Vector3(0,.15f,7),new Vector3(6,.3f,5),new Color(.12f,.35f,.65f));water.GetComponent<Collider>().isTrigger=true;water.AddComponent<SplashZone>();
@@ -99,6 +101,12 @@ namespace Mokra {
             EditorSceneManager.SaveScene(scene);
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(scene.path,true)};
             AssetDatabase.SaveAssets();
+        }
+        static void AddSupply(MokraRound round,Vector3 position) {
+            var root=new GameObject("Supply Checkpoint");root.transform.position=position;
+            var trigger=root.AddComponent<BoxCollider>();trigger.isTrigger=true;trigger.center=Vector3.up;trigger.size=new Vector3(3,2,3);
+            var station=root.AddComponent<MokraSupplyZone>();station.round=round;
+            station.respawn=Child(root,"Recovery Position",new Vector3(0,.08f,0));
         }
         internal static void ConfigurePoint(Light light,float range,float intensity,Color color) {
             light.type=LightType.Point;light.lightmapBakeType=LightmapBakeType.Mixed;
