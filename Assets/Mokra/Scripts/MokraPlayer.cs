@@ -141,6 +141,11 @@ namespace Mokra {
             }
             last=local;had=true;
         }
+        public ScrapItem GetHeld(bool left) => left ? heldL : heldR;
+        public void ClearConsumedHands() {
+            if(!heldL || heldL.sold)heldL=null;
+            if(!heldR || heldR.sold)heldR=null;
+        }
         public void SellHeld(MokraRound round) {
             if(!round) return;
             if(heldL) {round.Sell(heldL);if(heldL.sold) heldL=null;}
