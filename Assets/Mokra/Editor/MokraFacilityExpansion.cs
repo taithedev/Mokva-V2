@@ -16,7 +16,7 @@ namespace Mokra {
                 var zone=new GameObject(name).transform;zone.SetParent(root,false);return zone;
             }
             GameObject Part(Transform parent,string material,Vector3 p,Vector3 size,bool solid=true) {
-                Color tint=material=="Paint"?Paint:material=="Hazard"?Amber:material=="Concrete"?Concrete:Steel;
+                Color tint=material=="Paint"?Paint:material=="Hazard"?Amber:material=="Concrete"?Concrete:material=="Lamp"?Color.white:Steel;
                 var go=MokraSceneBuilder.Cube("Expansion "+material,p,size,tint);
                 go.transform.SetParent(parent,true);
                 GameObjectUtility.SetStaticEditorFlags(go,StaticEditorFlags.BatchingStatic|StaticEditorFlags.ContributeGI);
@@ -114,6 +114,26 @@ namespace Mokra {
             Part(course,"Steel",new Vector3(-55,3.35f,-44.55f),new Vector3(12,.8f,.12f));
             Spawn(course,new Vector3(-55,3.18f,-46));
             Lamp(course,new Vector3(-52,3.85f,-55),new Color(.85f,1,.85f));
+            var routes=Zone("Transfer Corridors");
+            for(int side=-1;side<=1;side+=2) {
+                for(int x=24;x<=54;x+=10) {
+                    Part(routes,"Trim",new Vector3(side*x,.025f,0),new Vector3(9.8f,.05f,.16f),false);
+                    Part(routes,"Trim",new Vector3(side*x,.025f,4),new Vector3(9.8f,.05f,.16f),false);
+                }
+                for(int z=-34;z<=34;z+=12) {
+                    Part(routes,"Hazard",new Vector3(side*59,.02f,z),new Vector3(.3f,.04f,3),false);
+                }
+            }
+            var loading=Zone("South East Loading Depot");
+            Room(loading,58,-53,28,30);
+            for(int z=-62;z<=-44;z+=9) {
+                Part(loading,"Steel",new Vector3(66,.25f,z),new Vector3(4,.5f,5));
+                Part(loading,"Paint",new Vector3(66,1.45f,z),new Vector3(3.6f,1.9f,4.4f));
+                Part(loading,"Steel",new Vector3(66,2.46f,z),new Vector3(3.9f,.12f,4.7f));
+                Spawn(loading,new Vector3(53,.25f,z));
+            }
+            Lamp(loading,new Vector3(58,3.8f,-60),new Color(1,.9f,.75f));
+            Lamp(loading,new Vector3(58,3.8f,-46),new Color(1,.9f,.75f));
             return spawns.ToArray();
         }
     }
