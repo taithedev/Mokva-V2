@@ -67,6 +67,7 @@ namespace Mokra {
                 if(locomotion)locomotion.enabled=false;
                 TrackingReady=false;hadL=hadR=false;
                 if(Input.GetKeyDown(KeyCode.Space))jump=true;
+                Drop(ref heldR,Vector3.zero);
                 return;
             }
             bool h=Track(XRNode.Head,head,out _);
@@ -78,6 +79,7 @@ namespace Mokra {
                 locomotion.enabled=ready;
             }
             if(!ready&&TrackingReady){rb.velocity=Vector3.zero;hadL=hadR=false;}
+            if(!ready){velL=velR=Vector3.zero;}
             TrackingReady=ready;
             SampleHand(leftHand,leftTracked,ref lastL,ref hadL,ref velL);
             SampleHand(rightHand,rightTracked,ref lastR,ref hadR,ref velR);
@@ -96,6 +98,9 @@ namespace Mokra {
             if(device.TryGetFeatureValue(CommonUsages.isTracked,out bool tracked)&&!tracked)return false;
             if(!device.TryGetFeatureValue(CommonUsages.devicePosition,out Vector3 p)||!Finite(p.x)||!Finite(p.y)||!Finite(p.z))return false;
             if(!device.TryGetFeatureValue(CommonUsages.deviceRotation,out Quaternion q)||!Finite(q.x)||!Finite(q.y)||!Finite(q.z)||!Finite(q.w))return false;
+            float norm=q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w;
+            if(norm<.5f||norm>1.5f||p.sqrMagnitude>100f)return false;
+            float inv=1f/Mathf.Sqrt(norm);q=new Quaternion(q.x*inv,q.y*inv,q.z*inv,q.w*inv);
             target.localPosition=p;target.localRotation=q;
             device.TryGetFeatureValue(CommonUsages.gripButton,out grip);return true;
         }
@@ -111,6 +116,7 @@ namespace Mokra {
         void HandleGrab(Transform hand,bool grip,Vector3 velocity,ref ScrapItem item,bool left) {
             if(!hand)return;
             if(!grip){Drop(ref item,velocity+rb.velocity);return;}
+            if(item&&item.sold)item=null;
             if(item)return;
             ScrapItem nearest=null;float distance=grabRadius*grabRadius;
             int count=Physics.OverlapSphereNonAlloc(hand.position,grabRadius,grabHits,~0,QueryTriggerInteraction.Ignore);
