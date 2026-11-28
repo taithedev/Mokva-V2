@@ -21,8 +21,6 @@ namespace Mokra {
                 for(int z=-42;z<=42;z+=12) NavStatic(Cube("Wall",new Vector3(side*60,2.1f,z),new Vector3(.5f,4.2f,12),Color.gray));
                 for(int x=-54;x<=54;x+=12) NavStatic(Cube("Wall",new Vector3(x,2.1f,side*48),new Vector3(12,4.2f,.5f),Color.gray));
             }
-            NavStatic(Cube("Divider",new Vector3(0,1,-2),new Vector3(8,2,.5f),new Color(.22f,.23f,.26f)));
-            NavStatic(Cube("Divider",new Vector3(4,1,4),new Vector3(.5f,2,6),new Color(.22f,.23f,.26f)));
             var fixtures=new System.Collections.Generic.List<Light>();
             var stations=BuildIndustrial(fixtures);
             var player=new GameObject("Player");
@@ -33,11 +31,10 @@ namespace Mokra {
             p.head=Child(player,"Head",new Vector3(0,1.6f,0));p.head.gameObject.AddComponent<Camera>();p.head.gameObject.AddComponent<AudioListener>();p.head.gameObject.tag="MainCamera";
             p.leftHand=Child(player,"Left Hand",new Vector3(-.3f,1.05f,.45f));
             p.rightHand=Child(player,"Right Hand",new Vector3(.3f,1.05f,.45f));
-            var monster=GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            monster.name="AI";monster.transform.position=new Vector3(8,.05f,8);
-            Object.DestroyImmediate(monster.GetComponent<Collider>());
+            var monster=new GameObject("Facility Creature");monster.transform.position=new Vector3(8,.05f,8);
+            AttachCreatureModel(monster);
             var agent=monster.AddComponent<NavMeshAgent>();agent.radius=.35f;agent.height=2;agent.baseOffset=0;
-            var ai=monster.AddComponent<MonsterBrain>();ai.target=player.transform;ai.eyes=Child(monster,"Eyes",new Vector3(0,1,.35f));
+            var ai=monster.AddComponent<MonsterBrain>();ai.target=player.transform;ai.eyes=Child(monster,"Eyes",new Vector3(0,1.25f,.35f));
             ai.patrol=new[]{Point("Patrol A",new Vector3(8,0,8)),Point("Patrol B",new Vector3(-8,0,8)),Point("Patrol C",new Vector3(8,0,-8)),Point("Patrol D",new Vector3(-8,0,-4)),Point("Warehouse",new Vector3(-35,0,25)),Point("Service",new Vector3(35,0,25)),Point("Shop",new Vector3(35,0,-25))};
             var round=new GameObject("Round").AddComponent<MokraRound>();round.player=p;round.monster=ai;ai.round=round;
             round.stations=stations;foreach(var station in stations)station.round=round;
@@ -45,7 +42,7 @@ namespace Mokra {
             round.scrapPrefabs=new[]{MakeScrap("Common",20,Color.gray),MakeScrap("Rare",45,new Color(.25f,.65f,.9f)),MakeScrap("Legendary",80,new Color(.9f,.65f,.15f))};
             round.spawnPoints=new[]{Point("Scrap A",new Vector3(-7.7f,1.05f,-7.4f)),Point("Scrap B",new Vector3(-4,.6f,4)),Point("Scrap C",new Vector3(7,.6f,6)),Point("Scrap D",new Vector3(9,.6f,-4)),Point("Scrap E",new Vector3(-8,.6f,7)),Point("Warehouse Scrap",new Vector3(-35,.6f,25)),Point("Service Scrap",new Vector3(35,.6f,25)),Point("Shop Scrap",new Vector3(35,.6f,-25))};
             var extraction=Cube("Extraction",new Vector3(-8,.75f,-10),new Vector3(3,1.5f,2),new Color(.15f,.8f,.4f));extraction.GetComponent<Collider>().isTrigger=true;extraction.GetComponent<Renderer>().enabled=false;extraction.AddComponent<ExtractionZone>().round=round;
-            Cube("Extraction Marker",new Vector3(-8,.025f,-10),new Vector3(3,.05f,2),new Color(.15f,.8f,.4f)).GetComponent<Collider>().enabled=false;
+            var extractFrame=Cube("Extraction Threshold",new Vector3(-8,.035f,-9),new Vector3(3,.07f,.18f),Color.gray);extractFrame.GetComponent<Collider>().enabled=false;
             var water=Cube("Water",new Vector3(0,.15f,7),new Vector3(6,.3f,5),new Color(.12f,.35f,.65f));water.GetComponent<Collider>().isTrigger=true;water.AddComponent<SplashZone>();
             var course=new GameObject("Survival Course").AddComponent<SurvivalCourse>();
             course.round=round;round.survival=course;
@@ -75,21 +72,17 @@ namespace Mokra {
             reader.GetComponent<Collider>().isTrigger=true;
             var access=reader.AddComponent<MokraAccess>();access.reader=true;access.door=door;access.status=reader.GetComponent<Renderer>();round.access=new[]{pickup,access};
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight=new Color(.32f,.33f,.35f);
+            RenderSettings.ambientLight=new Color(.19f,.20f,.22f);
             RenderSettings.fog=false;
-            var light=new GameObject("Light").AddComponent<Light>();light.type=LightType.Directional;light.intensity=.08f;light.transform.rotation=Quaternion.Euler(50,-30,0);
-            for(int x=-8;x<=8;x+=8)for(int z=-8;z<=8;z+=8){
-                var lamp=new GameObject("Hall Light").AddComponent<Light>();lamp.transform.position=new Vector3(x,2.65f,z);
-                ConfigurePoint(lamp,9,2.1f,new Color(.85f,.9f,1));fixtures.Add(lamp);
-                if(x==0)lamp.gameObject.AddComponent<AtmosphereLight>();
-            }
+            MokraLightingProfile.Apply();
             var lighting=new GameObject("Facility Light Budget").AddComponent<MokraFacilityLighting>();
             lighting.viewer=p.head;lighting.fixtures=fixtures.ToArray();
             var torch=Child(p.rightHand.gameObject,"Flashlight",Vector3.zero).gameObject.AddComponent<Light>();
-            torch.type=LightType.Spot;torch.range=14;torch.spotAngle=50;torch.intensity=3;
+            torch.type=LightType.Spot;torch.lightmapBakeType=LightmapBakeType.Realtime;torch.range=14;torch.spotAngle=58;torch.intensity=2.5f;torch.shadows=LightShadows.None;
             p.gameObject.AddComponent<MokraFlashlight>().beam=torch;
             var noise=Cube("Noise Zone",new Vector3(-4,.05f,-4),new Vector3(2,.1f,2),new Color(.6f,.35f,.15f));
-            noise.GetComponent<Collider>().isTrigger=true;noise.AddComponent<MokraNoiseTrigger>();
+            noise.GetComponent<Collider>().isTrigger=true;noise.GetComponent<Renderer>().enabled=false;noise.AddComponent<MokraNoiseTrigger>();
+            MokraLightingProfile.AddProbes();
             EditorSceneManager.SaveScene(scene,folder+"/TestMap.unity");
             UnityEditor.AI.NavMeshBuilder.BuildNavMesh();
             EditorSceneManager.SaveScene(scene);
@@ -97,7 +90,7 @@ namespace Mokra {
             AssetDatabase.SaveAssets();
         }
         static void ConfigurePoint(Light light,float range,float intensity,Color color) {
-            light.type=LightType.Point;light.lightmapBakeType=LightmapBakeType.Realtime;
+            light.type=LightType.Point;light.lightmapBakeType=LightmapBakeType.Mixed;
             light.range=range;light.intensity=intensity;light.color=color;light.shadows=LightShadows.None;
             light.renderMode=LightRenderMode.Auto;
         }
@@ -154,6 +147,7 @@ namespace Mokra {
                     for(int y=0;y<3;y++) Part("Warehouse Shelf",new Vector3(x,.25f+y*1.45f,z),new Vector3(3.4f,.16f,1.5f),steel);
                     for(int a=-1;a<=1;a+=2) for(int b=-1;b<=1;b+=2)
                         Part("Rack Upright",new Vector3(x+a*1.6f,1.85f,z+b*.7f),new Vector3(.13f,3.7f,.13f),steel);
+                    if((i+z)%3==0)continue;
                     Part("Storage Crate",new Vector3(x,.85f,z),new Vector3(1.25f,1,1.15f),new Color(.34f,.23f,.15f));
                     for(int side=-1;side<=1;side+=2){
                         Part("Crate Batten",new Vector3(x+side*.49f,.85f,z-.59f),new Vector3(.12f,1.03f,.06f),steel,false);
@@ -161,14 +155,9 @@ namespace Mokra {
                     }
                 }
             }
-            for(int i=0;i<8;i++) {
-                float x=29+i*3.5f;
-                Part("Display Pedestal",new Vector3(x,.5f,-34),new Vector3(1.6f,1,1.6f),steel);
-                Part("Display Accent",new Vector3(x,1.03f,-34),new Vector3(1.65f,.06f,1.65f),amber,false);
-                RoundPart("Display Disc",new Vector3(x,1.12f,-34),1.24f,.12f,steel,Quaternion.identity);
-                Part("Display Backplate",new Vector3(x,2.15f,-35),new Vector3(2.7f,2.1f,.16f),steel);
-            }
-            Part("Showroom Runner",new Vector3(40,.025f,-26),new Vector3(4,.05f,14),steel,false);
+            Part("Exchange Counter",new Vector3(40,.65f,-34),new Vector3(8,1.3f,1.25f),steel);
+            Part("Counter Worktop",new Vector3(40,1.35f,-34),new Vector3(8.2f,.14f,1.45f),concrete);
+            Part("Counter Front Trim",new Vector3(40,.24f,-33.32f),new Vector3(8,.2f,.08f),steel,false);
             Part("Showroom Back Wall",new Vector3(41,2.1f,-38),new Vector3(29,4.2f,.5f),concrete);
             Part("Service Back Wall",new Vector3(40,2.1f,34),new Vector3(22,4.2f,.5f),concrete);
             Part("Service Wall Trim",new Vector3(40,.6f,33.7f),new Vector3(22,1.2f,.12f),steel,false);
@@ -217,6 +206,24 @@ namespace Mokra {
             }
             return new[]{recycler,stash};
         }
+        static void AttachCreatureModel(GameObject root) {
+            var source=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Mokra/Art/Player/MokraV2_Player.fbx");
+            if(!source){Debug.LogWarning("Mokra creature model unavailable; assign a model to the creature root.");return;}
+            var model=(GameObject)PrefabUtility.InstantiatePrefab(source);
+            if(!model)return;
+            model.name="Creature Model";model.transform.SetParent(root.transform,false);
+            model.transform.localPosition=Vector3.zero;model.transform.localRotation=Quaternion.identity;
+            var renderers=model.GetComponentsInChildren<Renderer>(true);
+            if(renderers.Length==0)return;
+            Bounds bounds=renderers[0].bounds;
+            for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
+            if(bounds.size.y>.001f)model.transform.localScale*=1.65f/bounds.size.y;
+            bounds=renderers[0].bounds;
+            for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
+            model.transform.position+=root.transform.position-new Vector3(bounds.center.x,bounds.min.y,bounds.center.z);
+            foreach(var collider in model.GetComponentsInChildren<Collider>(true))collider.enabled=false;
+            foreach(var renderer in renderers)renderer.lightProbeUsage=UnityEngine.Rendering.LightProbeUsage.BlendProbes;
+        }
         static Transform Child(GameObject parent,string name,Vector3 pos) {
             var go=new GameObject(name);go.layer=parent.layer;go.transform.SetParent(parent.transform,false);go.transform.localPosition=pos;return go.transform;
         }
@@ -229,7 +236,7 @@ namespace Mokra {
             if(materials.TryGetValue(name,out var cached)&&cached)return cached;
             var path=folder+"/"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!m) {m=new Material(Shader.Find("Standard"));AssetDatabase.CreateAsset(m,path);}
-            string texture=name.EndsWith("Wall")||name=="Concrete Ceiling"||name=="Support Column"||name=="Room Partition"||name=="Overhead Beam"||name=="Divider"?"Concrete":name=="Service Wall Trim"||name=="Intake Back"||name=="Screen Bezel"||name=="Vent Slat"||name=="Dark Wall Trim"||name=="Column Base"||name=="Showroom Runner"?"DarkTrim":name=="Storage Crate"||name=="Crate Batten"?"Wood":name=="Pipe Segment"||name=="Service Pipe"||name=="Recycler Housing"||name=="Stash Housing"?"PaintedSteel":name=="Hazard Frame"?"HazardStripe":name=="Scrap Metal"||name=="Fixture Rail"||name.StartsWith("Tunnel")||name=="Pipe Collar"||name=="Pipe Hanger"||name=="Display Disc"||name=="Display Backplate"||name=="Recycler Base"||name=="Machine Cap"||name=="Stash Base"||name=="Stash Output Tray"||name=="Warehouse Shelf"||name=="Rack Upright"||name=="Display Pedestal"||name=="Ceiling Fixture"||name.StartsWith("Mine Portal")?"Steel":name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
+            string texture=name.EndsWith("Wall")||name=="Concrete Ceiling"||name=="Support Column"||name=="Room Partition"||name=="Overhead Beam"||name=="Divider"?"Concrete":name=="Service Wall Trim"||name=="Intake Back"||name=="Screen Bezel"||name=="Vent Slat"||name=="Dark Wall Trim"||name=="Column Base"||name=="Showroom Runner"?"DarkTrim":name=="Storage Crate"||name=="Crate Batten"?"Wood":name=="Pipe Segment"||name=="Service Pipe"||name=="Recycler Housing"||name=="Stash Housing"?"PaintedSteel":name=="Hazard Frame"?"HazardStripe":name.StartsWith("Counter")||name=="Exchange Counter"||name=="Extraction Threshold"||name=="Scrap Metal"||name=="Fixture Rail"||name.StartsWith("Tunnel")||name=="Pipe Collar"||name=="Pipe Hanger"||name=="Display Disc"||name=="Display Backplate"||name=="Recycler Base"||name=="Machine Cap"||name=="Stash Base"||name=="Stash Output Tray"||name=="Warehouse Shelf"||name=="Rack Upright"||name=="Display Pedestal"||name=="Ceiling Fixture"||name.StartsWith("Mine Portal")?"Steel":name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
             if(texture!=""){
                 var source=AssetDatabase.LoadAssetAtPath<Material>("Assets/Mokra/Textures/Materials/"+texture+".mat");
                 if(source)m.CopyPropertiesFromMaterial(source);
