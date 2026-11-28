@@ -41,7 +41,18 @@ namespace Mokra {
             var extraction=Cube("Extraction",new Vector3(-8,.75f,-10),new Vector3(3,1.5f,2),new Color(.15f,.8f,.4f));extraction.GetComponent<Collider>().isTrigger=true;extraction.GetComponent<Renderer>().enabled=false;extraction.AddComponent<ExtractionZone>().round=round;
             Cube("Extraction Marker",new Vector3(-8,.025f,-10),new Vector3(3,.05f,2),new Color(.15f,.8f,.4f)).GetComponent<Collider>().enabled=false;
             var water=Cube("Water",new Vector3(0,.15f,7),new Vector3(6,.3f,5),new Color(.12f,.35f,.65f));water.GetComponent<Collider>().isTrigger=true;water.AddComponent<SplashZone>();
-            var light=new GameObject("Light").AddComponent<Light>();light.type=LightType.Directional;light.intensity=.8f;light.transform.rotation=Quaternion.Euler(50,-30,0);
+            RenderSettings.ambientLight=new Color(.12f,.13f,.17f);
+            var light=new GameObject("Light").AddComponent<Light>();light.type=LightType.Directional;light.intensity=.15f;light.transform.rotation=Quaternion.Euler(50,-30,0);
+            for(int x=-8;x<=8;x+=8)for(int z=-8;z<=8;z+=8){
+                var lamp=new GameObject("Hall Light").AddComponent<Light>();lamp.transform.position=new Vector3(x,2.65f,z);
+                lamp.type=LightType.Point;lamp.range=8;lamp.intensity=1.5f;lamp.color=new Color(.7f,.8f,1);
+                if(x==0)lamp.gameObject.AddComponent<AtmosphereLight>();
+            }
+            var torch=Child(p.rightHand.gameObject,"Flashlight",Vector3.zero).gameObject.AddComponent<Light>();
+            torch.type=LightType.Spot;torch.range=14;torch.spotAngle=50;torch.intensity=3;
+            p.gameObject.AddComponent<MokraFlashlight>().beam=torch;
+            var noise=Cube("Noise Zone",new Vector3(-4,.05f,-4),new Vector3(2,.1f,2),new Color(.6f,.35f,.15f));
+            noise.GetComponent<Collider>().isTrigger=true;noise.AddComponent<MokraNoiseTrigger>();
             EditorSceneManager.SaveScene(scene,folder+"/TestMap.unity");
             UnityEditor.AI.NavMeshBuilder.BuildNavMesh();
             EditorSceneManager.SaveScene(scene);
