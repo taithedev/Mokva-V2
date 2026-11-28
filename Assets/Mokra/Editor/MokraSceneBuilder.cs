@@ -13,15 +13,16 @@ namespace Mokra {
             if(!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/Mokra","Generated");
             MokraTextureLab.Generate();
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-            var floor=Cube("Floor",new Vector3(0,-.25f,0),new Vector3(24,.5f,24),Color.gray);
+            var floor=Cube("Floor",new Vector3(0,-.25f,0),new Vector3(120,.5f,96),Color.gray);
             NavStatic(floor);
             for(int i=0;i<4;i++) {
                 bool x=i<2;
-                float side=i%2==0?12:-12;
-                NavStatic(Cube("Wall",x?new Vector3(side,1.5f,0):new Vector3(0,1.5f,side),x?new Vector3(.5f,3,24):new Vector3(24,3,.5f),Color.gray));
+                float side=i%2==0?(x?60:48):(x?-60:-48);
+                NavStatic(Cube("Wall",x?new Vector3(side,3,0):new Vector3(0,3,side),x?new Vector3(.5f,6,96):new Vector3(120,6,.5f),Color.gray));
             }
             NavStatic(Cube("Divider",new Vector3(0,1,-2),new Vector3(8,2,.5f),new Color(.22f,.23f,.26f)));
             NavStatic(Cube("Divider",new Vector3(4,1,4),new Vector3(.5f,2,6),new Color(.22f,.23f,.26f)));
+            BuildIndustrial();
             var player=new GameObject("Player");
             player.layer=2;player.transform.position=new Vector3(-8,.05f,-8);
             var body=player.AddComponent<CapsuleCollider>();body.height=1.7f;body.center=new Vector3(0,.85f,0);body.radius=.28f;
@@ -35,11 +36,11 @@ namespace Mokra {
             Object.DestroyImmediate(monster.GetComponent<Collider>());
             var agent=monster.AddComponent<NavMeshAgent>();agent.radius=.35f;agent.height=2;agent.baseOffset=0;
             var ai=monster.AddComponent<MonsterBrain>();ai.target=player.transform;ai.eyes=Child(monster,"Eyes",new Vector3(0,1,.35f));
-            ai.patrol=new[]{Point("Patrol A",new Vector3(8,0,8)),Point("Patrol B",new Vector3(-8,0,8)),Point("Patrol C",new Vector3(8,0,-8)),Point("Patrol D",new Vector3(-8,0,-4))};
+            ai.patrol=new[]{Point("Patrol A",new Vector3(8,0,8)),Point("Patrol B",new Vector3(-8,0,8)),Point("Patrol C",new Vector3(8,0,-8)),Point("Patrol D",new Vector3(-8,0,-4)),Point("Warehouse",new Vector3(-35,0,25)),Point("Service",new Vector3(35,0,25)),Point("Shop",new Vector3(35,0,-25))};
             var round=new GameObject("Round").AddComponent<MokraRound>();round.player=p;round.monster=ai;ai.round=round;
             round.progress=round.gameObject.AddComponent<MokraProgress>();p.gameObject.AddComponent<MokraInventory>();
             round.scrapPrefabs=new[]{MakeScrap("Common",20,Color.gray),MakeScrap("Rare",45,new Color(.25f,.65f,.9f)),MakeScrap("Legendary",80,new Color(.9f,.65f,.15f))};
-            round.spawnPoints=new[]{Point("Scrap A",new Vector3(-7.7f,1.05f,-7.4f)),Point("Scrap B",new Vector3(-4,.6f,4)),Point("Scrap C",new Vector3(7,.6f,6)),Point("Scrap D",new Vector3(9,.6f,-4)),Point("Scrap E",new Vector3(-8,.6f,7))};
+            round.spawnPoints=new[]{Point("Scrap A",new Vector3(-7.7f,1.05f,-7.4f)),Point("Scrap B",new Vector3(-4,.6f,4)),Point("Scrap C",new Vector3(7,.6f,6)),Point("Scrap D",new Vector3(9,.6f,-4)),Point("Scrap E",new Vector3(-8,.6f,7)),Point("Warehouse Scrap",new Vector3(-35,.6f,25)),Point("Service Scrap",new Vector3(35,.6f,25)),Point("Shop Scrap",new Vector3(35,.6f,-25))};
             var extraction=Cube("Extraction",new Vector3(-8,.75f,-10),new Vector3(3,1.5f,2),new Color(.15f,.8f,.4f));extraction.GetComponent<Collider>().isTrigger=true;extraction.GetComponent<Renderer>().enabled=false;extraction.AddComponent<ExtractionZone>().round=round;
             Cube("Extraction Marker",new Vector3(-8,.025f,-10),new Vector3(3,.05f,2),new Color(.15f,.8f,.4f)).GetComponent<Collider>().enabled=false;
             var water=Cube("Water",new Vector3(0,.15f,7),new Vector3(6,.3f,5),new Color(.12f,.35f,.65f));water.GetComponent<Collider>().isTrigger=true;water.AddComponent<SplashZone>();
@@ -87,6 +88,74 @@ namespace Mokra {
             EditorSceneManager.SaveScene(scene);
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(scene.path,true)};
             AssetDatabase.SaveAssets();
+        }
+        static void BuildIndustrial() {
+            var concrete=new Color(.65f,.64f,.6f);
+            var steel=new Color(.19f,.21f,.23f);
+            var amber=new Color(.85f,.48f,.09f);
+            var green=new Color(.08f,.25f,.19f);
+            var root=new GameObject("Industrial Facility");
+            GameObject Part(string n,Vector3 p,Vector3 size,Color c,bool solid=true) {
+                var go=Cube(n,p,size,c);go.transform.SetParent(root.transform,true);
+                if(solid) NavStatic(go);else Object.DestroyImmediate(go.GetComponent<Collider>());
+                return go;
+            }
+            Part("Concrete Ceiling",new Vector3(0,6.2f,0),new Vector3(120,.4f,96),concrete);
+            for(int x=-48;x<=48;x+=16) for(int z=-40;z<=40;z+=16) {
+                if(Mathf.Abs(x)>10 || Mathf.Abs(z)>12) {
+                    Part("Support Column",new Vector3(x,3,z),new Vector3(1.2f,6,1.2f),concrete);
+                    Part("Column Base",new Vector3(x,.18f,z),new Vector3(1.35f,.36f,1.35f),steel);
+                }
+                Part("Ceiling Fixture",new Vector3(x+4,5.93f,z),new Vector3(2,.12f,1),steel,false);
+                Part("Diffuser",new Vector3(x+4,5.85f,z),new Vector3(1.75f,.04f,.8f),Color.white,false);
+                var light=new GameObject("Facility Baked Light").AddComponent<Light>();
+                light.transform.SetParent(root.transform);light.transform.position=new Vector3(x+4,5.65f,z);
+                light.type=LightType.Point;light.lightmapBakeType=LightmapBakeType.Baked;light.range=14;light.intensity=2;light.color=new Color(1,.91f,.76f);light.shadows=LightShadows.None;
+            }
+            for(int side=-1;side<=1;side+=2) {
+                for(int z=-32;z<=32;z+=16) {
+                    float x=side*22;
+                    Part("Room Partition",new Vector3(x,2.5f,z),new Vector3(.5f,5,10),concrete);
+                    Part("Dark Wall Trim",new Vector3(x,.65f,z),new Vector3(.6f,1.3f,10),steel);
+                    Part("Overhead Beam",new Vector3(x,5.5f,z+8),new Vector3(1,1,6),concrete);
+                }
+                Part("Service Pipe",new Vector3(side*45,5.25f,0),new Vector3(.45f,.45f,80),green);
+            }
+            for(int i=0;i<6;i++) {
+                float x=-51+i*5;
+                for(int z=21;z<=37;z+=8) {
+                    for(int y=0;y<3;y++) Part("Warehouse Shelf",new Vector3(x,.25f+y*1.45f,z),new Vector3(3.4f,.16f,1.5f),steel);
+                    for(int a=-1;a<=1;a+=2) for(int b=-1;b<=1;b+=2)
+                        Part("Rack Upright",new Vector3(x+a*1.6f,2.1f,z+b*.7f),new Vector3(.13f,4.2f,.13f),steel);
+                    Part("Storage Crate",new Vector3(x,.85f,z),new Vector3(1.25f,1,1.15f),new Color(.34f,.23f,.15f));
+                }
+            }
+            for(int i=0;i<8;i++) {
+                float x=29+i*3.5f;
+                Part("Display Pedestal",new Vector3(x,.5f,-34),new Vector3(1.6f,1,1.6f),steel);
+                Part("Display Accent",new Vector3(x,1.03f,-34),new Vector3(1.65f,.06f,1.65f),amber,false);
+            }
+            Part("Showroom Runner",new Vector3(40,.025f,-26),new Vector3(4,.05f,14),steel,false);
+            Part("Recycler Housing",new Vector3(40,1.8f,32),new Vector3(5,3.6f,2),green);
+            Part("Recycler Screen",new Vector3(39,2.1f,30.95f),new Vector3(1.6f,.85f,.08f),steel,false);
+            Part("Recycler Intake",new Vector3(41.3f,2.1f,30.9f),new Vector3(1.5f,1.2f,.1f),steel,false);
+            Part("Stash Housing",new Vector3(34,1,32),new Vector3(2,2,2),green);
+            Part("Stash Screen",new Vector3(34,1.45f,30.95f),new Vector3(1.5f,.65f,.1f),steel,false);
+            void Sign(string label,Vector3 pos) {
+                var go=new GameObject(label);go.transform.SetParent(root.transform);go.transform.position=pos;go.transform.rotation=Quaternion.Euler(0,180,0);
+                var t=go.AddComponent<TextMesh>();t.text=label;t.anchor=TextAnchor.MiddleCenter;t.alignment=TextAlignment.Center;t.fontSize=80;t.characterSize=.035f;t.color=amber;
+            }
+            Sign("MOKRA EXCHANGE",new Vector3(40,3.8f,-34));
+            Sign("RECYCLER",new Vector3(40,4,31));
+            Sign("STASH",new Vector3(34,2.5f,31));
+            Sign("STORAGE",new Vector3(-40,4,38));
+            Part("Mine Portal Left",new Vector3(-4,2,43),new Vector3(2,4,3),steel);
+            Part("Mine Portal Right",new Vector3(4,2,43),new Vector3(2,4,3),steel);
+            Part("Mine Portal Lintel",new Vector3(0,4.5f,43),new Vector3(10,1,3),steel);
+            Sign("LOWER WORKS",new Vector3(0,4.5f,41.4f));
+            foreach(Transform child in root.transform) {
+                if(child.GetComponent<MeshRenderer>()) GameObjectUtility.SetStaticEditorFlags(child.gameObject,GameObjectUtility.GetStaticEditorFlags(child.gameObject)|StaticEditorFlags.BatchingStatic|StaticEditorFlags.ContributeGI);
+            }
         }
         static Transform Child(GameObject parent,string name,Vector3 pos) {
             var go=new GameObject(name);go.layer=parent.layer;go.transform.SetParent(parent.transform,false);go.transform.localPosition=pos;return go.transform;
