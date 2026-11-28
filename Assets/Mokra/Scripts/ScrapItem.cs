@@ -14,6 +14,7 @@ namespace Mokra {
         public bool Grab() {
             if(held || sold) return false;
             held = true;
+            rb.collisionDetectionMode=CollisionDetectionMode.Discrete;
             rb.isKinematic = true;
             rb.detectCollisions = false;
             return true;
@@ -27,12 +28,14 @@ namespace Mokra {
             if(!held) return;
             held = false;
             rb.isKinematic = false;
+            rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             rb.detectCollisions = true;
             rb.velocity = Vector3.ClampMagnitude(velocity,8);
         }
         public int Sell() {
             if(sold) return 0;
             sold = true;
+            gameObject.SetActive(false);
             Destroy(gameObject);
             return value;
         }
