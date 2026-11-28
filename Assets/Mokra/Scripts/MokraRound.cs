@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.XR;
 
 namespace Mokra {
     public class MokraRound : MonoBehaviour {
@@ -63,6 +64,12 @@ namespace Mokra {
             return null;
         }
         void Update() {
+            if(!XRSettings.isDeviceActive){
+                if(Input.GetKeyDown(KeyCode.Alpha1))Begin(Mode.Scrap);
+                else if(Input.GetKeyDown(KeyCode.Alpha2))Begin(Mode.DontSplash);
+                else if(Input.GetKeyDown(KeyCode.Alpha3))Begin(Mode.BecomeMonster);
+                if(Input.GetKeyDown(KeyCode.H)&&progress){credits+=progress.Claim();PlayerPrefs.SetInt("Mokra.LocalCredits",credits);PlayerPrefs.Save();}
+            }
             if(ended){if(autoRestart && Time.time>=restartAt)Begin(mode);return;}
             if(mode==Mode.DontSplash&&survival){remaining=survival.remaining;return;}
             remaining=Mathf.Max(0,remaining-Time.deltaTime);
@@ -84,20 +91,6 @@ namespace Mokra {
                 PlayerPrefs.SetInt("Mokra.LocalCredits",credits);
                 PlayerPrefs.Save();
             }
-        }
-        void OnGUI() {
-            GUI.Label(new Rect(15,10,500,24),mode+" | Scrap: "+score+" | Credits: "+credits+" | "+Mathf.CeilToInt(remaining)+"s");
-            if(ended) GUI.Label(new Rect(15,35,500,30),won?"Round won":"Round over");
-            if(mode==Mode.DontSplash&&survival)GUI.Label(new Rect(15,100,350,24),"Stage "+survival.stage+"/"+survival.maxStages);
-            if(progress){
-                GUI.Label(new Rect(15,130,450,24),"Level "+progress.level+" | XP "+progress.xp+" | Daily scrap "+progress.dailyScrap+"/150 | Wins "+progress.dailyWins+"/3");
-                if(GUI.Button(new Rect(15,160,180,28),"Claim daily rewards")){
-                    credits+=progress.Claim();PlayerPrefs.SetInt("Mokra.LocalCredits",credits);PlayerPrefs.Save();
-                }
-            }
-            if(GUI.Button(new Rect(15,65,130,30),"Scrap")) Begin(Mode.Scrap);
-            if(GUI.Button(new Rect(150,65,130,30),"Don't Splash")) Begin(Mode.DontSplash);
-            if(GUI.Button(new Rect(285,65,150,30),"Become Monster")) Begin(Mode.BecomeMonster);
         }
     }
 }
