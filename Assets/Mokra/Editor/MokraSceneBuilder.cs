@@ -36,6 +36,7 @@ namespace Mokra {
             p.leftHand=Child(player,"Left Hand",new Vector3(-.3f,1.05f,.45f));
             p.rightHand=Child(player,"Right Hand",new Vector3(.3f,1.05f,.45f));
             var round=new GameObject("Round").AddComponent<MokraRound>();round.player=p;
+            new GameObject("Mokra Account").AddComponent<MokraPlayFab>();
             round.stations=stations;foreach(var station in stations)station.round=round;
             round.progress=round.gameObject.AddComponent<MokraProgress>();p.gameObject.AddComponent<MokraInventory>();
             round.scrapPrefabs=new[]{MakeScrap("Common",20,Color.gray),MakeScrap("Rare",45,new Color(.25f,.65f,.9f)),MakeScrap("Legendary",80,new Color(.9f,.65f,.15f))};
@@ -286,12 +287,26 @@ namespace Mokra {
             if(name=="Common"){
                 Detail("Scrap Metal",PrimitiveType.Cylinder,Vector3.zero,new Vector3(.2f,.045f,.2f),color,Quaternion.identity);
                 Detail("Scrap Metal",PrimitiveType.Cylinder,new Vector3(0,.07f,0),new Vector3(.1f,.03f,.1f),color,Quaternion.identity);
+                for(int i=0;i<8;i++){
+                    float a=i*Mathf.PI/4;
+                    Detail("Scrap Metal",PrimitiveType.Cube,new Vector3(Mathf.Cos(a)*.095f,0,Mathf.Sin(a)*.095f),new Vector3(.045f,.055f,.034f),color,Quaternion.Euler(0,-a*Mathf.Rad2Deg,0));
+                }
+                Detail("Dark Trim",PrimitiveType.Cylinder,new Vector3(0,.047f,0),new Vector3(.07f,.012f,.07f),new Color(.14f,.16f,.17f),Quaternion.identity);
             }else if(name=="Rare"){
-                Detail("Rare",PrimitiveType.Cube,Vector3.zero,new Vector3(.12f,.16f,.12f),color,Quaternion.Euler(30,45,20));
-                Detail("Rare",PrimitiveType.Cube,new Vector3(.06f,-.025f,.02f),new Vector3(.065f,.1f,.065f),color,Quaternion.Euler(15,25,45));
+                Detail("Dark Trim",PrimitiveType.Cylinder,new Vector3(0,-.055f,0),new Vector3(.19f,.025f,.19f),new Color(.15f,.17f,.19f),Quaternion.identity);
+                Detail("Rare",PrimitiveType.Capsule,Vector3.zero,new Vector3(.095f,.145f,.095f),color,Quaternion.identity);
+                for(int i=0;i<3;i++){
+                    float a=i*2.0944f;
+                    Detail("Rare",PrimitiveType.Cube,new Vector3(Mathf.Cos(a)*.052f,-.015f,Mathf.Sin(a)*.052f),new Vector3(.05f,.095f,.05f),color,Quaternion.Euler(15,i*120,30));
+                }
             }else{
                 Detail("Legendary",PrimitiveType.Cube,Vector3.zero,new Vector3(.2f,.09f,.12f),color,Quaternion.identity);
                 Detail("Legendary",PrimitiveType.Cube,new Vector3(0,.05f,0),new Vector3(.16f,.02f,.09f),color,Quaternion.identity);
+                for(int i=-1;i<=1;i+=2){
+                    Detail("Scrap Metal",PrimitiveType.Cube,new Vector3(i*.075f,.008f,0),new Vector3(.022f,.115f,.132f),Color.gray,Quaternion.identity);
+                    Detail("Dark Trim",PrimitiveType.Cube,new Vector3(i*.045f,0,.065f),new Vector3(.028f,.052f,.013f),new Color(.12f,.14f,.15f),Quaternion.identity);
+                }
+                Detail("Legendary",PrimitiveType.Cylinder,new Vector3(0,.071f,0),new Vector3(.058f,.01f,.058f),color,Quaternion.identity);
             }
             var rb=go.AddComponent<Rigidbody>();rb.mass=.4f;rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             var item=go.AddComponent<ScrapItem>();item.value=value;item.rarity=name;
