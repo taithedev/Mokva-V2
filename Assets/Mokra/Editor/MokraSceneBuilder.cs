@@ -30,7 +30,7 @@ namespace Mokra {
             player.layer=2;player.transform.position=new Vector3(-8,.05f,-8);
             var body=player.AddComponent<CapsuleCollider>();body.height=1.7f;body.center=new Vector3(0,.85f,0);body.radius=.28f;
             player.AddComponent<Rigidbody>();
-            var p=player.AddComponent<MokraPlayer>();p.handSurfaces=1;
+            var p=player.AddComponent<MokraPlayer>();p.handSurfaces=1;p.armReach=1.05f;p.handRadius=.075f;p.launchMultiplier=1.15f;
             player.AddComponent<MokraComfort>();player.AddComponent<MokraRecovery>().facilityHalfExtents=new Vector2(98,MokraAnnexBuilder.HalfDepth+2);
             p.head=Child(player,"Head",new Vector3(0,1.6f,0));p.head.gameObject.AddComponent<Camera>();p.head.gameObject.AddComponent<AudioListener>();p.head.gameObject.tag="MainCamera";
             p.leftHand=Child(player,"Left Hand",new Vector3(-.3f,1.05f,.45f));

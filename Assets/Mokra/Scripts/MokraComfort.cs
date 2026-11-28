@@ -25,7 +25,7 @@ namespace Mokra {
         }
         void LateUpdate(){
             var loco=player.Locomotion;
-            if(!player.TrackingReady||!loco){armed=true;lastL=lastR=false;return;}
+            if(!player.TrackingReady||!loco){armed=false;lastL=lastR=false;return;}
             var device=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             if(snapEnabled&&device.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 axis)){
                 if(Mathf.Abs(axis.x)<.3f)armed=true;

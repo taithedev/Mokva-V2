@@ -2,6 +2,8 @@
 {
     using UnityEngine;
 
+    [DefaultExecutionOrder(-50)]
+    [RequireComponent(typeof(Rigidbody))]
     public class Player : MonoBehaviour
     {
         private static Player _instance;
@@ -25,7 +27,13 @@
 
         public int velocityHistorySize;
         public float maxArmLength = 1.5f;
-        public float unStickDistance = 1f;
+        public float unStickDistance = .65f;
+        [Min(.01f)] public float contactSkin = .005f;
+        [Range(.03f,.2f)] public float momentumWindow = .085f;
+        [Min(.1f)] public float maxCorrectionSpeed = 9f;
+        [Min(.1f)] public float maxHeadCorrectionSpeed = 5f;
+        public Vector3 LeftContactPosition => lastLeftHandPosition;
+        public Vector3 RightContactPosition => lastRightHandPosition;
 
         public float velocityLimit;
         public float maxJumpSpeed;
@@ -116,8 +124,10 @@
 
         private void Update()
         {
-            if (Time.deltaTime <= 0f || disableMovement || velocityHistory == null || !playerRigidBody) return;
-            if (Time.deltaTime > .12f) { InitializeValues(); return; }
+            if (Time.deltaTime <= 0f || velocityHistory == null || !playerRigidBody) return;
+            if (disableMovement) { playerRigidBody.velocity=Vector3.zero; InitializeValues(); return; }
+            if (Time.deltaTime > .12f) { playerRigidBody.velocity=Vector3.zero; InitializeValues(); return; }
+            float dt=Mathf.Min(Time.deltaTime,.05f);
             bool leftHandColliding = false;
             bool rightHandColliding = false;
             Vector3 finalPosition;
@@ -129,7 +139,7 @@
             if (bodyCollider.transform != transform) bodyCollider.transform.eulerAngles = new Vector3(0, headCollider.transform.eulerAngles.y, 0);
 
 
-            Vector3 distanceTraveled = CurrentLeftHandPosition() - lastLeftHandPosition + Vector3.down * 2f * 9.8f * Mathf.Min(Time.deltaTime, .033f) * Mathf.Min(Time.deltaTime, .033f);
+            Vector3 distanceTraveled = CurrentLeftHandPosition() - lastLeftHandPosition + Vector3.down * 2f * 9.8f * Mathf.Min(dt, .033f) * Mathf.Min(dt, .033f);
 
             if (IterativeCollisionSphereCast(lastLeftHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, true))
             {
@@ -148,7 +158,7 @@
             }
 
 
-            distanceTraveled = CurrentRightHandPosition() - lastRightHandPosition + Vector3.down * 2f * 9.8f * Mathf.Min(Time.deltaTime, .033f) * Mathf.Min(Time.deltaTime, .033f);
+            distanceTraveled = CurrentRightHandPosition() - lastRightHandPosition + Vector3.down * 2f * 9.8f * Mathf.Min(dt, .033f) * Mathf.Min(dt, .033f);
 
             if (IterativeCollisionSphereCast(lastRightHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, true))
             {
@@ -167,7 +177,7 @@
             }
 
 
-            if ((leftHandColliding || wasLeftHandTouching) && (rightHandColliding || wasRightHandTouching))
+            if (leftHandColliding && rightHandColliding)
             {
 
                 rigidBodyMovement = (firstIterationLeftHand + firstIterationRightHand) / 2;
@@ -178,20 +188,19 @@
             }
 
 
-            if (IterativeCollisionSphereCast(lastHeadPosition, headCollider.radius, headCollider.transform.position + rigidBodyMovement - lastHeadPosition, defaultPrecision, out finalPosition, false))
+            rigidBodyMovement=Vector3.ClampMagnitude(rigidBodyMovement,maxCorrectionSpeed*dt);
+            Vector3 headNow=headCollider.transform.position;
+            Vector3 intendedHead=headNow+rigidBodyMovement;
+            if (IterativeCollisionSphereCast(lastHeadPosition, headCollider.radius, intendedHead-lastHeadPosition, defaultPrecision, out finalPosition, false))
             {
-                rigidBodyMovement = finalPosition - lastHeadPosition;
-
-                if (Physics.Raycast(lastHeadPosition, headCollider.transform.position - lastHeadPosition + rigidBodyMovement, out hitInfo, (headCollider.transform.position - lastHeadPosition + rigidBodyMovement).magnitude + headCollider.radius * defaultPrecision * 0.999f, locomotionEnabledLayers.value, QueryTriggerInteraction.Ignore))
-                {
-                    rigidBodyMovement = lastHeadPosition - headCollider.transform.position;
-                }
+                Vector3 correction=finalPosition-headNow;
+                rigidBodyMovement=Vector3.ClampMagnitude(correction,maxHeadCorrectionSpeed*dt);
             }
-
             if (rigidBodyMovement.sqrMagnitude > .00000001f)
             {
                 rigidBodyMovement = LimitBodyMovement(rigidBodyMovement);
                 transform.position += rigidBodyMovement;
+                Physics.SyncTransforms();
             }
 
             lastHeadPosition = headCollider.transform.position;
@@ -222,7 +231,7 @@
                 lastRightHandPosition = CurrentRightHandPosition();
             }
 
-            StoreVelocities();
+            StoreVelocities(rigidBodyMovement, leftHandColliding || rightHandColliding, dt);
 
             if ((rightHandColliding || leftHandColliding) && !disableMovement)
             {
@@ -353,7 +362,15 @@
             float half = Mathf.Max(0f, bodyCollider.height * .5f - bodyCollider.radius);
             Vector3 axis = bodyCollider.transform.up * half;
             if (Physics.CapsuleCast(center + axis, center - axis, radius, motion / distance, out RaycastHit hit, distance, locomotionEnabledLayers, QueryTriggerInteraction.Ignore))
-                return motion.normalized * Mathf.Max(0f, hit.distance - .005f);
+            {
+                Vector3 first=motion.normalized*Mathf.Max(0f,hit.distance-contactSkin);
+                Vector3 slide=Vector3.ProjectOnPlane(motion-first,hit.normal);
+                float slideDistance=slide.magnitude;
+                if(slideDistance<.0001f)return first;
+                if(Physics.CapsuleCast(center+axis+first,center-axis+first,radius,slide/slideDistance,out RaycastHit sideHit,slideDistance,locomotionEnabledLayers,QueryTriggerInteraction.Ignore))
+                    slide=slide.normalized*Mathf.Max(0,sideHit.distance-contactSkin);
+                return first+slide;
+            }
             return motion;
         }
 
@@ -377,18 +394,19 @@
             Vector3 displacement = pivot + rotation * (transform.position - pivot) - transform.position;
             if ((LimitBodyMovement(displacement) - displacement).sqrMagnitude > .0001f) return;
             transform.RotateAround(pivot, Vector3.up, degrees);
+            Physics.SyncTransforms();
             playerRigidBody.velocity = rotation * playerRigidBody.velocity;
             InitializeValues();
         }
 
-        private void StoreVelocities()
+        private void StoreVelocities(Vector3 motion,bool contact,float dt)
         {
-            velocityIndex = (velocityIndex + 1) % velocityHistory.Length;
-            Vector3 oldestVelocity = velocityHistory[velocityIndex];
-            currentVelocity = Vector3.ClampMagnitude((transform.position - lastPosition) / Mathf.Max(.001f, Time.deltaTime), Mathf.Max(1f, maxJumpSpeed * 2f));
-            denormalizedVelocityAverage += (currentVelocity - oldestVelocity) / (float)velocityHistory.Length;
-            velocityHistory[velocityIndex] = currentVelocity;
-            lastPosition = transform.position;
+            currentVelocity=contact?Vector3.ClampMagnitude(motion/Mathf.Max(.001f,dt),Mathf.Max(1f,maxJumpSpeed*2f)):Vector3.zero;
+            float blend=1-Mathf.Exp(-dt/Mathf.Max(.03f,momentumWindow));
+            denormalizedVelocityAverage=Vector3.Lerp(denormalizedVelocityAverage,currentVelocity,blend);
+            velocityIndex=(velocityIndex+1)%velocityHistory.Length;
+            velocityHistory[velocityIndex]=currentVelocity;
+            lastPosition=transform.position;
         }
     }
 }

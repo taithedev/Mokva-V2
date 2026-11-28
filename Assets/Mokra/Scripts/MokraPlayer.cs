@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.XR;
+using System.Collections.Generic;
 
 namespace Mokra {
     [DefaultExecutionOrder(-100)]
@@ -12,6 +13,18 @@ namespace Mokra {
         public bool TrackingReady {get;private set;}
         public GorillaLocomotion.Player Locomotion => locomotion;
         public Vector3 SpawnPosition => spawn;
+        [Header("VR tracking and locomotion")]
+        public bool preferFloorTracking=true;
+        [Range(.8f,2.2f)] public float deviceOriginEyeHeight=1.6f;
+        [Range(.5f,1.5f)] public float armReach=1.05f;
+        [Range(.025f,.15f)] public float handRadius=.075f;
+        [Range(.5f,2f)] public float launchMultiplier=1.15f;
+        public Transform LeftContact => locomotion ? locomotion.leftHandFollower : leftHand;
+        public Transform RightContact => locomotion ? locomotion.rightHandFollower : rightHand;
+        readonly List<XRInputSubsystem> xrInputs=new List<XRInputSubsystem>();
+        XRInputSubsystem trackingInput;
+        bool originDirty=true,focused=true,paused;
+        float originOffset,nextOriginCheck;
         Rigidbody rb;
         CapsuleCollider body;
         Vector3 spawn,lastL,lastR,velL,velR;
@@ -27,6 +40,8 @@ namespace Mokra {
             spawn=rb.position;spawnRotation=rb.rotation;
             rb.freezeRotation=true;rb.interpolation=RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+            rb.solverIterations=Mathf.Max(rb.solverIterations,8);
+            rb.solverVelocityIterations=Mathf.Max(rb.solverVelocityIterations,3);
             handSurfaces &= ~(1<<gameObject.layer);
         }
         void Start() {
@@ -43,7 +58,8 @@ namespace Mokra {
             locomotion.leftHandTransform=leftHand;locomotion.rightHandTransform=rightHand;
             locomotion.locomotionEnabledLayers=handSurfaces;
             locomotion.velocityHistorySize=10;locomotion.velocityLimit=.4f;
-            locomotion.maxJumpSpeed=Mathf.Max(1,maxSpeed);locomotion.jumpMultiplier=1.2f;
+            locomotion.maxJumpSpeed=Mathf.Max(1,maxSpeed);locomotion.jumpMultiplier=launchMultiplier;
+            locomotion.maxArmLength=armReach;locomotion.minimumRaycastDistance=handRadius;
             locomotion.InitializeValues();
         }
         Transform Follower(string label,Vector3 position) {
@@ -63,17 +79,22 @@ namespace Mokra {
             if(locomotion)locomotion.InitializeValues();
         }
         void Update() {
+            if(!focused||paused){SuspendTracking();return;}
             if(!XRSettings.isDeviceActive) {
                 if(locomotion)locomotion.enabled=false;
+                if(trackingInput!=null)DetachTracking();
                 TrackingReady=false;hadL=hadR=false;
                 if(Input.GetKeyDown(KeyCode.Space))jump=true;
                 Drop(ref heldR,Vector3.zero);
                 return;
             }
+            EnsureTrackingOrigin();
+            if(originDirty){SuspendTracking();originDirty=false;}
             bool h=Track(XRNode.Head,head,out _);
             leftTracked=Track(XRNode.LeftHand,leftHand,out bool lGrip);
             rightTracked=Track(XRNode.RightHand,rightHand,out bool rGrip);
             bool ready=h&&leftTracked&&rightTracked;
+            if(ready && (!head || !leftHand || !rightHand || !locomotion))ready=false;
             if(locomotion) {
                 if(ready&&!TrackingReady)locomotion.InitializeValues();
                 locomotion.enabled=ready;
@@ -84,8 +105,8 @@ namespace Mokra {
             SampleHand(leftHand,leftTracked,ref lastL,ref hadL,ref velL);
             SampleHand(rightHand,rightTracked,ref lastR,ref hadR,ref velR);
             if(ready) {
-                HandleGrab(leftHand,lGrip,velL,ref heldL,true);
-                HandleGrab(rightHand,rGrip,velR,ref heldR,false);
+                HandleGrab(LeftContact,lGrip,velL,ref heldL,true);
+                HandleGrab(RightContact,rGrip,velR,ref heldR,false);
             }else {
                 Drop(ref heldL,Vector3.zero);Drop(ref heldR,Vector3.zero);
             }
@@ -101,6 +122,7 @@ namespace Mokra {
             float norm=q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w;
             if(norm<.5f||norm>1.5f||p.sqrMagnitude>100f)return false;
             float inv=1f/Mathf.Sqrt(norm);q=new Quaternion(q.x*inv,q.y*inv,q.z*inv,q.w*inv);
+            p.y+=originOffset;
             target.localPosition=p;target.localRotation=q;
             device.TryGetFeatureValue(CommonUsages.gripButton,out grip);return true;
         }
@@ -133,6 +155,7 @@ namespace Mokra {
             if(item)item.Drop(velocity);item=null;
         }
         void FixedUpdate() {
+            if(!focused||paused)return;
             if(!XRSettings.isDeviceActive) {
                 Vector3 direction=new Vector3((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),0,(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
                 Vector3 v=transform.TransformDirection(Vector3.ClampMagnitude(direction,1))*moveSpeed;
@@ -142,8 +165,9 @@ namespace Mokra {
                 jump=false;
                 HandleGrab(leftHand,Input.GetKey(KeyCode.E),Vector3.zero,ref heldL,true);
             }
-            if(heldL&&leftHand)heldL.Move(leftHand.position,leftHand.rotation);
-            if(heldR&&rightHand)heldR.Move(rightHand.position,rightHand.rotation);
+            var l=XRSettings.isDeviceActive?LeftContact:leftHand;var r=XRSettings.isDeviceActive?RightContact:rightHand;
+            if(heldL&&l&&leftHand)heldL.Move(l.position,leftHand.rotation);
+            if(heldR&&r&&rightHand)heldR.Move(r.position,rightHand.rotation);
             Vector3 planar=new Vector3(rb.velocity.x,0,rb.velocity.z);
             if(planar.magnitude>maxSpeed){planar=Vector3.ClampMagnitude(planar,maxSpeed);rb.velocity=new Vector3(planar.x,rb.velocity.y,planar.z);}
             if(planar.sqrMagnitude>1.44f&&Time.time>nextStep){nextStep=Time.time+.4f;MokraNoise.Emit(transform.position,5);}
@@ -156,6 +180,37 @@ namespace Mokra {
             if(heldR)round.Sell(heldR);
             ClearConsumedHands();
         }
-        void OnDisable(){Drop(ref heldL,Vector3.zero);Drop(ref heldR,Vector3.zero);if(locomotion)locomotion.enabled=false;TrackingReady=false;}
+        void EnsureTrackingOrigin(){
+            if(Time.unscaledTime<nextOriginCheck&&trackingInput!=null&&trackingInput.running)return;
+            nextOriginCheck=Time.unscaledTime+1;
+            if(trackingInput!=null&&trackingInput.running)return;
+            DetachTracking();
+            xrInputs.Clear();SubsystemManager.GetInstances(xrInputs);
+            foreach(var input in xrInputs){
+                if(!input.running)continue;
+                trackingInput=input;
+                if(preferFloorTracking&&(input.GetSupportedTrackingOriginModes()&TrackingOriginModeFlags.Floor)!=0)input.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
+                input.trackingOriginUpdated+=OnOriginChanged;
+                OnOriginChanged(input);break;
+            }
+        }
+        void OnOriginChanged(XRInputSubsystem input){
+            originOffset=(input.GetTrackingOriginMode()&TrackingOriginModeFlags.Floor)!=0?0:deviceOriginEyeHeight;
+            originDirty=true;
+        }
+        void DetachTracking(){
+            if(trackingInput!=null)trackingInput.trackingOriginUpdated-=OnOriginChanged;
+            trackingInput=null;originOffset=0;originDirty=true;nextOriginCheck=0;
+        }
+        void SuspendTracking(){
+            if(locomotion)locomotion.enabled=false;
+            if(TrackingReady&&rb){rb.velocity=Vector3.zero;rb.angularVelocity=Vector3.zero;}
+            TrackingReady=false;hadL=hadR=false;velL=velR=Vector3.zero;
+            Drop(ref heldL,Vector3.zero);Drop(ref heldR,Vector3.zero);
+        }
+        void OnApplicationFocus(bool value){focused=value;if(!value)SuspendTracking();else originDirty=true;}
+        void OnApplicationPause(bool value){paused=value;if(value)SuspendTracking();else originDirty=true;}
+        void OnDisable(){DetachTracking();SuspendTracking();}
+
     }
 }
