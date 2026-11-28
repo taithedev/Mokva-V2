@@ -15,23 +15,65 @@ namespace Mokra {
         public bool isMonster {get;private set;}
         float nextStep;
         bool jump;
+        GorillaLocomotion.Player locomotion;
+        bool trackingReady;
+        readonly Collider[] grabHits = new Collider[32];
         public float desktopJumpSpeed=4.6f;
         void Awake() {
             rb=GetComponent<Rigidbody>();
             spawn=transform.position;
             rb.freezeRotation=true;
             rb.interpolation=RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+        }
+        void Start() {
+            if (!head || !leftHand || !rightHand) return;
+            var body = GetComponent<CapsuleCollider>();
+            if (!body) return;
+            var sphere = head.GetComponent<SphereCollider>();
+            if (!sphere) sphere = head.gameObject.AddComponent<SphereCollider>();
+            sphere.radius=.15f;
+            sphere.enabled=false;
+            var followers = new GameObject("Hand Followers");
+            followers.transform.SetParent(transform,false);
+            var l = new GameObject("Left Contact").transform;
+            var r = new GameObject("Right Contact").transform;
+            l.SetParent(followers.transform); r.SetParent(followers.transform);
+            l.position=leftHand.position; r.position=rightHand.position;
+            var host = gameObject;
+            locomotion=host.GetComponent<GorillaLocomotion.Player>();
+            if (!locomotion) locomotion=host.AddComponent<GorillaLocomotion.Player>();
+            locomotion.enabled=false;
+            locomotion.headCollider=sphere; locomotion.bodyCollider=body;
+            locomotion.leftHandFollower=l; locomotion.rightHandFollower=r;
+            locomotion.leftHandTransform=leftHand; locomotion.rightHandTransform=rightHand;
+            locomotion.locomotionEnabledLayers=handSurfaces;
+            locomotion.velocityHistorySize=10; locomotion.velocityLimit=.4f;
+            locomotion.maxJumpSpeed=maxSpeed; locomotion.jumpMultiplier=1.2f;
+            locomotion.InitializeValues();
         }
         public void ResetPlayer(bool monster) {
             Drop(ref heldL,Vector3.zero); Drop(ref heldR,Vector3.zero);
             isMonster=monster; rb.position=spawn; rb.velocity=Vector3.zero;
-            hadL=hadR=false;jump=false;
+            hadL=hadR=false;jump=false;trackingReady=false;
+            if(locomotion) locomotion.enabled=false;
         }
         void Update() {
             if(!XRSettings.isDeviceActive&&Input.GetKeyDown(KeyCode.Space))jump=true;
-            Track(XRNode.Head,head,out _);
+            bool h=Track(XRNode.Head,head,out _);
             bool l=Track(XRNode.LeftHand,leftHand,out gripL);
             bool r=Track(XRNode.RightHand,rightHand,out gripR);
+            if(locomotion) {
+                bool ready=XRSettings.isDeviceActive && h && l && r;
+                if(ready && !trackingReady) {
+                    locomotion.leftHandFollower.position=leftHand.position;
+                    locomotion.rightHandFollower.position=rightHand.position;
+                    locomotion.InitializeValues();
+                }
+                locomotion.enabled=ready; trackingReady=ready;
+            }
+            if(!l) Drop(ref heldL,Vector3.zero);
+            if(!r) Drop(ref heldR,Vector3.zero);
             if(l) HandleGrab(leftHand,gripL,velL,ref heldL);
             if(r) HandleGrab(rightHand,gripR,velR,ref heldR);
         }
@@ -50,7 +92,9 @@ namespace Mokra {
             if(!grip) { Drop(ref item,velocity+rb.velocity); return; }
             if(item) return;
             ScrapItem nearest=null; float dist=grabRadius;
-            foreach(var c in Physics.OverlapSphere(hand.position,grabRadius)) {
+            int count=Physics.OverlapSphereNonAlloc(hand.position,grabRadius,grabHits);
+            for(int i=0;i<count;i++) {
+                var c=grabHits[i];
                 var s=c.GetComponentInParent<ScrapItem>();
                 if(!s || s.held || s.sold) continue;
                 float d=Vector3.Distance(s.transform.position,hand.position);
@@ -91,7 +135,7 @@ namespace Mokra {
             Vector3 local=hand.localPosition;
             if(had) {
                 velocity=transform.TransformVector((local-last)/Time.fixedDeltaTime);
-                if(grip && Physics.CheckSphere(hand.position,.12f,handSurfaces,QueryTriggerInteraction.Ignore))
+                if(!locomotion && grip && Physics.CheckSphere(hand.position,.12f,handSurfaces,QueryTriggerInteraction.Ignore))
                     rb.AddForce(-velocity*armStrength,ForceMode.Acceleration);
             }
             last=local;had=true;
