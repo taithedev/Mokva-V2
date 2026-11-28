@@ -13,16 +13,17 @@ namespace Mokra {
             if(!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/Mokra","Generated");
             MokraTextureLab.Generate();
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-            var floor=Cube("Floor",new Vector3(0,-.25f,0),new Vector3(120,.5f,96),Color.gray);
-            NavStatic(floor);
+            for(int x=-54;x<=54;x+=12)for(int z=-42;z<=42;z+=12)
+                NavStatic(Cube("Floor",new Vector3(x,-.25f,z),new Vector3(12,.5f,12),Color.gray));
             for(int i=0;i<4;i++) {
                 bool x=i<2;
                 float side=i%2==0?(x?60:48):(x?-60:-48);
-                NavStatic(Cube("Wall",x?new Vector3(side,3,0):new Vector3(0,3,side),x?new Vector3(.5f,6,96):new Vector3(120,6,.5f),Color.gray));
+                NavStatic(Cube("Wall",x?new Vector3(side,2.1f,0):new Vector3(0,2.1f,side),x?new Vector3(.5f,4.2f,96):new Vector3(120,4.2f,.5f),Color.gray));
             }
             NavStatic(Cube("Divider",new Vector3(0,1,-2),new Vector3(8,2,.5f),new Color(.22f,.23f,.26f)));
             NavStatic(Cube("Divider",new Vector3(4,1,4),new Vector3(.5f,2,6),new Color(.22f,.23f,.26f)));
-            BuildIndustrial();
+            var fixtures=new System.Collections.Generic.List<Light>();
+            BuildIndustrial(fixtures);
             var player=new GameObject("Player");
             player.layer=2;player.transform.position=new Vector3(-8,.05f,-8);
             var body=player.AddComponent<CapsuleCollider>();body.height=1.7f;body.center=new Vector3(0,.85f,0);body.radius=.28f;
@@ -71,13 +72,17 @@ namespace Mokra {
             var reader=Cube("Card Reader",new Vector3(8,1,-1.4f),new Vector3(.3f,.3f,.3f),Color.cyan);
             reader.GetComponent<Collider>().isTrigger=true;
             var access=reader.AddComponent<MokraAccess>();access.reader=true;access.door=door;access.status=reader.GetComponent<Renderer>();round.access=new[]{pickup,access};
-            RenderSettings.ambientLight=new Color(.12f,.13f,.17f);
-            var light=new GameObject("Light").AddComponent<Light>();light.type=LightType.Directional;light.intensity=.15f;light.transform.rotation=Quaternion.Euler(50,-30,0);
+            RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight=new Color(.32f,.33f,.35f);
+            RenderSettings.fog=false;
+            var light=new GameObject("Light").AddComponent<Light>();light.type=LightType.Directional;light.intensity=.08f;light.transform.rotation=Quaternion.Euler(50,-30,0);
             for(int x=-8;x<=8;x+=8)for(int z=-8;z<=8;z+=8){
                 var lamp=new GameObject("Hall Light").AddComponent<Light>();lamp.transform.position=new Vector3(x,2.65f,z);
-                lamp.type=LightType.Point;lamp.range=8;lamp.intensity=1.5f;lamp.color=new Color(.7f,.8f,1);
+                ConfigurePoint(lamp,9,2.1f,new Color(.85f,.9f,1));fixtures.Add(lamp);
                 if(x==0)lamp.gameObject.AddComponent<AtmosphereLight>();
             }
+            var lighting=new GameObject("Facility Light Budget").AddComponent<MokraFacilityLighting>();
+            lighting.viewer=p.head;lighting.fixtures=fixtures.ToArray();
             var torch=Child(p.rightHand.gameObject,"Flashlight",Vector3.zero).gameObject.AddComponent<Light>();
             torch.type=LightType.Spot;torch.range=14;torch.spotAngle=50;torch.intensity=3;
             p.gameObject.AddComponent<MokraFlashlight>().beam=torch;
@@ -89,7 +94,12 @@ namespace Mokra {
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(scene.path,true)};
             AssetDatabase.SaveAssets();
         }
-        static void BuildIndustrial() {
+        static void ConfigurePoint(Light light,float range,float intensity,Color color) {
+            light.type=LightType.Point;light.lightmapBakeType=LightmapBakeType.Realtime;
+            light.range=range;light.intensity=intensity;light.color=color;light.shadows=LightShadows.None;
+            light.renderMode=LightRenderMode.Auto;
+        }
+        static void BuildIndustrial(System.Collections.Generic.List<Light> fixtures) {
             var concrete=new Color(.65f,.64f,.6f);
             var steel=new Color(.19f,.21f,.23f);
             var amber=new Color(.85f,.48f,.09f);
@@ -100,33 +110,34 @@ namespace Mokra {
                 if(solid) NavStatic(go);else Object.DestroyImmediate(go.GetComponent<Collider>());
                 return go;
             }
-            Part("Concrete Ceiling",new Vector3(0,6.2f,0),new Vector3(120,.4f,96),concrete);
-            for(int x=-48;x<=48;x+=16) for(int z=-40;z<=40;z+=16) {
+            for(int x=-54;x<=54;x+=12)for(int z=-42;z<=42;z+=12)
+                Part("Concrete Ceiling",new Vector3(x,4.4f,z),new Vector3(12,.4f,12),concrete);
+            for(int x=-54;x<=54;x+=12) for(int z=-42;z<=42;z+=12) {
                 if(Mathf.Abs(x)>10 || Mathf.Abs(z)>12) {
-                    Part("Support Column",new Vector3(x,3,z),new Vector3(1.2f,6,1.2f),concrete);
-                    Part("Column Base",new Vector3(x,.18f,z),new Vector3(1.35f,.36f,1.35f),steel);
+                    Part("Support Column",new Vector3(x,2.1f,z),new Vector3(.9f,4.2f,.9f),concrete);
+                    Part("Column Base",new Vector3(x,.18f,z),new Vector3(1.05f,.36f,1.05f),steel);
                 }
-                Part("Ceiling Fixture",new Vector3(x+4,5.93f,z),new Vector3(2,.12f,1),steel,false);
-                Part("Diffuser",new Vector3(x+4,5.85f,z),new Vector3(1.75f,.04f,.8f),Color.white,false);
-                var light=new GameObject("Facility Baked Light").AddComponent<Light>();
-                light.transform.SetParent(root.transform);light.transform.position=new Vector3(x+4,5.65f,z);
-                light.type=LightType.Point;light.lightmapBakeType=LightmapBakeType.Baked;light.range=14;light.intensity=2;light.color=new Color(1,.91f,.76f);light.shadows=LightShadows.None;
+                Part("Ceiling Fixture",new Vector3(x+3,4.12f,z),new Vector3(2,.12f,1),steel,false);
+                Part("Diffuser",new Vector3(x+3,4.04f,z),new Vector3(1.75f,.04f,.8f),Color.white,false);
+                var light=new GameObject("Facility Point Light").AddComponent<Light>();
+                light.transform.SetParent(root.transform);light.transform.position=new Vector3(x+3,3.85f,z);
+                ConfigurePoint(light,10.5f,2.4f,new Color(1,.94f,.84f));fixtures.Add(light);
             }
             for(int side=-1;side<=1;side+=2) {
                 for(int z=-32;z<=32;z+=16) {
                     float x=side*22;
-                    Part("Room Partition",new Vector3(x,2.5f,z),new Vector3(.5f,5,10),concrete);
+                    Part("Room Partition",new Vector3(x,2.1f,z),new Vector3(.5f,4.2f,10),concrete);
                     Part("Dark Wall Trim",new Vector3(x,.65f,z),new Vector3(.6f,1.3f,10),steel);
-                    Part("Overhead Beam",new Vector3(x,5.5f,z+8),new Vector3(1,1,6),concrete);
+                    Part("Overhead Beam",new Vector3(x,3.95f,z+8),new Vector3(1,.5f,6),concrete);
                 }
-                Part("Service Pipe",new Vector3(side*45,5.25f,0),new Vector3(.45f,.45f,80),green);
+                Part("Service Pipe",new Vector3(side*45,3.65f,0),new Vector3(.45f,.45f,80),green);
             }
             for(int i=0;i<6;i++) {
                 float x=-51+i*5;
                 for(int z=21;z<=37;z+=8) {
                     for(int y=0;y<3;y++) Part("Warehouse Shelf",new Vector3(x,.25f+y*1.45f,z),new Vector3(3.4f,.16f,1.5f),steel);
                     for(int a=-1;a<=1;a+=2) for(int b=-1;b<=1;b+=2)
-                        Part("Rack Upright",new Vector3(x+a*1.6f,2.1f,z+b*.7f),new Vector3(.13f,4.2f,.13f),steel);
+                        Part("Rack Upright",new Vector3(x+a*1.6f,1.85f,z+b*.7f),new Vector3(.13f,3.7f,.13f),steel);
                     Part("Storage Crate",new Vector3(x,.85f,z),new Vector3(1.25f,1,1.15f),new Color(.34f,.23f,.15f));
                 }
             }
@@ -142,17 +153,21 @@ namespace Mokra {
             Part("Stash Housing",new Vector3(34,1,32),new Vector3(2,2,2),green);
             Part("Stash Screen",new Vector3(34,1.45f,30.95f),new Vector3(1.5f,.65f,.1f),steel,false);
             void Sign(string label,Vector3 pos) {
-                var go=new GameObject(label);go.transform.SetParent(root.transform);go.transform.position=pos;go.transform.rotation=Quaternion.Euler(0,180,0);
+                var go=new GameObject(label);go.transform.SetParent(root.transform);go.transform.position=pos;go.transform.rotation=Quaternion.identity;
                 var t=go.AddComponent<TextMesh>();t.text=label;t.anchor=TextAnchor.MiddleCenter;t.alignment=TextAlignment.Center;t.fontSize=80;t.characterSize=.035f;t.color=amber;
             }
             Sign("MOKRA EXCHANGE",new Vector3(40,3.8f,-34));
-            Sign("RECYCLER",new Vector3(40,4,31));
+            Sign("RECYCLER",new Vector3(40,3.85f,30.85f));
             Sign("STASH",new Vector3(34,2.5f,31));
-            Sign("STORAGE",new Vector3(-40,4,38));
-            Part("Mine Portal Left",new Vector3(-4,2,43),new Vector3(2,4,3),steel);
-            Part("Mine Portal Right",new Vector3(4,2,43),new Vector3(2,4,3),steel);
-            Part("Mine Portal Lintel",new Vector3(0,4.5f,43),new Vector3(10,1,3),steel);
-            Sign("LOWER WORKS",new Vector3(0,4.5f,41.4f));
+            Sign("STORAGE",new Vector3(-40,3.85f,38));
+            Part("Mine Portal Left",new Vector3(-4,1.65f,43),new Vector3(2,3.3f,3),steel);
+            Part("Mine Portal Right",new Vector3(4,1.65f,43),new Vector3(2,3.3f,3),steel);
+            Part("Mine Portal Lintel",new Vector3(0,3.75f,43),new Vector3(10,.9f,3),steel);
+            Sign("LOWER WORKS",new Vector3(0,3.75f,41.4f));
+            for(int i=0;i<4;i++) {
+                var accent=new GameObject("Warm Service Light").AddComponent<Light>();accent.transform.SetParent(root.transform);accent.transform.position=new Vector3(30+i*7,2.9f,29);
+                ConfigurePoint(accent,6,1.8f,new Color(1,.65f,.3f));fixtures.Add(accent);
+            }
             foreach(Transform child in root.transform) {
                 if(child.GetComponent<MeshRenderer>()) GameObjectUtility.SetStaticEditorFlags(child.gameObject,GameObjectUtility.GetStaticEditorFlags(child.gameObject)|StaticEditorFlags.BatchingStatic|StaticEditorFlags.ContributeGI);
             }
@@ -161,19 +176,23 @@ namespace Mokra {
             var go=new GameObject(name);go.layer=parent.layer;go.transform.SetParent(parent.transform,false);go.transform.localPosition=pos;return go.transform;
         }
         static Transform Point(string name,Vector3 pos) {var go=new GameObject(name);go.transform.position=pos;return go.transform;}
-        static void NavStatic(GameObject go) {GameObjectUtility.SetStaticEditorFlags(go,StaticEditorFlags.NavigationStatic);}
+        static void NavStatic(GameObject go) {GameObjectUtility.SetStaticEditorFlags(go,StaticEditorFlags.NavigationStatic|StaticEditorFlags.BatchingStatic|StaticEditorFlags.ContributeGI);}
         static GameObject Cube(string name,Vector3 pos,Vector3 scale,Color color) {
-            var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.position=pos;go.transform.localScale=scale;go.GetComponent<Renderer>().sharedMaterial=MaterialFor(name,color);return go;
+            var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.position=pos;MokraSurfaceMesh.Apply(go,scale,name=="Floor"?2f:name=="HazardStripe"?.8f:1f);go.GetComponent<Renderer>().sharedMaterial=MaterialFor(name,color);return go;
         }
         static Material MaterialFor(string name,Color color) {
             var path=folder+"/"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!m) {m=new Material(Shader.Find("Standard"));AssetDatabase.CreateAsset(m,path);}
-            string texture=name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
+            string texture=name=="Concrete Ceiling"||name=="Support Column"||name=="Room Partition"||name=="Overhead Beam"||name=="Divider"?"Concrete":name=="Dark Wall Trim"||name=="Column Base"||name=="Showroom Runner"?"DarkTrim":name=="Storage Crate"?"Wood":name=="Service Pipe"||name=="Recycler Housing"||name=="Stash Housing"?"PaintedSteel":name=="Warehouse Shelf"||name=="Rack Upright"||name=="Display Pedestal"||name=="Ceiling Fixture"||name.StartsWith("Mine Portal")?"Steel":name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
             if(texture!=""){
                 var source=AssetDatabase.LoadAssetAtPath<Material>("Assets/Mokra/Textures/Materials/"+texture+".mat");
                 if(source)m.CopyPropertiesFromMaterial(source);
-                m.color=Color.white;
-            }else m.color=color;
+                m.color=texture=="PaintedSteel"?color*1.8f:Color.white;
+            }else {m.mainTexture=null;m.SetTexture("_BumpMap",null);m.DisableKeyword("_NORMALMAP");m.color=color;}
+            if(name=="Diffuser"||name=="Display Accent"||name.EndsWith("Screen")) {
+                m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",name=="Diffuser"?Color.white*1.5f:name.EndsWith("Screen")?new Color(.04f,.42f,.17f):color*.8f);
+                m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;
+            }
             EditorUtility.SetDirty(m);return m;
         }
         static ScrapItem MakeScrap(string name,int value,Color color) {
