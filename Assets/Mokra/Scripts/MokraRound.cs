@@ -32,9 +32,10 @@ namespace Mokra {
             Begin(mode);
         }
         public void Begin(Mode next) {
+            if(next==Mode.BecomeMonster && !monster)next=Mode.Scrap;
             mode=next;
             if(stations!=null)foreach(var station in stations)if(station)station.ResetStation();
-            foreach(var item in FindObjectsOfType<ScrapItem>()) Destroy(item.gameObject);
+            foreach(var item in FindObjectsOfType<ScrapItem>()){item.gameObject.SetActive(false);Destroy(item.gameObject);}
             score=0; remaining=next==Mode.BecomeMonster?120:roundLength; ended=false; won=false;
             playerMonster=mode==Mode.BecomeMonster;
             if(player) player.ResetPlayer(playerMonster);
@@ -68,7 +69,7 @@ namespace Mokra {
             if(!XRSettings.isDeviceActive){
                 if(Input.GetKeyDown(KeyCode.Alpha1))Begin(Mode.Scrap);
                 else if(Input.GetKeyDown(KeyCode.Alpha2))Begin(Mode.DontSplash);
-                else if(Input.GetKeyDown(KeyCode.Alpha3))Begin(Mode.BecomeMonster);
+                else if(Input.GetKeyDown(KeyCode.Alpha3)&&monster)Begin(Mode.BecomeMonster);
                 if(Input.GetKeyDown(KeyCode.H)&&progress){credits+=progress.Claim();PlayerPrefs.SetInt("Mokra.LocalCredits",credits);PlayerPrefs.Save();}
             }
             if(ended){if(autoRestart && Time.time>=restartAt)Begin(mode);return;}
