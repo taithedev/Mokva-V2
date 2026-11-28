@@ -17,6 +17,7 @@ namespace Mokra {
         public bool won {get;private set;}
         public bool playerMonster {get;private set;}
         public MokraPlayer player;
+        public MokraServiceStation[] stations;
         public SurvivalCourse survival;
         public MokraProgress progress;
         public MokraAccess[] access;
@@ -31,6 +32,7 @@ namespace Mokra {
         }
         public void Begin(Mode next) {
             mode=next;
+            if(stations!=null)foreach(var station in stations)if(station)station.ResetStation();
             foreach(var item in FindObjectsOfType<ScrapItem>()) Destroy(item.gameObject);
             score=0; remaining=next==Mode.BecomeMonster?120:roundLength; ended=false; won=false;
             playerMonster=mode==Mode.BecomeMonster;
