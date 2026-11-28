@@ -32,7 +32,6 @@ namespace Mokra {
             p.leftHand=Child(player,"Left Hand",new Vector3(-.3f,1.05f,.45f));
             p.rightHand=Child(player,"Right Hand",new Vector3(.3f,1.05f,.45f));
             var monster=new GameObject("Facility Creature");monster.transform.position=new Vector3(8,.05f,8);
-            AttachCreatureModel(monster);
             var agent=monster.AddComponent<NavMeshAgent>();agent.radius=.35f;agent.height=2;agent.baseOffset=0;
             var ai=monster.AddComponent<MonsterBrain>();ai.target=player.transform;ai.eyes=Child(monster,"Eyes",new Vector3(0,1.25f,.35f));
             ai.patrol=new[]{Point("Patrol A",new Vector3(8,0,8)),Point("Patrol B",new Vector3(-8,0,8)),Point("Patrol C",new Vector3(8,0,-8)),Point("Patrol D",new Vector3(-8,0,-4)),Point("Warehouse",new Vector3(-35,0,25)),Point("Service",new Vector3(35,0,25)),Point("Shop",new Vector3(35,0,-25))};
@@ -219,24 +218,6 @@ namespace Mokra {
                 if(child.GetComponent<MeshRenderer>()&&!child.GetComponent<MokraServiceStation>()) GameObjectUtility.SetStaticEditorFlags(child.gameObject,GameObjectUtility.GetStaticEditorFlags(child.gameObject)|StaticEditorFlags.BatchingStatic|StaticEditorFlags.ContributeGI);
             }
             return new[]{recycler,stash};
-        }
-        static void AttachCreatureModel(GameObject root) {
-            var source=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Mokra/Art/Player/MokraV2_Player.fbx");
-            if(!source){Debug.LogWarning("Mokra creature model unavailable; assign a model to the creature root.");return;}
-            var model=(GameObject)PrefabUtility.InstantiatePrefab(source);
-            if(!model)return;
-            model.name="Creature Model";model.transform.SetParent(root.transform,false);
-            model.transform.localPosition=Vector3.zero;model.transform.localRotation=Quaternion.identity;
-            var renderers=model.GetComponentsInChildren<Renderer>(true);
-            if(renderers.Length==0)return;
-            Bounds bounds=renderers[0].bounds;
-            for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
-            if(bounds.size.y>.001f)model.transform.localScale*=1.65f/bounds.size.y;
-            bounds=renderers[0].bounds;
-            for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
-            model.transform.position+=root.transform.position-new Vector3(bounds.center.x,bounds.min.y,bounds.center.z);
-            foreach(var collider in model.GetComponentsInChildren<Collider>(true))collider.enabled=false;
-            foreach(var renderer in renderers)renderer.lightProbeUsage=UnityEngine.Rendering.LightProbeUsage.BlendProbes;
         }
         static Transform Child(GameObject parent,string name,Vector3 pos) {
             var go=new GameObject(name);go.layer=parent.layer;go.transform.SetParent(parent.transform,false);go.transform.localPosition=pos;return go.transform;
