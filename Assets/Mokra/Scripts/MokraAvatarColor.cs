@@ -11,7 +11,15 @@ namespace Mokra {
             if(colors==null||colors.Length==0)return;
             selected=Mathf.Clamp(index,0,colors.Length-1);
             if(block==null)block=new MaterialPropertyBlock();
-            if(fur!=null)foreach(var r in fur){if(!r)continue;r.GetPropertyBlock(block);block.SetColor("_Color",colors[selected]);block.SetColor("_BaseColor",colors[selected]);r.SetPropertyBlock(block);}
+            if(fur!=null)foreach(var r in fur){
+                if(!r)continue;
+                var mats=r.sharedMaterials;
+                for(int i=0;i<mats.Length;i++){
+                    // Multi-material models (Mokra player): tint only the Fur slot, keep face/skin colours.
+                    if(mats.Length>1&&(!mats[i]||!mats[i].name.Contains("Fur")))continue;
+                    r.GetPropertyBlock(block,i);block.SetColor("_Color",colors[selected]);block.SetColor("_BaseColor",colors[selected]);r.SetPropertyBlock(block,i);
+                }
+            }
             PlayerPrefs.SetInt("Mokra.FurColor",selected);PlayerPrefs.Save();
         }
     }
