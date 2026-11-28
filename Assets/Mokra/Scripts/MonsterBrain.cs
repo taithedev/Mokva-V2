@@ -31,7 +31,7 @@ namespace Mokra {
         bool Sees() {
             if(!target) return false;
             Vector3 origin=eyes?eyes.position:transform.position+Vector3.up;
-            Vector3 delta=target.position-origin;
+            Vector3 delta=target.position+Vector3.up*.85f-origin;
             if(delta.magnitude>visionRange || Vector3.Angle(transform.forward,delta)>visionAngle*.5f) return false;
             if(Physics.Raycast(origin,delta.normalized,out RaycastHit hit,delta.magnitude,occlusion,QueryTriggerInteraction.Ignore))
                 return hit.transform==target || hit.transform.IsChildOf(target) || target.IsChildOf(hit.transform);

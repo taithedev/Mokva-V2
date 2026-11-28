@@ -1,0 +1,73 @@
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.SceneManagement;
+
+namespace Mokra {
+    public static class MokraSceneBuilder {
+        const string folder="Assets/Mokra/Generated";
+        [MenuItem("Mokra/Generate Test Map")]
+        public static void Build() {
+            if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if(!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/Mokra","Generated");
+            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            var floor=Cube("Floor",new Vector3(0,-.25f,0),new Vector3(24,.5f,24),Color.gray);
+            NavStatic(floor);
+            for(int i=0;i<4;i++) {
+                bool x=i<2;
+                float side=i%2==0?12:-12;
+                NavStatic(Cube("Wall",x?new Vector3(side,1.5f,0):new Vector3(0,1.5f,side),x?new Vector3(.5f,3,24):new Vector3(24,3,.5f),Color.gray));
+            }
+            NavStatic(Cube("Divider",new Vector3(0,1,-2),new Vector3(8,2,.5f),new Color(.22f,.23f,.26f)));
+            NavStatic(Cube("Divider",new Vector3(4,1,4),new Vector3(.5f,2,6),new Color(.22f,.23f,.26f)));
+            var player=new GameObject("Player");
+            player.layer=2;player.transform.position=new Vector3(-8,.05f,-8);
+            var body=player.AddComponent<CapsuleCollider>();body.height=1.7f;body.center=new Vector3(0,.85f,0);body.radius=.28f;
+            player.AddComponent<Rigidbody>();
+            var p=player.AddComponent<MokraPlayer>();p.handSurfaces=1;
+            p.head=Child(player,"Head",new Vector3(0,1.6f,0));p.head.gameObject.AddComponent<Camera>();p.head.gameObject.AddComponent<AudioListener>();p.head.gameObject.tag="MainCamera";
+            p.leftHand=Child(player,"Left Hand",new Vector3(-.3f,1.05f,.45f));
+            p.rightHand=Child(player,"Right Hand",new Vector3(.3f,1.05f,.45f));
+            var monster=GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            monster.name="AI";monster.transform.position=new Vector3(8,.05f,8);
+            Object.DestroyImmediate(monster.GetComponent<Collider>());
+            var agent=monster.AddComponent<NavMeshAgent>();agent.radius=.35f;agent.height=2;agent.baseOffset=0;
+            var ai=monster.AddComponent<MonsterBrain>();ai.target=player.transform;ai.eyes=Child(monster,"Eyes",new Vector3(0,1,.35f));
+            ai.patrol=new[]{Point("Patrol A",new Vector3(8,0,8)),Point("Patrol B",new Vector3(-8,0,8)),Point("Patrol C",new Vector3(8,0,-8)),Point("Patrol D",new Vector3(-8,0,-4))};
+            var round=new GameObject("Round").AddComponent<MokraRound>();round.player=p;round.monster=ai;ai.round=round;
+            round.scrapPrefabs=new[]{MakeScrap("Common",20,Color.gray),MakeScrap("Rare",45,new Color(.25f,.65f,.9f)),MakeScrap("Legendary",80,new Color(.9f,.65f,.15f))};
+            round.spawnPoints=new[]{Point("Scrap A",new Vector3(-7.7f,1.05f,-7.4f)),Point("Scrap B",new Vector3(-4,.6f,4)),Point("Scrap C",new Vector3(7,.6f,6)),Point("Scrap D",new Vector3(9,.6f,-4)),Point("Scrap E",new Vector3(-8,.6f,7))};
+            var extraction=Cube("Extraction",new Vector3(-8,.75f,-10),new Vector3(3,1.5f,2),new Color(.15f,.8f,.4f));extraction.GetComponent<Collider>().isTrigger=true;extraction.GetComponent<Renderer>().enabled=false;extraction.AddComponent<ExtractionZone>().round=round;
+            Cube("Extraction Marker",new Vector3(-8,.025f,-10),new Vector3(3,.05f,2),new Color(.15f,.8f,.4f)).GetComponent<Collider>().enabled=false;
+            var water=Cube("Water",new Vector3(0,.15f,7),new Vector3(6,.3f,5),new Color(.12f,.35f,.65f));water.GetComponent<Collider>().isTrigger=true;water.AddComponent<SplashZone>();
+            var light=new GameObject("Light").AddComponent<Light>();light.type=LightType.Directional;light.intensity=.8f;light.transform.rotation=Quaternion.Euler(50,-30,0);
+            EditorSceneManager.SaveScene(scene,folder+"/TestMap.unity");
+            UnityEditor.AI.NavMeshBuilder.BuildNavMesh();
+            EditorSceneManager.SaveScene(scene);
+            EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(scene.path,true)};
+            AssetDatabase.SaveAssets();
+        }
+        static Transform Child(GameObject parent,string name,Vector3 pos) {
+            var go=new GameObject(name);go.layer=parent.layer;go.transform.SetParent(parent.transform,false);go.transform.localPosition=pos;return go.transform;
+        }
+        static Transform Point(string name,Vector3 pos) {var go=new GameObject(name);go.transform.position=pos;return go.transform;}
+        static void NavStatic(GameObject go) {GameObjectUtility.SetStaticEditorFlags(go,StaticEditorFlags.NavigationStatic);}
+        static GameObject Cube(string name,Vector3 pos,Vector3 scale,Color color) {
+            var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.position=pos;go.transform.localScale=scale;go.GetComponent<Renderer>().sharedMaterial=MaterialFor(name,color);return go;
+        }
+        static Material MaterialFor(string name,Color color) {
+            var path=folder+"/"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(!m) {m=new Material(Shader.Find("Standard"));AssetDatabase.CreateAsset(m,path);}
+            m.color=color;EditorUtility.SetDirty(m);return m;
+        }
+        static ScrapItem MakeScrap(string name,int value,Color color) {
+            var go=Cube(name,Vector3.zero,Vector3.one*.18f,color);
+            go.AddComponent<Rigidbody>().mass=.4f;
+            var item=go.AddComponent<ScrapItem>();item.value=value;item.rarity=name;
+            var prefab=PrefabUtility.SaveAsPrefabAsset(go,folder+"/"+name+".prefab");
+            Object.DestroyImmediate(go);
+            return prefab.GetComponent<ScrapItem>();
+        }
+    }
+}
