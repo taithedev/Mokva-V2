@@ -28,11 +28,13 @@ namespace Mokra {
         public string Motd { get; private set; }
         public int Balance { get; private set; }
         public bool BalanceAvailable { get; private set; }
-        public bool IsReady => State == AccountState.Ready;
+        public bool IsReady => hasSnapshot && State == AccountState.Ready;
         readonly HashSet<string> items = new HashSet<string>(StringComparer.Ordinal);
         string ticket, activeTitle;
         Coroutine worker;
-        float renameAfter;
+        float renameAfter, refreshAfter;
+        bool busy, hasSnapshot;
+        public bool IsRefreshing => busy;
         public bool Owns(string itemId) => IsReady && itemId != null && items.Contains(itemId);
         public string[] OwnedItems() {
             if (!IsReady) return Array.Empty<string>();
@@ -45,20 +47,21 @@ namespace Mokra {
         }
         void OnDisable() {
             if (worker != null) StopCoroutine(worker);
-            worker = null; Clear();
+            worker = null; busy=false; Clear();
             if (State != AccountState.Banned) Set(AccountState.Offline, "Offline");
         }
         public void Connect() {
-            if (!isActiveAndEnabled || worker != null || State == AccountState.Banned) return;
+            if (!isActiveAndEnabled || worker != null || busy || State == AccountState.Banned) return;
             activeTitle = (titleId ?? "").Trim();
             if (!Regex.IsMatch(activeTitle, "^[A-Za-z0-9]{1,32}$")) { Set(AccountState.Offline, "PlayFab Title ID not configured"); return; }
-            Clear(); worker = StartCoroutine(Run());
+            Clear(); busy=true; worker = StartCoroutine(Run());
         }
         public void Refresh() {
-            if (!isActiveAndEnabled || State == AccountState.Banned) return;
+            if (!isActiveAndEnabled || busy || State == AccountState.Banned || Time.unscaledTime<refreshAfter) return;
+            refreshAfter=Time.unscaledTime+5;
             if (worker != null) { StopCoroutine(worker); worker = null; }
             if (string.IsNullOrEmpty(ticket)) Connect();
-            else worker = StartCoroutine(RefreshAndPoll());
+            else {busy=true;worker = StartCoroutine(RefreshAndPoll());}
         }
         IEnumerator Run() {
             for (int attempt = 0; attempt < 6; attempt++) {
@@ -79,12 +82,13 @@ namespace Mokra {
                 Set(AccountState.Retrying, "Connection retry");
                 yield return new WaitForSecondsRealtime(Mathf.Min(60, 2 * Mathf.Pow(2, attempt)) + UnityEngine.Random.value);
             }
-            worker = null;
+            worker = null;busy=false;
         }
         IEnumerator RefreshAndPoll() {
             int failures = 0;
             while (!string.IsNullOrEmpty(ticket)) {
-                Set(AccountState.Loading, "Refreshing account");
+                busy=true;
+                if(!hasSnapshot)Set(AccountState.Loading, "Refreshing account");
                 Reply account = null, inventory = null, title = null;
                 yield return Request("GetAccountInfo", new JObject(), true, x => account=x);
                 if (account.Ok) yield return Request("GetUserInventory", new JObject(), true, x => inventory=x);
@@ -94,7 +98,7 @@ namespace Mokra {
                     if (failed.SessionExpired) {
                         Clear(); Set(AccountState.Retrying, "Session expired; reconnecting");
                         yield return new WaitForSecondsRealtime(2);
-                        worker = null; Connect(); yield break;
+                        worker = null; busy=false; Connect(); yield break;
                     }
                     if (!failed.Transient || ++failures >= 6) { Clear(); Set(AccountState.Failed, failed.Label); break; }
                     Set(AccountState.Retrying, "Account refresh retry");
@@ -116,24 +120,25 @@ namespace Mokra {
                 Balance = BalanceAvailable ? (int)amount : 0;
                 yield return Request("GetTitleData", new JObject { ["Keys"] = new JArray(motdKey) }, true, x => title=x);
                 if (Banned(title)) break;
-                if (title.SessionExpired) { Clear(); Set(AccountState.Retrying, "Session expired; reconnecting"); yield return new WaitForSecondsRealtime(2); worker=null; Connect(); yield break; }
+                if (title.SessionExpired) { Clear(); Set(AccountState.Retrying, "Session expired; reconnecting"); yield return new WaitForSecondsRealtime(2); worker=null; busy=false; Connect(); yield break; }
                 if (title.Ok) Motd = (string)title.Data["Data"]?[motdKey] ?? "";
+                hasSnapshot=true;busy=false;
                 Set(AccountState.Ready, "Connected");
                 yield return new WaitForSecondsRealtime(Mathf.Max(30,refreshSeconds));
             }
-            worker = null;
+            worker = null;busy=false;
         }
         public void Rename(string name) {
             name = (name ?? "").Trim();
-            if (!IsReady || Time.unscaledTime < renameAfter || !Regex.IsMatch(name, @"^[\p{L}\p{N} _.\-]{3,25}$")) return;
+            if (!IsReady || busy || Time.unscaledTime < renameAfter || !Regex.IsMatch(name, @"^[\p{L}\p{N} _.\-]{3,25}$")) return;
             renameAfter = Time.unscaledTime + 5;
             if (worker != null) StopCoroutine(worker);
-            worker = StartCoroutine(RenameThenRefresh(name));
+            busy=true; worker = StartCoroutine(RenameThenRefresh(name));
         }
         IEnumerator RenameThenRefresh(string name) {
             Reply result = null;
             yield return Request("UpdateUserTitleDisplayName", new JObject { ["DisplayName"] = name }, true, x => result=x);
-            if (Banned(result)) { worker=null; yield break; }
+            if (Banned(result)) { worker=null; busy=false; yield break; }
             if (result.Ok) DisplayName = (string)result.Data["DisplayName"] ?? name;
             else Set(AccountState.Ready, result.Label);
             yield return RefreshAndPoll();
@@ -142,7 +147,7 @@ namespace Mokra {
             if (reply == null || reply.Error != "AccountBanned") return false;
             Clear(); Set(AccountState.Banned, "Account banned"); return true;
         }
-        void Clear() { ticket=null; PlayFabId=null; DisplayName=null; Motd=null; Balance=0; BalanceAvailable=false; items.Clear(); }
+        void Clear() { hasSnapshot=false; ticket=null; PlayFabId=null; DisplayName=null; Motd=null; Balance=0; BalanceAvailable=false; items.Clear(); }
         void Set(AccountState state, string message) { State=state; Status=message; onStatus.Invoke(message); onChanged.Invoke(); }
         sealed class Reply {
             public JObject Data;
