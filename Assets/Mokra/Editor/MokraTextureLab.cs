@@ -5,9 +5,21 @@ using System.IO;
 namespace Mokra {
     public static class MokraTextureLab {
         const string path="Assets/Mokra/Textures";
+        const string Revision="4";
         static readonly string[] names={"Concrete","Steel","Rust","FloorTile","HazardStripe","Water","Gold","Crystal","Fur","Corruption","CaveRock","Rubber","PaintedSteel","Wood","DarkTrim"};
         [MenuItem("Mokra/Tools/Generate Original Textures")]
-        public static void Generate(){
+        public static void Generate(){ GenerateInternal(true); }
+        public static void EnsureGenerated(){ GenerateInternal(false); }
+        static void GenerateInternal(bool force){
+            string revisionFile=path+"/TextureRevision.txt";
+            if(!force&&File.Exists(revisionFile)&&File.ReadAllText(revisionFile)==Revision){
+                bool valid=true;
+                foreach(var name in names){
+                    var mat=AssetDatabase.LoadAssetAtPath<Material>(path+"/Materials/"+name+".mat");
+                    if(!mat||!mat.mainTexture||!mat.GetTexture("_BumpMap")){valid=false;break;}
+                }
+                if(valid)return;
+            }
             Directory.CreateDirectory(path);Directory.CreateDirectory(path+"/Materials");
             AssetDatabase.Refresh();
             foreach(var name in names){
@@ -33,6 +45,7 @@ namespace Mokra {
                 mat.SetFloat("_Glossiness",name=="Water"||name=="Crystal"?.7f:name=="Steel"?.35f:.18f);
                 EditorUtility.SetDirty(mat);
             }
+            File.WriteAllText(revisionFile,Revision);
             AssetDatabase.SaveAssets();AssetDatabase.Refresh();
             Debug.Log("Generated "+names.Length+" original textures and materials.");
         }
@@ -68,11 +81,18 @@ namespace Mokra {
             switch(name){
                 case "Concrete":{
                     float stain=TileNoise(a,b,3,4,31,19);
+                    float damp=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.52f,.79f,TileNoise(a,b,5,11,17,29)));
+                    float aggregate=TileNoise(a,b,160,160,18,37);
                     float pit=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.65f,.85f,fine));
-                    c=Color.Lerp(new Color(.46f,.45f,.42f),new Color(.72f,.70f,.65f),stain)*(.88f+n*.18f-pit*.16f);
+                    c=Color.Lerp(new Color(.46f,.45f,.42f),new Color(.72f,.70f,.65f),stain)*(.88f+n*.18f-pit*.16f-damp*.18f+aggregate*.06f);
                     break;
                 }
-                case "Steel":c=new Color(.39f,.44f,.48f)*(.8f+.25f*TileNoise(a,b,90,4,13,5));break;
+                case "Steel":{
+                    float brushed=TileNoise(a,b,125,3,13,5);
+                    float scrape=Mathf.Pow(TileNoise(a,b,150,5,29,9),8);
+                    c=new Color(.41f,.43f,.45f)*(.72f+brushed*.42f+scrape*.35f);
+                    break;
+                }
                 case "Rust":c=Color.Lerp(new Color(.22f,.24f,.24f),new Color(.53f,.23f,.08f),Mathf.SmoothStep(0,1,n))*grain;break;
                 case "FloorTile":{
                     int tile=size/4,tx=x%tile,ty=y%tile;
@@ -80,8 +100,18 @@ namespace Mokra {
                     c=Color.Lerp(new Color(.25f,.25f,.24f),new Color(.52f,.51f,.48f)*grain,Mathf.SmoothStep(0,1,edge/3f));
                     break;
                 }
-                case "Wood":c=new Color(.42f,.28f,.17f)*(.65f+.4f*TileNoise(a,b,8,90,5,7)+.12f*fine);break;
-                case "PaintedSteel":c=Color.Lerp(new Color(.34f,.35f,.33f),new Color(.72f,.75f,.71f),Mathf.SmoothStep(0,1,Mathf.InverseLerp(.2f,.5f,n)))*grain;break;
+                case "Wood":{
+                    float fiber=TileNoise(a,b,94,5,5,7);
+                    float plank=Mathf.Min(x%(size/4),size/4-1-x%(size/4));
+                    c=new Color(.48f,.32f,.20f)*(.65f+.48f*fiber+.12f*fine)*Mathf.Lerp(.5f,1,Mathf.Clamp01(plank/3f));
+                    break;
+                }
+                case "PaintedSteel":{
+                    float chip=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.68f,.81f,TileNoise(a,b,38,42,19,23)));
+                    float wear=TileNoise(a,b,5,16,11,13);
+                    c=Color.Lerp(new Color(.57f,.62f,.57f)*(.78f+.28f*wear),new Color(.82f,.78f,.69f),chip)*grain;
+                    break;
+                }
                 case "DarkTrim":c=new Color(.22f,.23f,.24f)*(.8f+.25f*n+.08f*fine);break;
                 case "HazardStripe":c=((x+y)/32)%2==0?new Color(.82f,.61f,.12f)*grain:new Color(.12f,.13f,.14f)*grain;break;
                 case "Water":c=new Color(.08f,.25f,.34f)*(.75f+.25f*Mathf.Sin(a*Mathf.PI*14+n*5));break;
