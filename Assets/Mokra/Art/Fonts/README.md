@@ -1,0 +1,3 @@
+# Mokra bitmap fonts
+
+12 original display-style assets generated from one custom 5x7 glyph alphabet: Terminal, TerminalBold, Condensed, WideDisplay, TallDisplay, Italic, Stencil, DotMatrix, Outline, SoftPixel, Compact and HeavyIndustrial. The custom Unity importer creates a static Font, material and point-filtered atlas from each .mokrafont source. Printable ASCII only, lowercase displays as uppercase. Intended for in-world legacy TextMesh signs and displays, not scalable TTF/OTF or TMP SDF fonts. The shared letter skeleton is varied by pixel dimensions, weight, slant and stencil treatment. These assets are not automatically assigned to the map and have not been compiled or visually verified in Unity.
