@@ -7,3 +7,5 @@ TextureImporter:
     sRGBTexture: 1
   textureType: 0
   maxTextureSize: 2048
+  alphaUsage: 1
+  alphaIsTransparency: 0

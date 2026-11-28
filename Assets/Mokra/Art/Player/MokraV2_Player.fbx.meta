@@ -7,11 +7,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Mokra_Detail
-    second: {fileID: 2100000, guid: 6284b77a8a574350b21905a190fa845d, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: Mokra_Eye_Iris
     second: {fileID: 2100000, guid: 85af4674c8134f38bb1800d05c701197, type: 2}
   - first:
@@ -29,16 +24,6 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mokra_Fur
     second: {fileID: 2100000, guid: d40f0ac9701f4ff5b4c86b416d3beb55, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mokra_Skin
-    second: {fileID: 2100000, guid: 860dfe754c2b4a53bf2d37441fd1bd67, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: Mokra_Tooth
-    second: {fileID: 2100000, guid: f85a9286fce445d7a82c964939979ae4, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -78,8 +63,8 @@ ModelImporter:
     importPhysicalCameras: 1
     importVisibility: 1
     importBlendShapes: 0
-    importCameras: 1
-    importLights: 1
+    importCameras: 0
+    importLights: 0
     nodeNameCollisionStrategy: 1
     fileIdsGeneration: 2
     swapUVChannels: 0
@@ -92,7 +77,7 @@ ModelImporter:
     skinWeightsMode: 0
     maxBonesPerVertex: 4
     minBoneWeight: 0.001
-    optimizeBones: 1
+    optimizeBones: 0
     meshOptimizationFlags: -1
     indexFormat: 0
     secondaryUVAngleDistortion: 8
