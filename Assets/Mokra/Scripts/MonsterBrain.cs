@@ -13,7 +13,9 @@ namespace Mokra {
         public float visionRange=18, visionAngle=100, hearing=1, memorySeconds=6, chaseSpeed=4.5f, patrolSpeed=1.7f;
         NavMeshAgent agent;
         Vector3 lastKnown,home;
-        float lastSeen=-100,lastNoise=-100,nextSearch;
+        float lastSeen=-100,lastNoise=-100,nextSearch,nextPath;
+        Vector3 lastDestination;
+        public float blockedHearingMultiplier=.45f, pathRefresh=.18f;
         int index;
         bool runner;
         void Awake() {agent=GetComponent<NavMeshAgent>();home=transform.position;}
@@ -21,11 +23,15 @@ namespace Mokra {
         void OnDisable(){MokraNoise.Heard-=Hear;}
         public void ResetBrain(bool flee) {
             runner=flee;state=flee?State.Flee:State.Patrol;
-            lastSeen=lastNoise=-100;index=0;
+            lastSeen=lastNoise=-100;index=0;nextPath=0;
             if(agent.isOnNavMesh) agent.Warp(home);
         }
         void Hear(Vector3 pos,float radius) {
-            if(runner || Vector3.Distance(transform.position,pos)>radius*hearing || Time.time-lastSeen<.5f) return;
+            if(runner || Time.time-lastSeen<.5f)return;
+            Vector3 origin=eyes?eyes.position:transform.position+Vector3.up;
+            float reach=radius*hearing;
+            if(Physics.Linecast(origin,pos+Vector3.up*.2f,occlusion,QueryTriggerInteraction.Ignore))reach*=blockedHearingMultiplier;
+            if(Vector3.Distance(origin,pos)>reach)return;
             lastNoise=Time.time; lastKnown=pos;state=State.Investigate;
         }
         bool Sees() {
@@ -39,6 +45,8 @@ namespace Mokra {
         }
         void Go(Vector3 p,float speed) {
             agent.speed=speed;
+            if(Time.time<nextPath && (lastDestination-p).sqrMagnitude<1)return;
+            nextPath=Time.time+pathRefresh;lastDestination=p;
             if(agent.isOnNavMesh && NavMesh.SamplePosition(p,out NavMeshHit hit,2,NavMesh.AllAreas)) agent.SetDestination(hit.position);
         }
         void Update() {
