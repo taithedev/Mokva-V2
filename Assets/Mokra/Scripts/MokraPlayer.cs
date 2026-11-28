@@ -14,6 +14,8 @@ namespace Mokra {
         ScrapItem heldL,heldR;
         public bool isMonster {get;private set;}
         float nextStep;
+        bool jump;
+        public float desktopJumpSpeed=4.6f;
         void Awake() {
             rb=GetComponent<Rigidbody>();
             spawn=transform.position;
@@ -23,9 +25,10 @@ namespace Mokra {
         public void ResetPlayer(bool monster) {
             Drop(ref heldL,Vector3.zero); Drop(ref heldR,Vector3.zero);
             isMonster=monster; rb.position=spawn; rb.velocity=Vector3.zero;
-            hadL=hadR=false;
+            hadL=hadR=false;jump=false;
         }
         void Update() {
+            if(!XRSettings.isDeviceActive&&Input.GetKeyDown(KeyCode.Space))jump=true;
             Track(XRNode.Head,head,out _);
             bool l=Track(XRNode.LeftHand,leftHand,out gripL);
             bool r=Track(XRNode.RightHand,rightHand,out gripR);
@@ -72,6 +75,8 @@ namespace Mokra {
                 if(Input.GetKey(KeyCode.D)) direction+=Vector3.right;
                 Vector3 v=direction.normalized*moveSpeed;
                 rb.velocity=new Vector3(v.x,rb.velocity.y,v.z);
+                if(jump&&Physics.Raycast(transform.position+Vector3.up*.1f,Vector3.down,.25f,handSurfaces,QueryTriggerInteraction.Ignore))rb.velocity=new Vector3(v.x,desktopJumpSpeed,v.z);
+                jump=false;
                 if(Input.GetKey(KeyCode.E) && leftHand) HandleGrab(leftHand,true,Vector3.zero,ref heldL);
                 else Drop(ref heldL,rb.velocity);
             }
