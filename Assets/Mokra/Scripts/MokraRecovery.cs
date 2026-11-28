@@ -4,7 +4,7 @@ namespace Mokra {
     [RequireComponent(typeof(MokraPlayer))]
     public sealed class MokraRecovery : MonoBehaviour {
         public float minimumY=-8;
-        public Vector2 facilityHalfExtents=new Vector2(98,74);
+        public Vector2 facilityHalfExtents=new Vector2(98,110);
         MokraPlayer player;
         Vector3 checkpoint;
         Quaternion rotation;

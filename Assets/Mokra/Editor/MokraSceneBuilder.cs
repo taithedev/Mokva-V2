@@ -15,22 +15,23 @@ namespace Mokra {
             MokraTextureLab.EnsureGenerated();
             materials.Clear();
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-            for(int x=-90;x<=90;x+=12)for(int z=-66;z<=66;z+=12)
+            for(int x=-90;x<=90;x+=12)for(int z=-MokraAnnexBuilder.HalfDepth+6;z<=MokraAnnexBuilder.HalfDepth-6;z+=12)
                 NavStatic(Cube("Floor",new Vector3(x,-.25f,z),new Vector3(12,.5f,12),Color.gray));
             for(int side=-1;side<=1;side+=2) {
-                for(int z=-66;z<=66;z+=12) NavStatic(Cube("Wall",new Vector3(side*96,2.1f,z),new Vector3(.5f,4.2f,12),Color.gray));
-                for(int x=-90;x<=90;x+=12) NavStatic(Cube("Wall",new Vector3(x,2.1f,side*72),new Vector3(12,4.2f,.5f),Color.gray));
+                for(int z=-MokraAnnexBuilder.HalfDepth+6;z<=MokraAnnexBuilder.HalfDepth-6;z+=12) NavStatic(Cube("Wall",new Vector3(side*96,2.1f,z),new Vector3(.5f,4.2f,12),Color.gray));
+                for(int x=-90;x<=90;x+=12) NavStatic(Cube("Wall",new Vector3(x,2.1f,side*MokraAnnexBuilder.HalfDepth),new Vector3(12,4.2f,.5f),Color.gray));
             }
             var fixtures=new System.Collections.Generic.List<Light>();
             var stations=BuildIndustrial(fixtures);
             var expansion=MokraFacilityExpansion.Build(fixtures);
             var landmarks=MokraLandmarkBuilder.Build(fixtures);
+            var annex=MokraAnnexBuilder.Build(fixtures);
             var player=new GameObject("Player");
             player.layer=2;player.transform.position=new Vector3(-8,.05f,-8);
             var body=player.AddComponent<CapsuleCollider>();body.height=1.7f;body.center=new Vector3(0,.85f,0);body.radius=.28f;
             player.AddComponent<Rigidbody>();
             var p=player.AddComponent<MokraPlayer>();p.handSurfaces=1;
-            player.AddComponent<MokraComfort>();player.AddComponent<MokraRecovery>();
+            player.AddComponent<MokraComfort>();player.AddComponent<MokraRecovery>().facilityHalfExtents=new Vector2(98,MokraAnnexBuilder.HalfDepth+2);
             p.head=Child(player,"Head",new Vector3(0,1.6f,0));p.head.gameObject.AddComponent<Camera>();p.head.gameObject.AddComponent<AudioListener>();p.head.gameObject.tag="MainCamera";
             p.leftHand=Child(player,"Left Hand",new Vector3(-.3f,1.05f,.45f));
             p.rightHand=Child(player,"Right Hand",new Vector3(.3f,1.05f,.45f));
@@ -39,9 +40,10 @@ namespace Mokra {
             round.progress=round.gameObject.AddComponent<MokraProgress>();p.gameObject.AddComponent<MokraInventory>();
             round.scrapPrefabs=new[]{MakeScrap("Common",20,Color.gray),MakeScrap("Rare",45,new Color(.25f,.65f,.9f)),MakeScrap("Legendary",80,new Color(.9f,.65f,.15f))};
             round.spawnPoints=new[]{Point("Scrap A",new Vector3(-7.7f,1.05f,-7.4f)),Point("Scrap B",new Vector3(-4,.6f,4)),Point("Scrap C",new Vector3(7,.6f,6)),Point("Scrap D",new Vector3(9,.6f,-4)),Point("Scrap E",new Vector3(-8,.6f,7)),Point("Warehouse Scrap",new Vector3(-35,.6f,25)),Point("Service Scrap",new Vector3(35,.6f,25)),Point("Shop Scrap",new Vector3(35,.6f,-25))};
-            var spawns=new System.Collections.Generic.List<Transform>(round.spawnPoints);spawns.AddRange(expansion);spawns.AddRange(landmarks);round.spawnPoints=spawns.ToArray();
+            var spawns=new System.Collections.Generic.List<Transform>(round.spawnPoints);spawns.AddRange(expansion);spawns.AddRange(landmarks);spawns.AddRange(annex);round.spawnPoints=spawns.ToArray();
             round.roundLength=420;round.scoreGoal=200;round.mode=MokraRound.Mode.Explore;
             AddSupply(round,new Vector3(-8,0,-8));AddSupply(round,new Vector3(36,0,27));AddSupply(round,new Vector3(-76,0,0));AddSupply(round,new Vector3(76,0,0));AddSupply(round,new Vector3(0,0,-58));
+            foreach(var checkpoint in MokraAnnexBuilder.Checkpoints)AddSupply(round,checkpoint);
             var extraction=Cube("Extraction",new Vector3(-8,.75f,-10),new Vector3(3,1.5f,2),new Color(.15f,.8f,.4f));extraction.GetComponent<Collider>().isTrigger=true;extraction.GetComponent<Renderer>().enabled=false;extraction.AddComponent<ExtractionZone>().round=round;
             var extractFrame=Cube("Extraction Threshold",new Vector3(-8,.035f,-9),new Vector3(3,.07f,.18f),Color.gray);extractFrame.GetComponent<Collider>().enabled=false;
             var water=Cube("Water",new Vector3(0,.15f,7),new Vector3(6,.3f,5),new Color(.12f,.35f,.65f));water.GetComponent<Collider>().isTrigger=true;water.AddComponent<SplashZone>();
@@ -154,14 +156,14 @@ namespace Mokra {
                 go.GetComponent<Renderer>().sharedMaterial=MaterialFor(n,c);
                 Object.DestroyImmediate(go.GetComponent<Collider>());return go;
             }
-            for(int x=-90;x<=90;x+=12)for(int z=-66;z<=66;z+=12)
-                Part("Concrete Ceiling",new Vector3(x,MokraLandmarkBuilder.TallBay(x,z)?8.6f:4.4f,z),new Vector3(12,.4f,12),concrete);
-            for(int x=-90;x<=90;x+=12) for(int z=-66;z<=66;z+=12) {
+            for(int x=-90;x<=90;x+=12)for(int z=-MokraAnnexBuilder.HalfDepth+6;z<=MokraAnnexBuilder.HalfDepth-6;z+=12)
+                Part("Concrete Ceiling",new Vector3(x,MokraLandmarkBuilder.TallBay(x,z)||MokraAnnexBuilder.TallBay(x,z)?8.6f:4.4f,z),new Vector3(12,.4f,12),concrete);
+            for(int x=-90;x<=90;x+=12) for(int z=-MokraAnnexBuilder.HalfDepth+6;z<=MokraAnnexBuilder.HalfDepth-6;z+=12) {
                 if(!MokraLandmarkBuilder.TallBay(x,z)&&(Mathf.Abs(x)>10 || Mathf.Abs(z)>12) && Mathf.Abs(x)<60 && Mathf.Abs(z)<48) {
                     Part("Support Column",new Vector3(x,2.1f,z),new Vector3(.9f,4.2f,.9f),concrete);
                     Part("Column Base",new Vector3(x,.18f,z),new Vector3(1.05f,.36f,1.05f),steel);
                 }
-                if(MokraLandmarkBuilder.TallBay(x,z))continue;
+                if(MokraLandmarkBuilder.TallBay(x,z)||Mathf.Abs(z)>72)continue;
                 Part("Ceiling Fixture",new Vector3(x+3,4.12f,z),new Vector3(2,.12f,1),steel,false);
                 Part("Diffuser",new Vector3(x+3,4.04f,z),new Vector3(1.75f,.04f,.8f),Color.white,false);
                 for(int rail=-1;rail<=1;rail+=2)Part("Fixture Rail",new Vector3(x+3,4.025f,z+rail*.42f),new Vector3(1.9f,.08f,.06f),steel,false);
