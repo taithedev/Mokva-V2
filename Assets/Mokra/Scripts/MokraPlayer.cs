@@ -128,7 +128,7 @@ namespace Mokra {
         }
         void FixedUpdate() {
             if(!XRSettings.isDeviceActive) {
-                Vector3 direction=new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical"));
+                Vector3 direction=new Vector3((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),0,(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
                 Vector3 v=transform.TransformDirection(Vector3.ClampMagnitude(direction,1))*moveSpeed;
                 rb.velocity=new Vector3(v.x,rb.velocity.y,v.z);
                 if(jump&&Physics.SphereCast(transform.position+Vector3.up*.15f,.12f,Vector3.down,out _,.16f,handSurfaces,QueryTriggerInteraction.Ignore))
