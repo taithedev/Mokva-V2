@@ -31,10 +31,10 @@ namespace Mokra {
             var player=round.player;
             bool l=Pressed(XRNode.LeftHand),r=Pressed(XRNode.RightHand);
             if(!round.ended && !round.playerMonster) {
-                if(XRSettings.isDeviceActive) {
+                if(XRSettings.isDeviceActive && player.TrackingReady) {
                     if(l&&!leftPressed&&Near(player.leftHand,reach))Use(player,true);
                     if(r&&!rightPressed&&Near(player.rightHand,reach))Use(player,false);
-                } else if(Input.GetKeyDown(KeyCode.G)&&Near(player.head,desktopReach))Use(player,true);
+                } else if(!XRSettings.isDeviceActive && Input.GetKeyDown(KeyCode.G)&&Near(player.head,desktopReach))Use(player,true);
             }
             leftPressed=l;rightPressed=r;
             UpdateIndicator();
