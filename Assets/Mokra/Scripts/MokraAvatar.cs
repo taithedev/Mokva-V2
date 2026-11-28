@@ -43,7 +43,7 @@ namespace Mokra {
             a.l2 = Vector3.Distance(a.lower.position, a.hand.position);
             a.handRest = a.hand.localRotation;
             a.index = new[] { Find("Index1." + s), Find("Index2." + s) };
-            a.grip = new[] { Find("Grip1." + s), Find("Grip2." + s), Find("Ring1." + s), Find("Ring2." + s) };
+            a.grip = new[] { Find("Grip1." + s), Find("Grip2." + s) };
             a.thumb = new[] { Find("Thumb1." + s), Find("Thumb2." + s) };
             a.indexRest = Rest(a.index); a.gripRest = Rest(a.grip); a.thumbRest = Rest(a.thumb);
             // Rest pose assumption: controller forward runs along the hand, controller up is the back of the hand.
