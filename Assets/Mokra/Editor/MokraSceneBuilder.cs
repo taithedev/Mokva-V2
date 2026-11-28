@@ -70,7 +70,7 @@ namespace Mokra {
             var mining=ore.AddComponent<MokraOre>();mining.player=p;mining.reward=round.scrapPrefabs[2];round.ores=new[]{mining};
             NavStatic(Cube("Access Counter",new Vector3(-5,.5f,-8),new Vector3(1.4f,1,.85f),Color.gray));
             var card=Cube("Access Card",new Vector3(-5,1.035f,-8),new Vector3(.2f,.05f,.3f),Color.cyan);
-            card.GetComponent<Collider>().isTrigger=true;
+            var cardTrigger=card.GetComponent<BoxCollider>();cardTrigger.isTrigger=true;cardTrigger.center=new Vector3(0,-.1f,-.65f);cardTrigger.size=new Vector3(1.3f,1.5f,1.3f);
             var pickup=card.AddComponent<MokraAccess>();
             for(int side=-1;side<=1;side+=2){
                 NavStatic(Cube("Vault Surround",new Vector3(8+side*2.1f,2.1f,0),new Vector3(2.2f,4.2f,.6f),Color.gray));
@@ -83,7 +83,7 @@ namespace Mokra {
             panel.transform.SetParent(doorRoot.transform,true);panel.AddComponent<Rigidbody>().isKinematic=true;
             var door=doorRoot.AddComponent<MokraDoor>();door.panel=panel.transform;door.locked=true;
             var reader=Cube("Card Reader",new Vector3(9.38f,1.15f,-.36f),new Vector3(.24f,.36f,.12f),Color.cyan);
-            reader.GetComponent<Collider>().isTrigger=true;
+            var readerTrigger=reader.GetComponent<BoxCollider>();readerTrigger.isTrigger=true;readerTrigger.center=new Vector3(0,-.15f,-.5f);readerTrigger.size=new Vector3(.85f,1.6f,1.05f);
             var access=reader.AddComponent<MokraAccess>();access.reader=true;access.door=door;access.status=reader.GetComponent<Renderer>();round.access=new[]{pickup,access};
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight=new Color(.19f,.20f,.22f);
