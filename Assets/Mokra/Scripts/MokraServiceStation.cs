@@ -16,6 +16,8 @@ namespace Mokra {
         MaterialPropertyBlock properties;
         bool leftPressed,rightPressed;
         float feedbackUntil;
+        Color lastColor;
+        bool hasColor;
         Color feedback;
         static int Emission;
         void Awake() { properties=new MaterialPropertyBlock();Emission=Shader.PropertyToID("_EmissionColor"); }
@@ -60,11 +62,14 @@ namespace Mokra {
             player.ClearConsumedHands();
             feedback=ok?new Color(.15f,1,.35f):new Color(1,.12f,.05f);
             feedbackUntil=Time.unscaledTime+1;
+            MokraHaptics.Pulse(left,ok?.35f:.15f,.08f);
             UpdateIndicator();
         }
         void UpdateIndicator() {
             if(!indicator || properties==null)return;
             Color color=Time.unscaledTime<feedbackUntil?feedback:stationType==StationType.Stash&&storage.Count>=capacity?new Color(1,.4f,.04f):new Color(.05f,.45f,.2f);
+            if(hasColor&&color==lastColor)return;
+            hasColor=true;lastColor=color;
             indicator.GetPropertyBlock(properties);properties.SetColor(Emission,color*1.5f);indicator.SetPropertyBlock(properties);
         }
     }
