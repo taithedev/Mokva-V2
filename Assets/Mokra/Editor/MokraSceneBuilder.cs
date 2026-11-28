@@ -58,17 +58,31 @@ namespace Mokra {
             var finish=Cube("Finish Gate",new Vector3(4.3f,1,7),new Vector3(1,2,2),Color.green);
             finish.GetComponent<Collider>().isTrigger=true;finish.GetComponent<Renderer>().enabled=false;finish.AddComponent<SurvivalGate>().course=course;
             var ore=Cube("Ore Node",new Vector3(-6,.5f,4),Vector3.one,Color.yellow);
+            ore.GetComponent<Renderer>().enabled=false;
+            for(int i=0;i<5;i++){
+                var chunk=GameObject.CreatePrimitive(PrimitiveType.Sphere);chunk.name="Mineral Deposit";chunk.transform.SetParent(ore.transform,false);
+                float a=i*2.39996f;chunk.transform.localPosition=new Vector3(Mathf.Cos(a)*.28f,-.23f+i*.04f,Mathf.Sin(a)*.28f);
+                chunk.transform.localScale=new Vector3(.45f,.48f,.38f);chunk.transform.localRotation=Quaternion.Euler(i*19,0,i*27);
+                chunk.GetComponent<Renderer>().sharedMaterial=MaterialFor(i%2==0?"Ore Node":"Cave Deposit",Color.gray);
+                Object.DestroyImmediate(chunk.GetComponent<Collider>());
+            }
             ore.GetComponent<Collider>().isTrigger=true;
             var mining=ore.AddComponent<MokraOre>();mining.player=p;mining.reward=round.scrapPrefabs[2];round.ores=new[]{mining};
-            var card=Cube("Access Card",new Vector3(-5,.3f,-8),new Vector3(.2f,.05f,.3f),Color.cyan);
+            NavStatic(Cube("Access Counter",new Vector3(-5,.5f,-8),new Vector3(1.4f,1,.85f),Color.gray));
+            var card=Cube("Access Card",new Vector3(-5,1.035f,-8),new Vector3(.2f,.05f,.3f),Color.cyan);
             card.GetComponent<Collider>().isTrigger=true;
             var pickup=card.AddComponent<MokraAccess>();
+            for(int side=-1;side<=1;side+=2){
+                NavStatic(Cube("Vault Surround",new Vector3(8+side*2.1f,2.1f,0),new Vector3(2.2f,4.2f,.6f),Color.gray));
+                NavStatic(Cube("Vault Frame",new Vector3(8+side*1.08f,1.35f,-.31f),new Vector3(.18f,2.7f,.18f),Color.gray));
+            }
+            NavStatic(Cube("Vault Header",new Vector3(8,3.45f,0),new Vector3(2,1.5f,.6f),Color.gray));
             var doorRoot=new GameObject("Vault Door");doorRoot.transform.position=new Vector3(8,0,0);
             var trigger=doorRoot.AddComponent<BoxCollider>();trigger.isTrigger=true;trigger.center=Vector3.up;trigger.size=new Vector3(3,2,3);
             var panel=Cube("Vault Panel",new Vector3(8,1.3f,0),new Vector3(2,2.6f,.25f),Color.gray);
             panel.transform.SetParent(doorRoot.transform,true);panel.AddComponent<Rigidbody>().isKinematic=true;
             var door=doorRoot.AddComponent<MokraDoor>();door.panel=panel.transform;door.locked=true;
-            var reader=Cube("Card Reader",new Vector3(8,1,-1.4f),new Vector3(.3f,.3f,.3f),Color.cyan);
+            var reader=Cube("Card Reader",new Vector3(9.38f,1.15f,-.36f),new Vector3(.24f,.36f,.12f),Color.cyan);
             reader.GetComponent<Collider>().isTrigger=true;
             var access=reader.AddComponent<MokraAccess>();access.reader=true;access.door=door;access.status=reader.GetComponent<Renderer>();round.access=new[]{pickup,access};
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
@@ -236,7 +250,7 @@ namespace Mokra {
             if(materials.TryGetValue(name,out var cached)&&cached)return cached;
             var path=folder+"/"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!m) {m=new Material(Shader.Find("Standard"));AssetDatabase.CreateAsset(m,path);}
-            string texture=name.EndsWith("Wall")||name=="Concrete Ceiling"||name=="Support Column"||name=="Room Partition"||name=="Overhead Beam"||name=="Divider"?"Concrete":name=="Service Wall Trim"||name=="Intake Back"||name=="Screen Bezel"||name=="Vent Slat"||name=="Dark Wall Trim"||name=="Column Base"||name=="Showroom Runner"?"DarkTrim":name=="Storage Crate"||name=="Crate Batten"?"Wood":name=="Pipe Segment"||name=="Service Pipe"||name=="Recycler Housing"||name=="Stash Housing"?"PaintedSteel":name=="Hazard Frame"?"HazardStripe":name.StartsWith("Counter")||name=="Exchange Counter"||name=="Extraction Threshold"||name=="Scrap Metal"||name=="Fixture Rail"||name.StartsWith("Tunnel")||name=="Pipe Collar"||name=="Pipe Hanger"||name=="Display Disc"||name=="Display Backplate"||name=="Recycler Base"||name=="Machine Cap"||name=="Stash Base"||name=="Stash Output Tray"||name=="Warehouse Shelf"||name=="Rack Upright"||name=="Display Pedestal"||name=="Ceiling Fixture"||name.StartsWith("Mine Portal")?"Steel":name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
+            string texture=name.EndsWith("Wall")||name=="Concrete Ceiling"||name=="Support Column"||name=="Room Partition"||name=="Overhead Beam"||name=="Divider"?"Concrete":name=="Service Wall Trim"||name=="Intake Back"||name=="Screen Bezel"||name=="Vent Slat"||name=="Dark Wall Trim"||name=="Column Base"||name=="Showroom Runner"?"DarkTrim":name=="Storage Crate"||name=="Crate Batten"?"Wood":name=="Pipe Segment"||name=="Service Pipe"||name=="Recycler Housing"||name=="Stash Housing"?"PaintedSteel":name=="Hazard Frame"?"HazardStripe":name=="Access Counter"||name.StartsWith("Vault")||name.StartsWith("Counter")||name=="Exchange Counter"||name=="Extraction Threshold"||name=="Scrap Metal"||name=="Fixture Rail"||name.StartsWith("Tunnel")||name=="Pipe Collar"||name=="Pipe Hanger"||name=="Display Disc"||name=="Display Backplate"||name=="Recycler Base"||name=="Machine Cap"||name=="Stash Base"||name=="Stash Output Tray"||name=="Warehouse Shelf"||name=="Rack Upright"||name=="Display Pedestal"||name=="Ceiling Fixture"||name.StartsWith("Mine Portal")?"Steel":name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Cave Deposit"?"CaveRock":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
             if(texture!=""){
                 var source=AssetDatabase.LoadAssetAtPath<Material>("Assets/Mokra/Textures/Materials/"+texture+".mat");
                 if(source)m.CopyPropertiesFromMaterial(source);
