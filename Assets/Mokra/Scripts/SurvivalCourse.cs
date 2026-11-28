@@ -16,10 +16,9 @@ namespace Mokra {
         }
         void ResetCourse(){
             remaining=Mathf.Max(15,firstStageSeconds-(stage-1)*secondsLostPerStage);
-            foreach(var p in platforms)if(p)p.ResetPlatform();
+            if(platforms!=null)foreach(var p in platforms)if(p)p.ResetPlatform();
             if(startPoint&&round.player){
-                var rb=round.player.GetComponent<Rigidbody>();
-                rb.position=startPoint.position;rb.velocity=Vector3.zero;
+                round.player.Teleport(startPoint.position,startPoint.rotation);
             }
             nextFinish=Time.time+.8f;
         }
