@@ -57,7 +57,8 @@ namespace Mokra {
         void Paint(){
             if(!screen)return;
             string mode=round.mode==MokraRound.Mode.DontSplash?"Survival":round.mode.ToString();
-            string clock=round.mode==MokraRound.Mode.Explore?"Free roam":round.ended?(round.won?"Complete":"Failed"):Mathf.CeilToInt(round.remaining/60f)+":"+(Mathf.CeilToInt(round.remaining)%60).ToString("00");
+            int seconds=Mathf.Max(0,Mathf.CeilToInt(round.remaining));
+            string clock=round.mode==MokraRound.Mode.Explore?"Free roam":round.ended?(round.won?"Complete":"Failed"):(seconds/60)+":"+(seconds%60).ToString("00");
             string state=account?account.State.ToString():"Offline";
             string name=account&&account.IsReady?Clean(account.DisplayName,24):"Guest";
             if(string.IsNullOrEmpty(name))name="Guest";
