@@ -4,7 +4,7 @@ namespace Mokra {
     public sealed class MokraFacilityLighting : MonoBehaviour {
         public Transform viewer;
         public Light[] fixtures;
-        [Range(4,24)] public int maxRealtimeLights=12;
+        [Range(4,24)] public int maxRealtimeLights=8;
         public float refreshInterval=.2f;
         float nextRefresh;
         Light[] selected;
@@ -41,7 +41,7 @@ namespace Mokra {
                 if(!lamp)continue;
                 bool active=false;
                 for(int i=0;i<selected.Length;i++)if(selected[i]==lamp){active=true;break;}
-                lamp.enabled=active;
+                if(lamp.enabled!=active)lamp.enabled=active;
             }
         }
         void OnDisable() {
