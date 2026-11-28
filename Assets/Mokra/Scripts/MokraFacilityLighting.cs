@@ -26,11 +26,11 @@ namespace Mokra {
             for(int i=0;i<selected.Length;i++){selected[i]=null;scores[i]=float.PositiveInfinity;}
             Vector3 position=viewer.position;
             foreach(var lamp in fixtures) {
-                if(!lamp || lamp.lightmapBakeType!=LightmapBakeType.Realtime)continue;
+                if(!lamp)continue;
                 float distance=(lamp.transform.position-position).sqrMagnitude;
                 float range=lamp.range+3;
                 if(distance>range*range)continue;
-                float score=distance/(lamp.range*lamp.range)* (lamp.enabled?.85f:1f);
+                float score=distance/(lamp.range*lamp.range)* (lamp.enabled ? .85f : 1f);
                 for(int i=0;i<selected.Length;i++){
                     if(score>=scores[i])continue;
                     for(int j=selected.Length-1;j>i;j--){selected[j]=selected[j-1];scores[j]=scores[j-1];}
@@ -38,7 +38,7 @@ namespace Mokra {
                 }
             }
             foreach(var lamp in fixtures) {
-                if(!lamp || lamp.lightmapBakeType!=LightmapBakeType.Realtime)continue;
+                if(!lamp)continue;
                 bool active=false;
                 for(int i=0;i<selected.Length;i++)if(selected[i]==lamp){active=true;break;}
                 lamp.enabled=active;
