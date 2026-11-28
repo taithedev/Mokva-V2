@@ -13,7 +13,7 @@ namespace Mokra {
                 if(!ai.target||!ai.round||ai.patrol==null||ai.patrol.Length==0){Debug.LogWarning("AI missing references",ai);warnings++;}
                 if(!NavMesh.SamplePosition(ai.transform.position,out _,2,NavMesh.AllAreas)){Debug.LogWarning("No nearby baked NavMesh",ai);warnings++;}
             }
-            foreach(var round in Object.FindObjectsOfType<MokraRound>())if(!round.player||!round.monster||round.scrapPrefabs==null||round.scrapPrefabs.Length==0||round.spawnPoints==null||round.spawnPoints.Length==0){Debug.LogWarning("Round missing references",round);warnings++;}
+            foreach(var round in Object.FindObjectsOfType<MokraRound>())if(!round.player||round.scrapPrefabs==null||round.scrapPrefabs.Length==0||round.spawnPoints==null||round.spawnPoints.Length==0){Debug.LogWarning("Round missing references",round);warnings++;}
             foreach(var lamp in Object.FindObjectsOfType<Light>())if(lamp.type!=LightType.Directional&&lamp.shadows!=LightShadows.None){Debug.LogWarning("Realtime shadows can be expensive in VR",lamp);warnings++;}
             if(!Object.FindObjectOfType<MokraRound>()){Debug.LogWarning("No MokraRound in scene");warnings++;}
             Debug.Log("Mokra scene audit: "+warnings+" warnings.");

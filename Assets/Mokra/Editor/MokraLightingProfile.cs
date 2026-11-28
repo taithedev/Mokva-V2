@@ -57,7 +57,7 @@ namespace Mokra {
             var group=new GameObject("Facility Light Probes").AddComponent<LightProbeGroup>();
             var points=new System.Collections.Generic.List<Vector3>();
             Physics.SyncTransforms();
-            for(int x=-56;x<=56;x+=8)for(int z=-44;z<=44;z+=8)
+            for(int x=-88;x<=88;x+=8)for(int z=-64;z<=64;z+=8)
                 foreach(float y in new[]{.5f,1.6f,3.1f}){
                     var p=new Vector3(x,y,z);
                     if(!Physics.CheckSphere(p,.3f,1,QueryTriggerInteraction.Ignore))points.Add(p);

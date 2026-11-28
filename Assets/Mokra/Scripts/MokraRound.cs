@@ -3,7 +3,7 @@ using UnityEngine.XR;
 
 namespace Mokra {
     public class MokraRound : MonoBehaviour {
-        public enum Mode { Scrap, DontSplash, BecomeMonster }
+        public enum Mode { Scrap, DontSplash, BecomeMonster, Explore }
         public Mode mode;
         public float roundLength = 180;
         public bool autoRestart;
@@ -32,12 +32,13 @@ namespace Mokra {
             Begin(mode);
         }
         public void Begin(Mode next) {
+            if(next==Mode.BecomeMonster && !monster)next=Mode.Explore;
             mode=next;
             if(stations!=null)foreach(var station in stations)if(station)station.ResetStation();
-            foreach(var item in FindObjectsOfType<ScrapItem>()) Destroy(item.gameObject);
+            foreach(var item in FindObjectsOfType<ScrapItem>()){item.gameObject.SetActive(false);Destroy(item.gameObject);}
             score=0; remaining=next==Mode.BecomeMonster?120:roundLength; ended=false; won=false;
             playerMonster=mode==Mode.BecomeMonster;
-            if(player) player.ResetPlayer(playerMonster);
+            if(player){player.ResetPlayer(playerMonster);var recovery=player.GetComponent<MokraRecovery>();if(recovery)recovery.ResetCheckpoint();var lamp=player.GetComponent<MokraFlashlight>();if(lamp)lamp.Refill();}
             if(monster) {
                 bool hasModel=monster.GetComponentInChildren<Renderer>(true)!=null;
                 monster.gameObject.SetActive(hasModel && (next!=Mode.DontSplash || !survival));
@@ -68,10 +69,12 @@ namespace Mokra {
             if(!XRSettings.isDeviceActive){
                 if(Input.GetKeyDown(KeyCode.Alpha1))Begin(Mode.Scrap);
                 else if(Input.GetKeyDown(KeyCode.Alpha2))Begin(Mode.DontSplash);
-                else if(Input.GetKeyDown(KeyCode.Alpha3))Begin(Mode.BecomeMonster);
+                else if(Input.GetKeyDown(KeyCode.Alpha3))Begin(monster?Mode.BecomeMonster:Mode.Explore);
+                else if(Input.GetKeyDown(KeyCode.Alpha4))Begin(Mode.Explore);
                 if(Input.GetKeyDown(KeyCode.H)&&progress){credits+=progress.Claim();PlayerPrefs.SetInt("Mokra.LocalCredits",credits);PlayerPrefs.Save();}
             }
             if(ended){if(autoRestart && Time.time>=restartAt)Begin(mode);return;}
+            if(mode==Mode.Explore)return;
             if(mode==Mode.DontSplash&&survival){remaining=survival.remaining;return;}
             remaining=Mathf.Max(0,remaining-Time.deltaTime);
             if(remaining<=0) End(mode==Mode.DontSplash);
