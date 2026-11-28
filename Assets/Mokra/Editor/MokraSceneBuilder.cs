@@ -69,6 +69,7 @@ namespace Mokra {
             ore.GetComponent<Collider>().isTrigger=true;
             var mining=ore.AddComponent<MokraOre>();mining.player=p;mining.reward=round.scrapPrefabs[2];round.ores=new[]{mining};
             NavStatic(Cube("Access Counter",new Vector3(-5,.5f,-8),new Vector3(1.4f,1,.85f),Color.gray));
+            AddModeConsole(round);
             var card=Cube("Access Card",new Vector3(-5,1.035f,-8),new Vector3(.2f,.05f,.3f),Color.cyan);
             var cardTrigger=card.GetComponent<BoxCollider>();cardTrigger.isTrigger=true;cardTrigger.center=new Vector3(0,-.1f,-.65f);cardTrigger.size=new Vector3(1.3f,1.5f,1.3f);
             var pickup=card.AddComponent<MokraAccess>();
@@ -101,6 +102,25 @@ namespace Mokra {
             EditorSceneManager.SaveScene(scene);
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(scene.path,true)};
             AssetDatabase.SaveAssets();
+        }
+        static void AddModeConsole(MokraRound round) {
+            var root=new GameObject("Round Mode Console");
+            root.transform.position=new Vector3(-5,1.05f,-8.2f);
+            var panel=Cube("Console Housing",root.transform.position,new Vector3(1.15f,.1f,.32f),Color.gray);
+            panel.transform.SetParent(root.transform,true);
+            var console=root.AddComponent<MokraModeConsole>();console.round=round;
+            Transform Button(string name,float x,Color color){
+                var button=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                button.name=name;button.transform.SetParent(root.transform,false);
+                button.transform.localPosition=new Vector3(x,.08f,0);
+                button.transform.localScale=new Vector3(.16f,.025f,.16f);
+                button.GetComponent<Renderer>().sharedMaterial=MaterialFor(name,color);
+                Object.DestroyImmediate(button.GetComponent<Collider>());
+                return button.transform;
+            }
+            console.scrapButton=Button("Console Amber",-.36f,new Color(1,.5f,.08f));
+            console.survivalButton=Button("Console Blue",0,new Color(.12f,.55f,1));
+            console.exploreButton=Button("Console Green",.36f,new Color(.15f,1,.3f));
         }
         static void AddSupply(MokraRound round,Vector3 position) {
             var root=new GameObject("Supply Checkpoint");root.transform.position=position;
@@ -237,13 +257,13 @@ namespace Mokra {
             if(materials.TryGetValue(name,out var cached)&&cached)return cached;
             var path=folder+"/"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!m) {m=new Material(Shader.Find("Standard"));AssetDatabase.CreateAsset(m,path);}
-            string texture=name.StartsWith("Expansion Concrete")?"Concrete":name.StartsWith("Expansion Trim")?"DarkTrim":name.StartsWith("Expansion Steel")?"Steel":name.StartsWith("Expansion Hazard")?"HazardStripe":name.StartsWith("Expansion Rubber")?"Rubber":name.StartsWith("Expansion Rock")?"CaveRock":name.StartsWith("Expansion Paint")?"PaintedSteel":name.EndsWith("Wall")||name=="Concrete Ceiling"||name=="Support Column"||name=="Room Partition"||name=="Overhead Beam"||name=="Divider"?"Concrete":name=="Service Wall Trim"||name=="Intake Back"||name=="Screen Bezel"||name=="Vent Slat"||name=="Dark Wall Trim"||name=="Column Base"||name=="Showroom Runner"?"DarkTrim":name=="Storage Crate"||name=="Crate Batten"?"Wood":name=="Pipe Segment"||name=="Service Pipe"||name=="Recycler Housing"||name=="Stash Housing"?"PaintedSteel":name=="Hazard Frame"?"HazardStripe":name=="Access Counter"||name.StartsWith("Vault")||name.StartsWith("Counter")||name=="Exchange Counter"||name=="Extraction Threshold"||name=="Scrap Metal"||name=="Fixture Rail"||name.StartsWith("Tunnel")||name=="Pipe Collar"||name=="Pipe Hanger"||name=="Display Disc"||name=="Display Backplate"||name=="Recycler Base"||name=="Machine Cap"||name=="Stash Base"||name=="Stash Output Tray"||name=="Warehouse Shelf"||name=="Rack Upright"||name=="Display Pedestal"||name=="Ceiling Fixture"||name.StartsWith("Mine Portal")?"Steel":name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Cave Deposit"?"CaveRock":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
+            string texture=name.StartsWith("Expansion Concrete")?"Concrete":name.StartsWith("Expansion Trim")?"DarkTrim":name.StartsWith("Expansion Steel")?"Steel":name.StartsWith("Expansion Hazard")?"HazardStripe":name.StartsWith("Expansion Rubber")?"Rubber":name.StartsWith("Expansion Rock")?"CaveRock":name.StartsWith("Expansion Paint")?"PaintedSteel":name.EndsWith("Wall")||name=="Concrete Ceiling"||name=="Support Column"||name=="Room Partition"||name=="Overhead Beam"||name=="Divider"?"Concrete":name=="Service Wall Trim"||name=="Intake Back"||name=="Screen Bezel"||name=="Vent Slat"||name=="Dark Wall Trim"||name=="Column Base"||name=="Showroom Runner"?"DarkTrim":name=="Storage Crate"||name=="Crate Batten"?"Wood":name=="Pipe Segment"||name=="Service Pipe"||name=="Recycler Housing"||name=="Stash Housing"?"PaintedSteel":name=="Hazard Frame"?"HazardStripe":name=="Console Housing"||name=="Access Counter"||name.StartsWith("Vault")||name.StartsWith("Counter")||name=="Exchange Counter"||name=="Extraction Threshold"||name=="Scrap Metal"||name=="Fixture Rail"||name.StartsWith("Tunnel")||name=="Pipe Collar"||name=="Pipe Hanger"||name=="Display Disc"||name=="Display Backplate"||name=="Recycler Base"||name=="Machine Cap"||name=="Stash Base"||name=="Stash Output Tray"||name=="Warehouse Shelf"||name=="Rack Upright"||name=="Display Pedestal"||name=="Ceiling Fixture"||name.StartsWith("Mine Portal")?"Steel":name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Cave Deposit"?"CaveRock":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
             if(texture!=""){
                 var source=AssetDatabase.LoadAssetAtPath<Material>("Assets/Mokra/Textures/Materials/"+texture+".mat");
                 if(source)m.CopyPropertiesFromMaterial(source);
                 m.color=texture=="PaintedSteel"?color*1.8f:Color.white;
             }else {m.mainTexture=null;m.SetTexture("_BumpMap",null);m.DisableKeyword("_NORMALMAP");m.color=color;}
-            if(name=="Expansion Lamp"||name=="Diffuser"||name=="Display Accent"||name=="Station Button"||name.EndsWith("Screen")) {
+            if(name.StartsWith("Console ")&&name!="Console Housing"||name=="Expansion Lamp"||name=="Diffuser"||name=="Display Accent"||name=="Station Button"||name.EndsWith("Screen")) {
                 m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",name=="Diffuser"?Color.white*1.5f:name.EndsWith("Screen")?new Color(.04f,.42f,.17f):color*.8f);
                 m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;
             }

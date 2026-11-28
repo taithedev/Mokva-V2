@@ -19,6 +19,7 @@ namespace Mokra {
             if(platforms!=null)foreach(var p in platforms)if(p)p.ResetPlatform();
             if(startPoint&&round.player){
                 round.player.Teleport(startPoint.position,startPoint.rotation);
+                var recovery=round.player.GetComponent<MokraRecovery>();if(recovery)recovery.SetCheckpoint(startPoint.position,startPoint.rotation);
             }
             nextFinish=Time.time+.8f;
         }
