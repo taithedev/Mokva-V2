@@ -10,3 +10,9 @@ Create scrap prefabs with a Rigidbody, Collider and ScrapItem. Set values and ra
 Desktop test: WASD movement; hold E to grab nearby scrap with the left-hand transform. The temporary round selector is available in the desktop Game view. VR input uses controller grip and tracked poses.
 
 The gameplay implementation is local only: credits use PlayerPrefs, and Become Monster uses an AI runner. Photon PUN/Voice multiplayer, PlayFab persistence, player models, final production scenes and in-world VR interfaces are not integrated yet. No Unity build or headset test has been run. The scripts are a prototype, not a verified full game.
+
+## Light Studio and environment tools
+- Mokra > Tools > Light Placer: drag in any Project prefab containing a Light. Start placing, then left-click collider surfaces in Scene view. Esc stops. Local +Y points away from the surface by default; use rotation offset for other prefab axes. A built-in prefab can be generated with one button.
+- Automatic layout: select a room/floor object with renderers or colliders, choose spacing and ceiling raycast or fixed-height mode, preview, then place. Undo removes the batch. Ceiling mode requires actual collider undersides; use fixed height for open maps. Layout uses rectangular world bounds, not automatic room segmentation.
+- Mokra > Tools > Audit Current Scene checks missing references and realtime shadows. Auto Setup Selected Scrap adds physics components to selected scene objects; Bake NavMesh rebuilds navigation.
+- The test map includes dim point lights, subtle lighting variations, a flashlight (F or right secondary button), and a noise trigger. MokraDoor can be added to a trigger object with a separate kinematic panel assigned. Scrap rarity is weighted by value and optional automatic round restart is available.
