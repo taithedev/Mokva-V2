@@ -62,7 +62,8 @@
             {
                 _instance = this;
             }
-            InitializeValues();
+            if (headCollider && bodyCollider && leftHandFollower && rightHandFollower) InitializeValues();
+            else enabled = false;
         }
 
         public void InitializeValues()
@@ -119,7 +120,7 @@
             Vector3 firstIterationRightHand = Vector3.zero;
             RaycastHit hitInfo;
 
-            bodyCollider.transform.eulerAngles = new Vector3(0, headCollider.transform.eulerAngles.y, 0);
+            if (bodyCollider.transform != transform) bodyCollider.transform.eulerAngles = new Vector3(0, headCollider.transform.eulerAngles.y, 0);
 
             Vector3 distanceTraveled = CurrentLeftHandPosition() - lastLeftHandPosition + Vector3.down * 2f * 9.8f * Time.deltaTime * Time.deltaTime;
 
