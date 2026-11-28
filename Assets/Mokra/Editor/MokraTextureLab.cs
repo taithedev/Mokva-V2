@@ -5,7 +5,7 @@ using System.IO;
 namespace Mokra {
     public static class MokraTextureLab {
         const string path="Assets/Mokra/Textures";
-        const string Revision="5";
+        const string Revision="6";
         static readonly string[] names={"Concrete","Steel","Rust","FloorTile","HazardStripe","Water","Gold","Crystal","Fur","Corruption","CaveRock","Rubber","PaintedSteel","Wood","DarkTrim","TreadPlate","GlazedBrick"};
         [MenuItem("Mokra/Tools/Generate Original Textures")]
         public static void Generate(){ GenerateInternal(true); }
@@ -16,7 +16,7 @@ namespace Mokra {
                 bool valid=true;
                 foreach(var name in names){
                     var mat=AssetDatabase.LoadAssetAtPath<Material>(path+"/Materials/"+name+".mat");
-                    if(!mat||!mat.mainTexture||!mat.GetTexture("_BumpMap")){valid=false;break;}
+                    if(!mat||!mat.mainTexture||!mat.GetTexture("_BumpMap")||!mat.GetTexture("_MetallicGlossMap")){valid=false;break;}
                 }
                 if(valid)return;
             }
@@ -42,12 +42,36 @@ namespace Mokra {
                 mat.SetTexture("_BumpMap",NormalMap(name,pixels,size));mat.EnableKeyword("_NORMALMAP");
                 mat.SetFloat("_BumpScale",name=="Concrete"||name=="CaveRock"?.8f:.45f);
                 mat.SetFloat("_Metallic",name=="Gold"||name=="Steel"||name=="TreadPlate"?.65f:name=="PaintedSteel"||name=="Rust"?.25f:0);
-                mat.SetFloat("_Glossiness",name=="Water"||name=="Crystal"?.7f:name=="Steel"||name=="TreadPlate"||name=="GlazedBrick"?.35f:.18f);
+                mat.SetTexture("_MetallicGlossMap",SurfaceMap(name,pixels,size));
+                mat.EnableKeyword("_METALLICGLOSSMAP");mat.SetFloat("_GlossMapScale",1);mat.SetFloat("_Glossiness",.5f);
                 EditorUtility.SetDirty(mat);
             }
             File.WriteAllText(revisionFile,Revision);
             AssetDatabase.SaveAssets();AssetDatabase.Refresh();
             Debug.Log("Generated "+names.Length+" original textures and materials.");
+        }
+        static Texture2D SurfaceMap(string name,Color[] pixels,int size) {
+            var tex=new Texture2D(size,size,TextureFormat.RGBA32,false,true);
+            var output=new Color[pixels.Length];
+            float metal=name=="Gold"?.85f:name=="Steel"||name=="TreadPlate"?.72f:name=="Rust"||name=="PaintedSteel"?.18f:0;
+            float smooth=name=="Water"||name=="Crystal"?.72f:name=="GlazedBrick"?.5f:name=="Steel"||name=="Gold"?.42f:name=="TreadPlate"?.32f:.14f;
+            for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+                int i=y*size+x;
+                float wear=TileNoise(x/(float)size,y/(float)size,18,22,41,7);
+                float micro=TileNoise(x/(float)size,y/(float)size,96,96,11,27);
+                float l=pixels[i].grayscale;
+                float m=metal*Mathf.Lerp(.7f,1,wear);
+                float gloss=Mathf.Clamp01(smooth+(wear-.5f)*.18f+(micro-.5f)*.06f+(l-.5f)*.12f);
+                output[i]=new Color(m,0,0,gloss);
+            }
+            tex.SetPixels(output);tex.Apply();
+            string file=path+"/"+name+"_MetallicSmoothness.png";
+            File.WriteAllBytes(file,tex.EncodeToPNG());Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(file,ImportAssetOptions.ForceUpdate);
+            var importer=(TextureImporter)AssetImporter.GetAtPath(file);
+            importer.sRGBTexture=false;importer.alphaSource=TextureImporterAlphaSource.FromInput;importer.alphaIsTransparency=false;
+            importer.wrapMode=TextureWrapMode.Repeat;importer.filterMode=FilterMode.Trilinear;importer.anisoLevel=4;importer.mipmapEnabled=true;importer.maxTextureSize=512;importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(file);
         }
         static Texture2D NormalMap(string name,Color[] pixels,int size) {
             var tex=new Texture2D(size,size,TextureFormat.RGBA32,false,true);
