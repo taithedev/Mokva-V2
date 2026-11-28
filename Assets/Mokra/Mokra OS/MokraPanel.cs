@@ -9,7 +9,7 @@ namespace Mokra {
         public static readonly Color Ink = Color.black, Paper = Color.white;
         readonly RectTransform root;
         readonly Font font;
-        readonly List<(Rect rect, Button button)> targets = new List<(Rect, Button)>();
+        readonly List<(Rect rect, UnityEngine.UI.Button button)> targets = new List<(Rect, UnityEngine.UI.Button)>();
         public MokraPanel(RectTransform root) {
             this.root = root;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -59,7 +59,7 @@ namespace Mokra {
             var outline = t.gameObject.AddComponent<Outline>();
             outline.effectColor = enabled ? Paper : new Color(.5f,.5f,.5f);
             outline.effectDistance = new Vector2(2,-2);
-            var b = t.gameObject.AddComponent<Button>();
+            var b = t.gameObject.AddComponent<UnityEngine.UI.Button>();
             b.targetGraphic = img; b.transition = Selectable.Transition.None; b.interactable = enabled;
             b.onClick.AddListener(()=>action?.Invoke());
             targets.Add((r,b));
