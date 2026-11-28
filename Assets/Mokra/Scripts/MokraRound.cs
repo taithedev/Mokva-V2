@@ -5,6 +5,10 @@ namespace Mokra {
         public enum Mode { Scrap, DontSplash, BecomeMonster }
         public Mode mode;
         public float roundLength = 180;
+        public bool autoRestart;
+        public float restartDelay=8;
+        float restartAt;
+        public int roundsWon {get;private set;}
         public int scoreGoal = 100;
         public int score {get;private set;}
         public int credits {get;private set;}
@@ -18,6 +22,7 @@ namespace Mokra {
         public Transform[] spawnPoints;
         void Start() {
             credits = PlayerPrefs.GetInt("Mokra.LocalCredits",0);
+            roundsWon=PlayerPrefs.GetInt("Mokra.RoundsWon",0);
             Begin(mode);
         }
         public void Begin(Mode next) {
@@ -30,13 +35,20 @@ namespace Mokra {
             if(scrapPrefabs!=null && scrapPrefabs.Length>0 && spawnPoints!=null) {
                 foreach(var point in spawnPoints) {
                     if(!point) continue;
-                    var prefab=scrapPrefabs[Random.Range(0,scrapPrefabs.Length)];
+                    var prefab=PickScrap();
                     if(prefab) Instantiate(prefab,point.position,point.rotation);
                 }
             }
         }
+        ScrapItem PickScrap(){
+            float total=0;
+            foreach(var item in scrapPrefabs)if(item)total+=1f/Mathf.Max(1,item.value);
+            float roll=Random.value*total;
+            foreach(var item in scrapPrefabs)if(item){roll-=1f/Mathf.Max(1,item.value);if(roll<=0)return item;}
+            return null;
+        }
         void Update() {
-            if(ended) return;
+            if(ended){if(autoRestart && Time.time>=restartAt)Begin(mode);return;}
             remaining=Mathf.Max(0,remaining-Time.deltaTime);
             if(remaining<=0) End(mode==Mode.DontSplash);
         }
@@ -48,8 +60,9 @@ namespace Mokra {
         public void Caught() { if(!ended) End(false); }
         public void TagRunner() { if(!ended && playerMonster) End(true); }
         void End(bool success) {
-            ended=true; won=success;
+            ended=true; won=success;restartAt=Time.time+restartDelay;
             if(success) {
+                roundsWon++;PlayerPrefs.SetInt("Mokra.RoundsWon",roundsWon);
                 credits+=score+(mode==Mode.Scrap?25:50);
                 PlayerPrefs.SetInt("Mokra.LocalCredits",credits);
                 PlayerPrefs.Save();
