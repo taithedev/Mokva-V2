@@ -13,11 +13,12 @@ namespace Mokra {
         public float reach=.65f;
         public float desktopReach=2.2f;
         readonly Queue<ScrapItem> storage=new Queue<ScrapItem>();
-        readonly MaterialPropertyBlock properties=new MaterialPropertyBlock();
+        MaterialPropertyBlock properties;
         bool leftPressed,rightPressed;
         float feedbackUntil;
         Color feedback;
-        static readonly int Emission=Shader.PropertyToID("_EmissionColor");
+        static int Emission;
+        void Awake() { properties=new MaterialPropertyBlock();Emission=Shader.PropertyToID("_EmissionColor"); }
 
         public void ResetStation() {
             storage.Clear();feedbackUntil=0;
@@ -62,7 +63,7 @@ namespace Mokra {
             UpdateIndicator();
         }
         void UpdateIndicator() {
-            if(!indicator)return;
+            if(!indicator || properties==null)return;
             Color color=Time.unscaledTime<feedbackUntil?feedback:stationType==StationType.Stash&&storage.Count>=capacity?new Color(1,.4f,.04f):new Color(.05f,.45f,.2f);
             indicator.GetPropertyBlock(properties);properties.SetColor(Emission,color*1.5f);indicator.SetPropertyBlock(properties);
         }
