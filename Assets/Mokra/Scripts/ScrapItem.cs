@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace Mokra {
     [RequireComponent(typeof(Rigidbody))]
@@ -8,6 +9,11 @@ namespace Mokra {
         public string rarity = "Common";
         public bool held { get; private set; }
         public bool sold { get; private set; }
+        static readonly HashSet<ScrapItem> live = new HashSet<ScrapItem>();
+        internal static void Snapshot(List<ScrapItem> target) { target.Clear(); foreach(var item in live) if(item) target.Add(item); }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetRegistry(){live.Clear();}
+        void OnEnable(){live.Add(this);}
+        void OnDisable(){live.Remove(this);}
         Rigidbody rb;
         float lastSound;
         void Awake() { rb = GetComponent<Rigidbody>(); }
@@ -37,7 +43,7 @@ namespace Mokra {
             sold = true;
             gameObject.SetActive(false);
             Destroy(gameObject);
-            return value;
+            return Mathf.Max(0,value);
         }
         void OnCollisionEnter(Collision c) {
             if(!held && c.relativeVelocity.magnitude > 1.2f && Time.time-lastSound > .35f) {
