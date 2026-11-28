@@ -1,0 +1,282 @@
+[
+  {
+    "group": "Architecture",
+    "name": "BulkheadDoor",
+    "vertices": 224,
+    "faces": 182,
+    "triangles": 420
+  },
+  {
+    "group": "Architecture",
+    "name": "WallVent",
+    "vertices": 448,
+    "faces": 364,
+    "triangles": 840
+  },
+  {
+    "group": "Architecture",
+    "name": "SupportColumn",
+    "vertices": 256,
+    "faces": 194,
+    "triangles": 460
+  },
+  {
+    "group": "Architecture",
+    "name": "CatwalkSection",
+    "vertices": 656,
+    "faces": 478,
+    "triangles": 1220
+  },
+  {
+    "group": "Architecture",
+    "name": "StairFlight",
+    "vertices": 496,
+    "faces": 348,
+    "triangles": 920
+  },
+  {
+    "group": "Architecture",
+    "name": "FloorGrate",
+    "vertices": 576,
+    "faces": 468,
+    "triangles": 1080
+  },
+  {
+    "group": "Architecture",
+    "name": "WindowFrame",
+    "vertices": 224,
+    "faces": 182,
+    "triangles": 420
+  },
+  {
+    "group": "Architecture",
+    "name": "WallPanel",
+    "vertices": 160,
+    "faces": 130,
+    "triangles": 300
+  },
+  {
+    "group": "Machinery",
+    "name": "Turbine",
+    "vertices": 792,
+    "faces": 564,
+    "triangles": 1488
+  },
+  {
+    "group": "Machinery",
+    "name": "Generator",
+    "vertices": 824,
+    "faces": 664,
+    "triangles": 1544
+  },
+  {
+    "group": "Machinery",
+    "name": "Pump",
+    "vertices": 512,
+    "faces": 450,
+    "triangles": 988
+  },
+  {
+    "group": "Machinery",
+    "name": "CoolantTank",
+    "vertices": 512,
+    "faces": 410,
+    "triangles": 988
+  },
+  {
+    "group": "Machinery",
+    "name": "ElectricalCabinet",
+    "vertices": 512,
+    "faces": 416,
+    "triangles": 960
+  },
+  {
+    "group": "Machinery",
+    "name": "ControlDesk",
+    "vertices": 376,
+    "faces": 278,
+    "triangles": 700
+  },
+  {
+    "group": "Machinery",
+    "name": "Recycler",
+    "vertices": 576,
+    "faces": 468,
+    "triangles": 1080
+  },
+  {
+    "group": "Machinery",
+    "name": "RelayRack",
+    "vertices": 992,
+    "faces": 806,
+    "triangles": 1860
+  },
+  {
+    "group": "Props",
+    "name": "SupplyCrate",
+    "vertices": 384,
+    "faces": 312,
+    "triangles": 720
+  },
+  {
+    "group": "Props",
+    "name": "ShippingCase",
+    "vertices": 280,
+    "faces": 222,
+    "triangles": 524
+  },
+  {
+    "group": "Props",
+    "name": "OilDrum",
+    "vertices": 220,
+    "faces": 122,
+    "triangles": 416
+  },
+  {
+    "group": "Props",
+    "name": "StorageLocker",
+    "vertices": 384,
+    "faces": 312,
+    "triangles": 720
+  },
+  {
+    "group": "Props",
+    "name": "Workbench",
+    "vertices": 256,
+    "faces": 208,
+    "triangles": 480
+  },
+  {
+    "group": "Props",
+    "name": "StorageShelf",
+    "vertices": 384,
+    "faces": 312,
+    "triangles": 720
+  },
+  {
+    "group": "Props",
+    "name": "Pallet",
+    "vertices": 576,
+    "faces": 426,
+    "triangles": 1020
+  },
+  {
+    "group": "Props",
+    "name": "ToolCart",
+    "vertices": 352,
+    "faces": 264,
+    "triangles": 656
+  },
+  {
+    "group": "Utilities",
+    "name": "StraightPipe",
+    "vertices": 176,
+    "faces": 176,
+    "triangles": 352
+  },
+  {
+    "group": "Utilities",
+    "name": "ElbowPipe",
+    "vertices": 416,
+    "faces": 416,
+    "triangles": 832
+  },
+  {
+    "group": "Utilities",
+    "name": "TeePipe",
+    "vertices": 376,
+    "faces": 366,
+    "triangles": 748
+  },
+  {
+    "group": "Utilities",
+    "name": "ValveAssembly",
+    "vertices": 400,
+    "faces": 340,
+    "triangles": 776
+  },
+  {
+    "group": "Utilities",
+    "name": "CeilingLight",
+    "vertices": 192,
+    "faces": 156,
+    "triangles": 360
+  },
+  {
+    "group": "Utilities",
+    "name": "BeaconLight",
+    "vertices": 192,
+    "faces": 110,
+    "triangles": 356
+  },
+  {
+    "group": "Utilities",
+    "name": "CableTray",
+    "vertices": 456,
+    "faces": 354,
+    "triangles": 852
+  },
+  {
+    "group": "Utilities",
+    "name": "JunctionBox",
+    "vertices": 128,
+    "faces": 98,
+    "triangles": 236
+  },
+  {
+    "group": "Collectibles",
+    "name": "Gear",
+    "vertices": 224,
+    "faces": 176,
+    "triangles": 400
+  },
+  {
+    "group": "Collectibles",
+    "name": "Battery",
+    "vertices": 96,
+    "faces": 72,
+    "triangles": 176
+  },
+  {
+    "group": "Collectibles",
+    "name": "CircuitBoard",
+    "vertices": 544,
+    "faces": 436,
+    "triangles": 1016
+  },
+  {
+    "group": "Collectibles",
+    "name": "DataCartridge",
+    "vertices": 256,
+    "faces": 208,
+    "triangles": 480
+  },
+  {
+    "group": "Collectibles",
+    "name": "CoolantCanister",
+    "vertices": 128,
+    "faces": 74,
+    "triangles": 236
+  },
+  {
+    "group": "Collectibles",
+    "name": "MineralSample",
+    "vertices": 56,
+    "faces": 36,
+    "triangles": 96
+  },
+  {
+    "group": "Collectibles",
+    "name": "Bearing",
+    "vertices": 272,
+    "faces": 224,
+    "triangles": 512
+  },
+  {
+    "group": "Collectibles",
+    "name": "AccessCard",
+    "vertices": 96,
+    "faces": 78,
+    "triangles": 180
+  }
+]
