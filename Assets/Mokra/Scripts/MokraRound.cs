@@ -39,8 +39,9 @@ namespace Mokra {
             playerMonster=mode==Mode.BecomeMonster;
             if(player) player.ResetPlayer(playerMonster);
             if(monster) {
-                monster.ResetBrain(playerMonster);
-                monster.gameObject.SetActive(next!=Mode.DontSplash || !survival);
+                bool hasModel=monster.GetComponentInChildren<Renderer>(true)!=null;
+                monster.gameObject.SetActive(hasModel && (next!=Mode.DontSplash || !survival));
+                if(monster.gameObject.activeSelf)monster.ResetBrain(playerMonster);
             }
             if(player){
                 var inventory=player.GetComponent<MokraInventory>();if(inventory)inventory.Clear();
