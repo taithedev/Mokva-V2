@@ -38,7 +38,7 @@ namespace Mokra {
             foreach(var item in FindObjectsOfType<ScrapItem>()){item.gameObject.SetActive(false);Destroy(item.gameObject);}
             score=0; remaining=next==Mode.BecomeMonster?120:roundLength; ended=false; won=false;
             playerMonster=mode==Mode.BecomeMonster;
-            if(player) player.ResetPlayer(playerMonster);
+            if(player){player.ResetPlayer(playerMonster);var recovery=player.GetComponent<MokraRecovery>();if(recovery)recovery.ResetCheckpoint();var lamp=player.GetComponent<MokraFlashlight>();if(lamp)lamp.Refill();}
             if(monster) {
                 bool hasModel=monster.GetComponentInChildren<Renderer>(true)!=null;
                 monster.gameObject.SetActive(hasModel && (next!=Mode.DontSplash || !survival));
