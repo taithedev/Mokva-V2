@@ -1,5 +1,6 @@
 // Mokra player body. Albedo alpha is the fur mask: 1 = fur (tinted by _Color, which
 // MokraAvatarColor drives per player), 0 = skin (face, chest, palms, ears keep their colour).
+// Roughness map (R) is baked per texel: fur strands, glossier nose/lips, dry palms.
 Shader "Mokra/Fur"
 {
     Properties
@@ -8,8 +9,8 @@ Shader "Mokra/Fur"
         _MainTex ("Albedo (RGB) Fur Mask (A)", 2D) = "white" {}
         [Normal] _BumpMap ("Normal Map", 2D) = "bump" {}
         _BumpScale ("Normal Strength", Float) = 1
-        _FurSmoothness ("Fur Smoothness", Range(0, 1)) = 0.12
-        _SkinSmoothness ("Skin Smoothness", Range(0, 1)) = 0.35
+        _RoughMap ("Roughness (R)", 2D) = "white" {}
+        _SmoothnessScale ("Smoothness Scale", Range(0, 2)) = 1
     }
     SubShader
     {
@@ -22,8 +23,9 @@ Shader "Mokra/Fur"
 
         sampler2D _MainTex;
         sampler2D _BumpMap;
+        sampler2D _RoughMap;
         fixed4 _Color;
-        half _BumpScale, _FurSmoothness, _SkinSmoothness;
+        half _BumpScale, _SmoothnessScale;
 
         struct Input { float2 uv_MainTex; };
 
@@ -32,7 +34,7 @@ Shader "Mokra/Fur"
             fixed4 c = tex2D(_MainTex, IN.uv_MainTex);
             o.Albedo = lerp(c.rgb, c.rgb * _Color.rgb, c.a);
             o.Normal = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_MainTex), _BumpScale);
-            o.Smoothness = lerp(_SkinSmoothness, _FurSmoothness, c.a);
+            o.Smoothness = saturate((1 - tex2D(_RoughMap, IN.uv_MainTex).r) * _SmoothnessScale);
             o.Metallic = 0;
         }
         ENDCG
