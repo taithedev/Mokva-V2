@@ -7,18 +7,19 @@ using UnityEngine.SceneManagement;
 namespace Mokra {
     public static class MokraSceneBuilder {
         const string folder="Assets/Mokra/Generated";
+        static readonly System.Collections.Generic.Dictionary<string,Material> materials=new System.Collections.Generic.Dictionary<string,Material>();
         [MenuItem("Mokra/Generate Test Map")]
         public static void Build() {
             if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             if(!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/Mokra","Generated");
             MokraTextureLab.Generate();
+            materials.Clear();
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             for(int x=-54;x<=54;x+=12)for(int z=-42;z<=42;z+=12)
                 NavStatic(Cube("Floor",new Vector3(x,-.25f,z),new Vector3(12,.5f,12),Color.gray));
-            for(int i=0;i<4;i++) {
-                bool x=i<2;
-                float side=i%2==0?(x?60:48):(x?-60:-48);
-                NavStatic(Cube("Wall",x?new Vector3(side,2.1f,0):new Vector3(0,2.1f,side),x?new Vector3(.5f,4.2f,96):new Vector3(120,4.2f,.5f),Color.gray));
+            for(int side=-1;side<=1;side+=2) {
+                for(int z=-42;z<=42;z+=12) NavStatic(Cube("Wall",new Vector3(side*60,2.1f,z),new Vector3(.5f,4.2f,12),Color.gray));
+                for(int x=-54;x<=54;x+=12) NavStatic(Cube("Wall",new Vector3(x,2.1f,side*48),new Vector3(12,4.2f,.5f),Color.gray));
             }
             NavStatic(Cube("Divider",new Vector3(0,1,-2),new Vector3(8,2,.5f),new Color(.22f,.23f,.26f)));
             NavStatic(Cube("Divider",new Vector3(4,1,4),new Vector3(.5f,2,6),new Color(.22f,.23f,.26f)));
@@ -107,7 +108,10 @@ namespace Mokra {
             var root=new GameObject("Industrial Facility");
             GameObject Part(string n,Vector3 p,Vector3 size,Color c,bool solid=true) {
                 var go=Cube(n,p,size,c);go.transform.SetParent(root.transform,true);
-                if(solid) NavStatic(go);else Object.DestroyImmediate(go.GetComponent<Collider>());
+                if(solid) {
+                    NavStatic(go);
+                    if(n=="Concrete Ceiling") GameObjectUtility.SetNavMeshArea(go,1);
+                }else Object.DestroyImmediate(go.GetComponent<Collider>());
                 return go;
             }
             for(int x=-54;x<=54;x+=12)for(int z=-42;z<=42;z+=12)
@@ -178,9 +182,10 @@ namespace Mokra {
         static Transform Point(string name,Vector3 pos) {var go=new GameObject(name);go.transform.position=pos;return go.transform;}
         static void NavStatic(GameObject go) {GameObjectUtility.SetStaticEditorFlags(go,StaticEditorFlags.NavigationStatic|StaticEditorFlags.BatchingStatic|StaticEditorFlags.ContributeGI);}
         static GameObject Cube(string name,Vector3 pos,Vector3 scale,Color color) {
-            var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.position=pos;MokraSurfaceMesh.Apply(go,scale,name=="Floor"?2f:name=="HazardStripe"?.8f:1f);go.GetComponent<Renderer>().sharedMaterial=MaterialFor(name,color);return go;
+            var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.position=pos;MokraSurfaceMesh.Apply(go,scale,name=="Floor"?2f:name=="Noise Zone"?.8f:1f);go.GetComponent<Renderer>().sharedMaterial=MaterialFor(name,color);return go;
         }
         static Material MaterialFor(string name,Color color) {
+            if(materials.TryGetValue(name,out var cached)&&cached)return cached;
             var path=folder+"/"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!m) {m=new Material(Shader.Find("Standard"));AssetDatabase.CreateAsset(m,path);}
             string texture=name=="Concrete Ceiling"||name=="Support Column"||name=="Room Partition"||name=="Overhead Beam"||name=="Divider"?"Concrete":name=="Dark Wall Trim"||name=="Column Base"||name=="Showroom Runner"?"DarkTrim":name=="Storage Crate"?"Wood":name=="Service Pipe"||name=="Recycler Housing"||name=="Stash Housing"?"PaintedSteel":name=="Warehouse Shelf"||name=="Rack Upright"||name=="Display Pedestal"||name=="Ceiling Fixture"||name.StartsWith("Mine Portal")?"Steel":name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
@@ -193,7 +198,7 @@ namespace Mokra {
                 m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",name=="Diffuser"?Color.white*1.5f:name.EndsWith("Screen")?new Color(.04f,.42f,.17f):color*.8f);
                 m.globalIlluminationFlags=MaterialGlobalIlluminationFlags.None;
             }
-            EditorUtility.SetDirty(m);return m;
+            EditorUtility.SetDirty(m);materials[name]=m;return m;
         }
         static ScrapItem MakeScrap(string name,int value,Color color) {
             var go=Cube(name,Vector3.zero,Vector3.one*.18f,color);
