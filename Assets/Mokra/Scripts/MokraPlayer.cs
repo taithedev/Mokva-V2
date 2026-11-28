@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.XR;
 
 namespace Mokra {
+    [DefaultExecutionOrder(-100)]
     [RequireComponent(typeof(Rigidbody))]
     public class MokraPlayer : MonoBehaviour {
         public Transform head,leftHand,rightHand;
@@ -72,8 +73,8 @@ namespace Mokra {
                 }
                 locomotion.enabled=ready; trackingReady=ready;
             }
-            if(!l) Drop(ref heldL,Vector3.zero);
-            if(!r) Drop(ref heldR,Vector3.zero);
+            if(XRSettings.isDeviceActive && !l) Drop(ref heldL,Vector3.zero);
+            if(XRSettings.isDeviceActive && !r) Drop(ref heldR,Vector3.zero);
             if(l) HandleGrab(leftHand,gripL,velL,ref heldL);
             if(r) HandleGrab(rightHand,gripR,velR,ref heldR);
         }
