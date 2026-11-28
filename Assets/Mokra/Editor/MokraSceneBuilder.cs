@@ -24,6 +24,7 @@ namespace Mokra {
             var fixtures=new System.Collections.Generic.List<Light>();
             var stations=BuildIndustrial(fixtures);
             var expansion=MokraFacilityExpansion.Build(fixtures);
+            var landmarks=MokraLandmarkBuilder.Build(fixtures);
             var player=new GameObject("Player");
             player.layer=2;player.transform.position=new Vector3(-8,.05f,-8);
             var body=player.AddComponent<CapsuleCollider>();body.height=1.7f;body.center=new Vector3(0,.85f,0);body.radius=.28f;
@@ -38,7 +39,7 @@ namespace Mokra {
             round.progress=round.gameObject.AddComponent<MokraProgress>();p.gameObject.AddComponent<MokraInventory>();
             round.scrapPrefabs=new[]{MakeScrap("Common",20,Color.gray),MakeScrap("Rare",45,new Color(.25f,.65f,.9f)),MakeScrap("Legendary",80,new Color(.9f,.65f,.15f))};
             round.spawnPoints=new[]{Point("Scrap A",new Vector3(-7.7f,1.05f,-7.4f)),Point("Scrap B",new Vector3(-4,.6f,4)),Point("Scrap C",new Vector3(7,.6f,6)),Point("Scrap D",new Vector3(9,.6f,-4)),Point("Scrap E",new Vector3(-8,.6f,7)),Point("Warehouse Scrap",new Vector3(-35,.6f,25)),Point("Service Scrap",new Vector3(35,.6f,25)),Point("Shop Scrap",new Vector3(35,.6f,-25))};
-            var spawns=new System.Collections.Generic.List<Transform>(round.spawnPoints);spawns.AddRange(expansion);round.spawnPoints=spawns.ToArray();
+            var spawns=new System.Collections.Generic.List<Transform>(round.spawnPoints);spawns.AddRange(expansion);spawns.AddRange(landmarks);round.spawnPoints=spawns.ToArray();
             round.roundLength=420;round.scoreGoal=200;round.mode=MokraRound.Mode.Explore;
             AddSupply(round,new Vector3(-8,0,-8));AddSupply(round,new Vector3(36,0,27));AddSupply(round,new Vector3(-76,0,0));AddSupply(round,new Vector3(76,0,0));AddSupply(round,new Vector3(0,0,-58));
             var extraction=Cube("Extraction",new Vector3(-8,.75f,-10),new Vector3(3,1.5f,2),new Color(.15f,.8f,.4f));extraction.GetComponent<Collider>().isTrigger=true;extraction.GetComponent<Renderer>().enabled=false;extraction.AddComponent<ExtractionZone>().round=round;
@@ -154,18 +155,20 @@ namespace Mokra {
                 Object.DestroyImmediate(go.GetComponent<Collider>());return go;
             }
             for(int x=-90;x<=90;x+=12)for(int z=-66;z<=66;z+=12)
-                Part("Concrete Ceiling",new Vector3(x,4.4f,z),new Vector3(12,.4f,12),concrete);
+                Part("Concrete Ceiling",new Vector3(x,MokraLandmarkBuilder.TallBay(x,z)?8.6f:4.4f,z),new Vector3(12,.4f,12),concrete);
             for(int x=-90;x<=90;x+=12) for(int z=-66;z<=66;z+=12) {
-                if((Mathf.Abs(x)>10 || Mathf.Abs(z)>12) && Mathf.Abs(x)<60 && Mathf.Abs(z)<48) {
+                if(!MokraLandmarkBuilder.TallBay(x,z)&&(Mathf.Abs(x)>10 || Mathf.Abs(z)>12) && Mathf.Abs(x)<60 && Mathf.Abs(z)<48) {
                     Part("Support Column",new Vector3(x,2.1f,z),new Vector3(.9f,4.2f,.9f),concrete);
                     Part("Column Base",new Vector3(x,.18f,z),new Vector3(1.05f,.36f,1.05f),steel);
                 }
+                if(MokraLandmarkBuilder.TallBay(x,z))continue;
                 Part("Ceiling Fixture",new Vector3(x+3,4.12f,z),new Vector3(2,.12f,1),steel,false);
                 Part("Diffuser",new Vector3(x+3,4.04f,z),new Vector3(1.75f,.04f,.8f),Color.white,false);
                 for(int rail=-1;rail<=1;rail+=2)Part("Fixture Rail",new Vector3(x+3,4.025f,z+rail*.42f),new Vector3(1.9f,.08f,.06f),steel,false);
                 var light=new GameObject("Facility Point Light").AddComponent<Light>();
                 light.transform.SetParent(root.transform);light.transform.position=new Vector3(x+3,3.85f,z);
-                ConfigurePoint(light,10.5f,2.4f,new Color(1,.94f,.84f));fixtures.Add(light);
+                Color tone=z>42?new Color(.93f,.74f,.48f):x<-60?new Color(1,.83f,.62f):x>60?new Color(.65f,.83f,1):z<-42?new Color(.78f,.91f,1):new Color(1,.94f,.84f);
+                ConfigurePoint(light,11.5f,2.1f,tone);fixtures.Add(light);
             }
             for(int side=-1;side<=1;side+=2) {
                 for(int z=-32;z<=32;z+=16) {
@@ -257,7 +260,7 @@ namespace Mokra {
             if(materials.TryGetValue(name,out var cached)&&cached)return cached;
             var path=folder+"/"+name+".mat";var m=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(!m) {m=new Material(Shader.Find("Standard"));AssetDatabase.CreateAsset(m,path);}
-            string texture=name.StartsWith("Expansion Concrete")?"Concrete":name.StartsWith("Expansion Trim")?"DarkTrim":name.StartsWith("Expansion Steel")?"Steel":name.StartsWith("Expansion Hazard")?"HazardStripe":name.StartsWith("Expansion Rubber")?"Rubber":name.StartsWith("Expansion Rock")?"CaveRock":name.StartsWith("Expansion Paint")?"PaintedSteel":name.EndsWith("Wall")||name=="Concrete Ceiling"||name=="Support Column"||name=="Room Partition"||name=="Overhead Beam"||name=="Divider"?"Concrete":name=="Service Wall Trim"||name=="Intake Back"||name=="Screen Bezel"||name=="Vent Slat"||name=="Dark Wall Trim"||name=="Column Base"||name=="Showroom Runner"?"DarkTrim":name=="Storage Crate"||name=="Crate Batten"?"Wood":name=="Pipe Segment"||name=="Service Pipe"||name=="Recycler Housing"||name=="Stash Housing"?"PaintedSteel":name=="Hazard Frame"?"HazardStripe":name=="Console Housing"||name=="Access Counter"||name.StartsWith("Vault")||name.StartsWith("Counter")||name=="Exchange Counter"||name=="Extraction Threshold"||name=="Scrap Metal"||name=="Fixture Rail"||name.StartsWith("Tunnel")||name=="Pipe Collar"||name=="Pipe Hanger"||name=="Display Disc"||name=="Display Backplate"||name=="Recycler Base"||name=="Machine Cap"||name=="Stash Base"||name=="Stash Output Tray"||name=="Warehouse Shelf"||name=="Rack Upright"||name=="Display Pedestal"||name=="Ceiling Fixture"||name.StartsWith("Mine Portal")?"Steel":name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Cave Deposit"?"CaveRock":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
+            string texture=name.StartsWith("Expansion Tread")?"TreadPlate":name.StartsWith("Expansion Brick")?"GlazedBrick":name.StartsWith("Expansion Rust")?"Rust":name.StartsWith("Expansion Concrete")?"Concrete":name.StartsWith("Expansion Trim")?"DarkTrim":name.StartsWith("Expansion Steel")?"Steel":name.StartsWith("Expansion Hazard")?"HazardStripe":name.StartsWith("Expansion Rubber")?"Rubber":name.StartsWith("Expansion Rock")?"CaveRock":name.StartsWith("Expansion Paint")?"PaintedSteel":name.EndsWith("Wall")||name=="Concrete Ceiling"||name=="Support Column"||name=="Room Partition"||name=="Overhead Beam"||name=="Divider"?"Concrete":name=="Service Wall Trim"||name=="Intake Back"||name=="Screen Bezel"||name=="Vent Slat"||name=="Dark Wall Trim"||name=="Column Base"||name=="Showroom Runner"?"DarkTrim":name=="Storage Crate"||name=="Crate Batten"?"Wood":name=="Pipe Segment"||name=="Service Pipe"||name=="Recycler Housing"||name=="Stash Housing"?"PaintedSteel":name=="Hazard Frame"?"HazardStripe":name=="Console Housing"||name=="Access Counter"||name.StartsWith("Vault")||name.StartsWith("Counter")||name=="Exchange Counter"||name=="Extraction Threshold"||name=="Scrap Metal"||name=="Fixture Rail"||name.StartsWith("Tunnel")||name=="Pipe Collar"||name=="Pipe Hanger"||name=="Display Disc"||name=="Display Backplate"||name=="Recycler Base"||name=="Machine Cap"||name=="Stash Base"||name=="Stash Output Tray"||name=="Warehouse Shelf"||name=="Rack Upright"||name=="Display Pedestal"||name=="Ceiling Fixture"||name.StartsWith("Mine Portal")?"Steel":name=="Floor"?"FloorTile":name=="Wall"?"Concrete":name=="Cave Deposit"?"CaveRock":name=="Water"?"Water":name=="Legendary"||name=="Ore Node"?"Gold":name=="Rare"?"Crystal":name=="Sinking Platform"||name=="Vault Panel"?"Steel":name=="Noise Zone"?"HazardStripe":"";
             if(texture!=""){
                 var source=AssetDatabase.LoadAssetAtPath<Material>("Assets/Mokra/Textures/Materials/"+texture+".mat");
                 if(source)m.CopyPropertiesFromMaterial(source);

@@ -5,8 +5,8 @@ using System.IO;
 namespace Mokra {
     public static class MokraTextureLab {
         const string path="Assets/Mokra/Textures";
-        const string Revision="4";
-        static readonly string[] names={"Concrete","Steel","Rust","FloorTile","HazardStripe","Water","Gold","Crystal","Fur","Corruption","CaveRock","Rubber","PaintedSteel","Wood","DarkTrim"};
+        const string Revision="5";
+        static readonly string[] names={"Concrete","Steel","Rust","FloorTile","HazardStripe","Water","Gold","Crystal","Fur","Corruption","CaveRock","Rubber","PaintedSteel","Wood","DarkTrim","TreadPlate","GlazedBrick"};
         [MenuItem("Mokra/Tools/Generate Original Textures")]
         public static void Generate(){ GenerateInternal(true); }
         public static void EnsureGenerated(){ GenerateInternal(false); }
@@ -41,8 +41,8 @@ namespace Mokra {
                 mat.mainTextureScale=Vector2.one;mat.color=Color.white;
                 mat.SetTexture("_BumpMap",NormalMap(name,pixels,size));mat.EnableKeyword("_NORMALMAP");
                 mat.SetFloat("_BumpScale",name=="Concrete"||name=="CaveRock"?.8f:.45f);
-                mat.SetFloat("_Metallic",name=="Gold"||name=="Steel"?.65f:name=="PaintedSteel"||name=="Rust"?.25f:0);
-                mat.SetFloat("_Glossiness",name=="Water"||name=="Crystal"?.7f:name=="Steel"?.35f:.18f);
+                mat.SetFloat("_Metallic",name=="Gold"||name=="Steel"||name=="TreadPlate"?.65f:name=="PaintedSteel"||name=="Rust"?.25f:0);
+                mat.SetFloat("_Glossiness",name=="Water"||name=="Crystal"?.7f:name=="Steel"||name=="TreadPlate"||name=="GlazedBrick"?.35f:.18f);
                 EditorUtility.SetDirty(mat);
             }
             File.WriteAllText(revisionFile,Revision);
@@ -98,6 +98,25 @@ namespace Mokra {
                     int tile=size/4,tx=x%tile,ty=y%tile;
                     float edge=Mathf.Min(Mathf.Min(tx,tile-1-tx),Mathf.Min(ty,tile-1-ty));
                     c=Color.Lerp(new Color(.25f,.25f,.24f),new Color(.52f,.51f,.48f)*grain,Mathf.SmoothStep(0,1,edge/3f));
+                    break;
+                }
+                case "TreadPlate":{
+                    float u=a*8,v=b*8;
+                    int ix=Mathf.FloorToInt(u),iy=Mathf.FloorToInt(v);
+                    float dx=Mathf.Repeat(u,1)-.5f,dy=Mathf.Repeat(v,1)-.5f;
+                    float along=(dx+dy)*.7071f,across=(dx-dy)*.7071f;
+                    if((ix+iy)%2==1){float t=along;along=across;across=t;}
+                    float d=Mathf.Pow(Mathf.Abs(along)/.36f,2)+Mathf.Pow(Mathf.Abs(across)/.105f,2);
+                    float raised=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.55f,1.05f,d));
+                    c=new Color(.29f,.32f,.33f)*(.85f+.25f*n+.1f*fine+raised*.85f);
+                    break;
+                }
+                case "GlazedBrick":{
+                    float row=b*8;
+                    float col=a*4+(Mathf.FloorToInt(row)%2)*.5f;
+                    float edge=Mathf.Min(Mathf.Min(Mathf.Repeat(row,1),1-Mathf.Repeat(row,1)),Mathf.Min(Mathf.Repeat(col,1),1-Mathf.Repeat(col,1)));
+                    float glaze=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.025f,.065f,edge));
+                    c=Color.Lerp(new Color(.17f,.19f,.19f),new Color(.39f,.49f,.46f)*(.85f+.25f*n),glaze);
                     break;
                 }
                 case "Wood":{
