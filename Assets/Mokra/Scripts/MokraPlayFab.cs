@@ -30,6 +30,8 @@ namespace Mokra {
         public bool BalanceAvailable { get; private set; }
         public bool IsReady => hasSnapshot && State == AccountState.Ready;
         readonly HashSet<string> items = new HashSet<string>(StringComparer.Ordinal);
+        readonly Dictionary<string, JObject> records = new Dictionary<string, JObject>(StringComparer.Ordinal);
+        public JObject CosmeticRecord(string id) => IsReady && id != null && records.TryGetValue(id, out var record) ? (JObject)record.DeepClone() : null;
         string ticket, activeTitle;
         Coroutine worker;
         float renameAfter, refreshAfter;
@@ -107,13 +109,14 @@ namespace Mokra {
                 }
                 failures = 0;
                 DisplayName = (string)account.Data.SelectToken("AccountInfo.TitleInfo.DisplayName") ?? "";
-                items.Clear();
+                items.Clear(); records.Clear();
                 foreach (var item in inventory.Data["Inventory"] as JArray ?? new JArray()) {
                     var itemId = (string)item["ItemId"];
                     if (string.IsNullOrEmpty(itemId) || (!string.IsNullOrEmpty(catalogVersion) && (string)item["CatalogVersion"] != catalogVersion)) continue;
                     if ((int?)item["RemainingUses"] <= 0) continue;
                     if (DateTimeOffset.TryParse((string)item["Expiration"], out var expiry) && expiry <= DateTimeOffset.UtcNow) continue;
                     items.Add(itemId);
+                    if (!records.ContainsKey(itemId)) records.Add(itemId, (JObject)item.DeepClone());
                 }
                 var amount = inventory.Data["VirtualCurrency"]?[currencyCode];
                 BalanceAvailable = amount != null && amount.Type == JTokenType.Integer;
@@ -147,7 +150,7 @@ namespace Mokra {
             if (reply == null || reply.Error != "AccountBanned") return false;
             Clear(); Set(AccountState.Banned, "Account banned"); return true;
         }
-        void Clear() { hasSnapshot=false; ticket=null; PlayFabId=null; DisplayName=null; Motd=null; Balance=0; BalanceAvailable=false; items.Clear(); }
+        void Clear() { hasSnapshot=false; ticket=null; PlayFabId=null; DisplayName=null; Motd=null; Balance=0; BalanceAvailable=false; items.Clear(); records.Clear(); }
         void Set(AccountState state, string message) { State=state; Status=message; onStatus.Invoke(message); onChanged.Invoke(); }
         sealed class Reply {
             public JObject Data;
