@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 namespace Mokra {
     internal static class MokraInput {
-        internal static bool EditingText => MokraWardrobe.HasDesktopEntry;
+        internal static bool EditingText => MokraWardrobe.HasDesktopEntry || MokraOSMenu.IsOpen;
         internal static bool Down(Key key) => !EditingText && key != Key.None && Keyboard.current != null && Keyboard.current[key].wasPressedThisFrame;
         internal static bool Held(Key key) => !EditingText && key != Key.None && Keyboard.current != null && Keyboard.current[key].isPressed;
 

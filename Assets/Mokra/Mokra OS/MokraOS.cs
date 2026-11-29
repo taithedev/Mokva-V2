@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Mokra {
     public static class MokraOS {
-        public enum Screen { Home, Wardrobe, Account, Settings, Rooms, CodeEntry, NameEntry }
+        public enum Screen { Home, Wardrobe, Account, Settings, Rooms, CodeEntry, NameEntry, RoomSetup, Staff, Safety, TextEntry }
 
         internal static void Draw(MokraPanel ui, MokraWardrobe terminal, Screen screen) {
             var account = terminal.Account;
@@ -16,42 +16,24 @@ namespace Mokra {
                 if (terminal.round) ui.Label(new Rect(48, 451, 1104, 52), "Facility mode   /   " + terminal.round.mode, 27);
                 var grid = MokraSectorGrid.Active;
                 if (grid) ui.Label(new Rect(48, 620, 1104, 42), "Facility grid: " + grid.Location + "  |  100 sectors", 21, color: MokraPanel.Muted);
-                string bulletin = account && !string.IsNullOrEmpty(account.Motd) ? account.Motd : "Point and pull the trigger, or touch a button with either hand.";
+                string bulletin = terminal.services && !string.IsNullOrEmpty(terminal.services.Bulletin) ? terminal.services.Bulletin : account && !string.IsNullOrEmpty(account.Motd) ? account.Motd : "Use a controller trigger or touch the screen.";
                 ui.Label(new Rect(48, 520, 1104, 103), bulletin, 24, color: MokraPanel.Muted);
-            } else if (screen == Screen.Rooms) {
-                Header(ui, "Rooms", rooms ? rooms.Status : "Room service unavailable in this scene.");
-                if (rooms && rooms.InRoom) {
-                    ui.Label(new Rect(48, 250, 1104, 44), rooms.IsPrivate ? "Private code   /   " + rooms.CurrentCode : "Public exploration", 29, bold: true);
-                    ui.Label(new Rect(48, 302, 1104, 170), rooms.Roster, 24, TextAnchor.UpperLeft);
-                    ui.Button(new Rect(48, 549, 345, 70), "LEAVE ROOM", rooms.Leave, enabled: !rooms.Busy);
-                    ui.Button(new Rect(433, 549, 345, 70), rooms.IsOpen ? "CLOSE ROOM" : "REOPEN ROOM",
-                        rooms.ToggleOpen, enabled: rooms.IsHost && !rooms.Busy);
-                } else {
-                    bool open = rooms && rooms.Available && !rooms.Busy;
-                    string code = terminal.RoomCode.Length == 0 ? "ENTER CODE" : "CODE  /  " + terminal.RoomCode;
-                    ui.Button(new Rect(48, 270, 350, 83), "QUICK JOIN", () => rooms.QuickJoin(), enabled: open);
-                    ui.Button(new Rect(48, 388, 350, 76), code, () => terminal.OpenScreen(Screen.CodeEntry));
-                    ui.Button(new Rect(428, 388, 350, 76), "JOIN PRIVATE", () => rooms.Join(terminal.RoomCode),
-                        enabled: open && terminal.RoomCode.Length >= 3);
-                    ui.Button(new Rect(808, 388, 344, 76), "CREATE PRIVATE", () => rooms.Create(terminal.RoomCode),
-                        enabled: open && terminal.RoomCode.Length >= 3);
-                    ui.Label(new Rect(48, 490, 1100, 61), "Share your room code with the players you want to join.", color: MokraPanel.Muted);
-                    if (rooms && rooms.Busy) ui.Button(new Rect(48, 566, 350, 60), "CANCEL", rooms.Cancel);
-                }
             } else if (screen == Screen.Account) {
                 bool ready = account && account.IsReady;
                 Header(ui, ready ? Name(account) : "Player profile", account ? account.Status : "Offline");
-                ui.Label(new Rect(48, 269, 1104, 49), "Balance   /   " +
+                terminal.DrawPortrait(new Rect(866,229,282,282));
+                if (terminal.services && terminal.services.Verified) ui.Label(new Rect(807,141,338,40),"VERIFIED OPERATOR",25,TextAnchor.MiddleRight,true);
+                ui.Label(new Rect(48, 260, 790, 49), "Balance   /   " +
                     (ready ? account.FormatBalance(account.currencyCode) : "Unavailable"), 28);
-                ui.Label(new Rect(48, 333, 1104, 49), "Inventory   /   " +
+                ui.Label(new Rect(48, 324, 790, 49), "Inventory   /   " +
                     (ready && account.InventoryAvailable ? account.OwnedItems().Length + " unique PlayFab items" : "Inventory unavailable"), 28);
                 if (ready) {
                     string service = !account.InventoryAvailable ? account.InventoryStatus : !account.BalanceAvailable ? account.BalanceStatus : account.CatalogStatus;
-                    ui.Label(new Rect(48, 460, 1104, 45), service, 22, color: MokraPanel.Muted);
+                    ui.Label(new Rect(48, 452, 790, 45), service, 22, color: MokraPanel.Muted);
                 }
                 if (terminal.round && terminal.round.progress) {
                     var progress = terminal.round.progress;
-                    ui.Label(new Rect(48, 398, 1104, 49), "Facility progress   /   Level " + progress.level + "   ·   " + terminal.round.credits + " local credits", 28);
+                    ui.Label(new Rect(48, 389, 790, 49), "Facility progress   /   Level " + progress.level + "   ·   " + terminal.round.credits + " local credits", 28);
                 }
                 ui.Button(new Rect(48, 540, 340, 74), "REFRESH ACCOUNT", () => account.Refresh(),
                     enabled: account && !account.IsRefreshing && account.State != MokraPlayFab.AccountState.Banned);
@@ -88,6 +70,13 @@ namespace Mokra {
                     Extra(2,792,392,comfort.turnHand==0 ? "TURN HAND / LEFT" : "TURN HAND / RIGHT");
                     Extra(3,48,464,"LIGHT DETAIL / " + levels[comfort.detail]);
                     Extra(4,420,464,"MOUSE SPEED / " + levels[comfort.sensitivity]);
+#if PHOTON_UNITY_NETWORKING && PUN_2_OR_NEWER
+                    ui.Button(new Rect(792,464,340,60),MokraVoiceLink.MicEnabled ? "MIC ON" : "MIC OFF",() => {
+                        var voice = rooms ? rooms.GetComponent<MokraVoiceLink>() : null;
+                        if (voice) voice.SetOptIn(!MokraVoiceLink.MicEnabled);
+                        terminal.OpenScreen(Screen.Settings);
+                    },enabled:rooms && rooms.GetComponent<MokraVoiceLink>());
+#endif
                 }
                 ui.Button(new Rect(48, 550, 340, 70), "RESTORE DEFAULTS", () => {
                     terminal.SetInputMode(0);

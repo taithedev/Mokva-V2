@@ -4,6 +4,8 @@ Unity 2022.3 LTS VR horror game prototype (2022.3.62f1). Uses OpenXR packages an
 
 ## Play the facility
 
+The current scene includes the Pressure District and standless OS panels. Press Esc for the desktop overlay or the OpenXR menu button for the VR panel. See the [multiplayer setup](CloudScript/SETUP.md) for the PlayFab, Photon and gateway release steps.
+
 Open the existing TestMap scene in Unity 2022.3.62f1 and press Play. Mokra OS is directly in front of spawn. Use the terminal for rooms, wardrobe, profiles and comfort settings. The Intake Junction is south of the spawn hall near (0, 0, -34). Follow the west tunnel to the maintenance climb. The east tunnel opens from the sluice lever. In VR, bring a controller to the lever and press primary. On desktop, press T near it. Use WASD and Space to move and jump, and hold right mouse or use arrow keys to look around.
 
 The scene, terminal prefabs, wardrobe items, and Intake & Relay wing ship checked in. The Android target uses ARM64 IL2CPP, Vulkan, OpenXR and the Mokra Quest quality preset. The Windows target has OpenXR profiles for Touch and Valve Index.

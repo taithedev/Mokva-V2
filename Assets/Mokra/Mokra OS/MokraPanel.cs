@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Mokra {
     internal sealed class MokraPanel {
         public const int W = 1200, H = 680;
-        public static readonly Color Ink = new Color(.035f,.035f,.04f);
+        public static readonly Color Ink = new Color(.013f,.014f,.015f);
         public static readonly Color Paper = new Color(.95f,.95f,.95f);
         public static readonly Color Muted = new Color(.66f,.66f,.68f);
         static readonly Color Surface = new Color(.10f,.10f,.11f);
@@ -16,7 +16,8 @@ namespace Mokra {
         readonly List<(Rect area, Image image, Action action, bool selected)> targets = new();
         readonly List<Image> fills = new();
         readonly List<Text> labels = new();
-        int usedFills, usedLabels;
+        readonly List<RawImage> pictures = new();
+        int usedFills, usedLabels, usedPictures;
         int hovered = -1;
 
         public MokraPanel(RectTransform root) {
@@ -27,11 +28,12 @@ namespace Mokra {
         public void Clear() {
             targets.Clear();
             hovered = -1;
-            usedFills = usedLabels = 0;
+            usedFills = usedLabels = usedPictures = 0;
         }
 
         public void Finish() {
             for (int i = usedFills; i < fills.Count; i++) fills[i].gameObject.SetActive(false);
+            for (int i = usedPictures; i < pictures.Count; i++) pictures[i].gameObject.SetActive(false);
             for (int i = usedLabels; i < labels.Count; i++) labels[i].gameObject.SetActive(false);
         }
 
@@ -52,6 +54,10 @@ namespace Mokra {
             element.anchoredPosition = new Vector2(rect.x, -rect.y);
             element.sizeDelta = rect.size;
             return item;
+        }
+
+        public void Picture(Rect rect, Texture source) {
+            Element(pictures, ref usedPictures, "Portrait", rect).texture = source;
         }
 
         public void Fill(Rect rect, Color color) => Image(rect, color);
@@ -99,8 +105,13 @@ namespace Mokra {
             return Hit(point);
         }
 
-        int Hit(Vector3 world) {
-            Vector3 local = root.InverseTransformPoint(world);
+        public int ScreenPoint(Vector2 point) {
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(root, point, null, out var local) ? HitLocal(local) : -1;
+        }
+
+        int Hit(Vector3 world) => HitLocal(root.InverseTransformPoint(world));
+
+        int HitLocal(Vector2 local) {
             var pixel = new Vector2(local.x + W * .5f, H * .5f - local.y);
             for (int i = targets.Count - 1; i >= 0; i--)
                 if (targets[i].area.Contains(pixel)) return i;

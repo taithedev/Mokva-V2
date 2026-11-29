@@ -9,6 +9,8 @@ namespace Mokra {
         public MokraCosmeticCatalog catalog;
         public MokraPlayFab account;
         public MokraPlayer player;
+        public MokraServices services;
+        bool saving;
         public event Action Changed;
         public const int SlotCount = 5;
 
@@ -22,6 +24,13 @@ namespace Mokra {
             Reload();
         }
 
+        void Start() {
+            if (!services) services = FindObjectOfType<MokraServices>();
+            if (services) services.OutfitLoaded += LoadFromCloud;
+        }
+
+        void OnDestroy() { if (services) services.OutfitLoaded -= LoadFromCloud; }
+
         void OnDisable() {
             if (account) account.onChanged.RemoveListener(Reload);
             ClearHands();
@@ -33,13 +42,30 @@ namespace Mokra {
         public bool IsEquipped(Item item) => item != null && equipped[(int)item.slot] == item.id && Owns(item);
 
         public bool Toggle(Item item) {
-            if (!Owns(item) || string.IsNullOrEmpty(profile)) return false;
+            if (!Owns(item) || string.IsNullOrEmpty(profile) || saving || (services && services.Gateway && services.Busy)) return false;
             int index = (int)item.slot;
-            equipped[index] = equipped[index] == item.id ? "" : item.id;
-            PlayerPrefs.SetString(Key(item.slot), equipped[index]);
+            var next = Snapshot();
+            next[index] = next[index] == item.id ? "" : item.id;
+            if (services && services.Gateway && account && account.IsReady) {
+                string current = profile;
+                saving = true;
+                services.SaveOutfit(next, result => {
+                    saving = false;
+                    if (result != null && current == profile) LoadFromCloud(result);
+                });
+            } else LoadFromCloud(next);
+            return true;
+        }
+
+        void LoadFromCloud(string[] items) {
+            if (items.Length != SlotCount || string.IsNullOrEmpty(profile) || !catalog) return;
+            for (int i = 0; i < SlotCount; i++) {
+                var item = catalog.Find(items[i]);
+                equipped[i] = item != null && (int)item.slot == i && Owns(item) ? item.id : "";
+                PlayerPrefs.SetString(Key((Slot)i),equipped[i]);
+            }
             PlayerPrefs.Save();
             Apply();
-            return true;
         }
 
         public string[] Snapshot() {

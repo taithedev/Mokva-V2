@@ -13,14 +13,14 @@ MonoBehaviour:
   m_Name: PhotonServerSettings
   m_EditorClassIdentifier: 
   AppSettings:
-    AppIdRealtime: 
+    AppIdRealtime: a6463ef1-d690-4f23-bc8d-c5fa7880481b
     AppIdFusion: 
     AppIdChat: 
-    AppIdVoice: 
+    AppIdVoice: 737d4939-a12e-40e1-ae69-52906518f861
     AppIdVideo: 
-    AppVersion: 
+    AppVersion: MokraFacility-2
     UseNameServer: 1
-    FixedRegion: 
+    FixedRegion: us
     Server: 
     Port: 0
     ProxyServer: 

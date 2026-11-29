@@ -11,7 +11,7 @@ using UnityEngine.Networking;
 
 namespace Mokra {
     [DisallowMultipleComponent]
-    public sealed class MokraPlayFab : MonoBehaviour {
+    public sealed partial class MokraPlayFab : MonoBehaviour {
         public enum AccountState { Offline, Connecting, Loading, Ready, Retrying, Banned, Failed }
         public string titleId => MokraData.Current.playFabTitleId;
         public string currencyCode => MokraData.Current.currencyCode;

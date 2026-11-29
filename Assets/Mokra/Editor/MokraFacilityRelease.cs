@@ -160,6 +160,7 @@ namespace Mokra {
             var middle = previewRoot.InverseTransformPoint(new Vector3(bounds.center.x,bounds.min.y,bounds.center.z));
             previewRoot.localScale = Vector3.one * scale;
             previewRoot.localPosition -= previewRoot.localRotation * middle * scale;
+            MokraProductionMap.FlattenDisplay(root);
             return Store(root, path);
         }
 
@@ -187,7 +188,7 @@ namespace Mokra {
             }
             foreach (var terminal in InScene<MokraWardrobe>(scene))
                 Check(terminal.loadout == loadout && terminal.rooms == rooms && terminal.player == player && terminal.canvas &&
-                    terminal.display && terminal.viewCamera && terminal.homeKey && terminal.backKey, terminal.name);
+                    terminal.display && terminal.viewCamera, terminal.name);
             Check(InScene<MokraWardrobe>(scene).Count() == 3, "Three integrated terminals");
             var gate = InScene<MokraSluiceControl>(scene).Single();
             Check(gate.player == player && gate.gate && gate.handle && gate.statusLamps.Length == 2, "Sluice interlock");

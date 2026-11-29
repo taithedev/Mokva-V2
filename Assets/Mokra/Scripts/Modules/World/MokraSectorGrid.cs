@@ -9,6 +9,7 @@ namespace Mokra {
         const int Min=-4, Max=5;
         const float W=192f, D=216f, H=6f, Gap=12f;
         readonly Dictionary<Vector2Int,GameObject> loaded=new Dictionary<Vector2Int,GameObject>();
+        readonly Dictionary<Vector3,Mesh> tiled=new Dictionary<Vector3,Mesh>();
         readonly List<Vector2Int> stale=new List<Vector2Int>();
         MokraPlayer player;
         Material floor,wall,trim;
@@ -78,6 +79,7 @@ namespace Mokra {
                 obj.transform.localPosition=new Vector3(x,y,z);
                 obj.transform.localScale=new Vector3(sx,sy,sz);
                 if(mat)obj.GetComponent<Renderer>().sharedMaterial=mat;
+                Tile(obj,new Vector3(sx,sy,sz));
             }
             void XWall(float z,float a,float b,float opening,bool door){
                 if(!door){Box("Wall", (a+b)*.5f,H*.5f,z,b-a,H,.5f,wall);return;}
@@ -120,10 +122,33 @@ namespace Mokra {
             }
             return sector;
         }
+        void Tile(GameObject obj,Vector3 size) {
+            var filter=obj.GetComponent<MeshFilter>();
+            if(!tiled.TryGetValue(size,out var mesh)) {
+                mesh=Instantiate(filter.sharedMesh);
+                mesh.name="Mokra streamed surface";
+                var vertices=mesh.vertices;
+                var normals=mesh.normals;
+                var uv=mesh.uv;
+                for(int i=0;i<uv.Length;i++) {
+                    Vector3 p=Vector3.Scale(vertices[i],size);
+                    Vector3 n=normals[i];
+                    uv[i]=Mathf.Abs(n.y)>.5f?new Vector2(p.x,p.z)/2.8f:
+                        Mathf.Abs(n.x)>.5f?new Vector2(p.z,p.y)/2.8f:new Vector2(p.x,p.y)/2.8f;
+                }
+                mesh.uv=uv;
+                mesh.RecalculateTangents();
+                mesh.UploadMeshData(true);
+                tiled.Add(size,mesh);
+            }
+            filter.sharedMesh=mesh;
+        }
         void OnDestroy(){
             if(Active==this)Active=null;
             foreach(var sector in loaded.Values)if(sector)Destroy(sector);
             loaded.Clear();
+            foreach(var mesh in tiled.Values)if(mesh)Destroy(mesh);
+            tiled.Clear();
         }
     }
 }
