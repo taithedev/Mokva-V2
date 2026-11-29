@@ -8,8 +8,8 @@ namespace Mokra {
     public sealed class MokraData : ScriptableObject {
         [Header("PlayFab")]
         public string playFabTitleId;
-        public string currencyCode = "MB";
-        public string secondaryCurrencyCode = "CR";
+        public string currencyCode = "CR";
+
         public string catalogVersion = "DLC";
         public bool useCloudScript = true;
         public string motdKey = "MOTD";

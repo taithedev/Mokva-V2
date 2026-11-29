@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: MokraData
   m_EditorClassIdentifier: 
   playFabTitleId: 177F54
-  currencyCode: MB
-  secondaryCurrencyCode: CR
+  currencyCode: CR
   useCloudScript: 1
   catalogVersion: DLC DLC
   motdKey: MOTD

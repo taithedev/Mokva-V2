@@ -4,4 +4,4 @@ The wardrobe ships empty. Open Mokra > Wardrobe > Configure Cosmetics, add an en
 
 Equipping saves a device-local selection per account. Ownership comes from PlayFab inventory, not from local credits. Photon remote outfit properties are presentation only and are not server-authoritative.
 
-MokraData holds the catalog name and both currency codes. CloudScript/MokraCloudScript.js is the optional read-only diagnostic and economy bridge. Deploy it in PlayFab Live Ops > Cloud Script before enabling Use Cloud Script in MokraData. It cannot enable Legacy Economy on a restricted title.
+MokraData holds the catalog name and the CR currency code. CloudScript/MokraCloudScript.js is the optional read-only diagnostic and economy bridge. Deploy it in PlayFab Live Ops > Cloud Script before enabling Use Cloud Script in MokraData. It cannot enable Legacy Economy on a restricted title.
