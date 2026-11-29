@@ -8,7 +8,7 @@ Open the existing TestMap scene in Unity 2022.3.62f1 and press Play. Mokra OS is
 
 The scene, terminal prefabs, wardrobe items, and Intake & Relay wing ship checked in. The Android target uses ARM64 IL2CPP, Vulkan, OpenXR and the Mokra Quest quality preset. The Windows target has OpenXR profiles for Touch and Valve Index.
 
-See [Mokra OS](Assets/Mokra/Mokra%20OS/README.md) for PlayFab and Photon setup, and [project structure](PROJECT-STRUCTURE.md) for asset locations and the Unity validation command. Local exploration, standard-issue cosmetics and settings work offline. Live rooms require a Photon Realtime app and PUN 2. Premium cosmetic ownership and profile operations require a configured PlayFab title.
+See [Mokra OS](Assets/Mokra/Mokra%20OS/README.md) for PlayFab and Photon setup, and [project structure](PROJECT-STRUCTURE.md) for asset locations and the Unity validation command. Local exploration, standard-issue cosmetics and settings work offline. Live rooms require a Photon Realtime app and PUN 2. Premium cosmetic ownership and profile operations use the existing Mokra PlayFab title and its legacy inventory.
 
 ## Earlier project updates
 
