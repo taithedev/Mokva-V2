@@ -17,6 +17,8 @@ namespace Mokra {
         public MokraRound round;
         public MokraServices services;
         public bool portable;
+        [SerializeField] bool standalone;
+        [SerializeField] MokraCosmeticCatalog standaloneCatalog;
         public Canvas canvas;
         public MokraCosmeticDisplay display;
         public Transform displayTurntable;
@@ -49,7 +51,7 @@ namespace Mokra {
         Keyboard keyboard;
         static MokraWardrobe editingTerminal;
         internal static bool HasDesktopEntry => editingTerminal && editingTerminal.canvas && editingTerminal.canvas.enabled;
-        public MokraPlayFab Account => loadout ? loadout.account : null;
+        public MokraPlayFab Account => loadout ? loadout.account : services ? services.account : null;
         public MokraComfort Comfort { get; private set; }
         public int InputMode => Mathf.Clamp(PlayerPrefs.GetInt("Mokra.OS.Input", 0), 0, 2);
         public string RoomCode { get; private set; } = "";
@@ -63,11 +65,13 @@ namespace Mokra {
             if (!player) player = FindObjectOfType<MokraPlayer>();
             if (!rooms) rooms = FindObjectOfType<MokraRooms>();
             if (!round) round = FindObjectOfType<MokraRound>();
+            if (!viewCamera && player && player.head) viewCamera = player.head.GetComponent<Camera>();
             if (!viewCamera) viewCamera = Camera.main;
             if (player) Comfort = player.GetComponent<MokraComfort>();
             if (!canvas) canvas = GetComponentInChildren<Canvas>(true);
             if (!canvas) { enabled = false; return; }
             canvas.gameObject.layer = MokraPanel.Layer;
+            if (viewCamera) viewCamera.cullingMask |= 1 << MokraPanel.Layer;
             canvas.worldCamera = viewCamera;
             screenContent = (RectTransform)canvas.transform;
             if (portable) {
@@ -85,15 +89,46 @@ namespace Mokra {
         }
 
         void OnEnable() {
-            if (loadout) loadout.Changed += Invalidate;
-            if (rooms) rooms.Changed += Invalidate;
+            if (bound) Subscribe();
             Invalidate();
         }
 
+        bool bound;
         void Start() {
             if (!services) services = FindObjectOfType<MokraServices>();
-            if (services) services.Changed += ServiceChanged;
+            if (!loadout) loadout = FindObjectOfType<MokraLoadout>();
+            if (standalone && !loadout) BindStandalone();
+            bound = true;
+            Subscribe();
             Invalidate();
+        }
+
+        void BindStandalone() {
+            var catalog = standaloneCatalog ? standaloneCatalog : display ? display.catalog : null;
+            if (!catalog) return;
+            var scene = gameObject.scene;
+            var sceneAccount = services && services.account ? services.account : FindObjectOfType<MokraPlayFab>();
+            var shared = new GameObject("Mokra wardrobe services");
+            shared.SetActive(false);
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(shared, scene);
+            if (!sceneAccount) sceneAccount = shared.AddComponent<MokraPlayFab>();
+            if (!services) {
+                services = shared.AddComponent<MokraServices>();
+                services.account = sceneAccount;
+                services.rooms = rooms;
+            }
+            loadout = shared.AddComponent<MokraLoadout>();
+            loadout.catalog = catalog;
+            loadout.player = player;
+            loadout.account = sceneAccount;
+            loadout.services = services;
+            shared.SetActive(true);
+        }
+
+        void Subscribe() {
+            if (loadout) loadout.Changed += Invalidate;
+            if (rooms) rooms.Changed += Invalidate;
+            if (services) services.Changed += ServiceChanged;
         }
 
         void ServiceChanged() {
@@ -102,7 +137,6 @@ namespace Mokra {
         }
 
         void OnDestroy() {
-            if (services) services.Changed -= ServiceChanged;
             portrait?.Dispose();
             observation?.Dispose();
         }
@@ -112,6 +146,7 @@ namespace Mokra {
             observation?.Show(null);
             if (loadout) loadout.Changed -= Invalidate;
             if (rooms) rooms.Changed -= Invalidate;
+            if (services) services.Changed -= ServiceChanged;
             if (canvas) canvas.enabled = false;
             EndEntry();
         }
@@ -160,7 +195,13 @@ namespace Mokra {
             screen == MokraOS.Screen.CodeEntry ? MokraOS.Screen.Rooms : MokraOS.Screen.Home);
 
         void Update() {
-            if (ui == null || !viewCamera) return;
+            if (ui == null) return;
+            if (!viewCamera) {
+                viewCamera = Camera.main;
+                if (!viewCamera) return;
+                viewCamera.cullingMask |= 1 << MokraPanel.Layer;
+                canvas.worldCamera = viewCamera;
+            }
             var cameraTransform = viewCamera.transform;
             bool visible = (cameraTransform.position - canvas.transform.position).sqrMagnitude < (reach + 3f) * (reach + 3f)
                 && Vector3.Dot(cameraTransform.position - canvas.transform.position, canvas.transform.forward) < 0;
@@ -259,7 +300,7 @@ namespace Mokra {
                     category = slot; page = 0; selected = null; previewing = false; Invalidate();
                 }, category == slot);
             }
-            ui.Button(new Rect(40, 575, 185, 54), "REFRESH", () => { Account.Refresh(); Invalidate(); },
+            ui.Button(new Rect(40, 575, 185, 54), Account && Account.IsReady ? "REFRESH" : "SIGN IN", () => { Account.Refresh(); Invalidate(); },
                 enabled: Account && !Account.IsRefreshing && Account.State != MokraPlayFab.AccountState.Banned);
             ui.Fill(new Rect(246, 126, 1, 510), MokraPanel.Muted);
             ui.Fill(new Rect(776, 126, 1, 510), MokraPanel.Muted);
@@ -269,7 +310,15 @@ namespace Mokra {
                 .OrderBy(item => item.label, StringComparer.Ordinal).ToArray();
             int pages = Mathf.Max(1, (list.Length + PageSize - 1) / PageSize);
             page = Mathf.Clamp(page, 0, pages - 1);
-            if (list.Length == 0) ui.Label(new Rect(272, 204, 466, 90), catalog.Length == 0 ? "No cosmetics configured yet." : "No items match this category.", color: MokraPanel.Muted);
+            if (list.Length == 0) {
+                string empty = catalog.Length == 0 ? "No wearable cosmetics in this map’s catalog." :
+                    ownedOnly && Account && !Account.InventoryAvailable ? "PlayFab inventory is unavailable." :
+                    ownedOnly ? "You don’t own items in this category." : "This category has no cosmetics.";
+                ui.Label(new Rect(272, 205, 466, 100), empty, color: MokraPanel.Muted);
+            }
+            string accountStatus = !Account ? "Local wardrobe" : !Account.IsReady ? Account.Status :
+                Account.InventoryAvailable ? "PlayFab inventory connected" : Account.InventoryStatus;
+            ui.Label(new Rect(270, 627, 500, 42), accountStatus, 17, color: MokraPanel.Muted);
             for (int i = 0; i < PageSize && page * PageSize + i < list.Length; i++) {
                 var item = list[page * PageSize + i];
                 string state = loadout.IsEquipped(item) ? "EQUIPPED" : loadout.Owns(item) ? "OWNED" : "LOCKED";
@@ -281,18 +330,18 @@ namespace Mokra {
             ui.Button(new Rect(660, 575, 78, 54), "NEXT", () => Step(1), enabled: page + 1 < pages);
             DrawPortrait(new Rect(858,211,245,245), previewing ? selected : null);
             if (selected == null) {
-                ui.Label(new Rect(805, 128, 350, 68), catalog.Length == 0 ? "New cosmetics will appear here when added by developers." : "Select an item to preview it on the display.", color: MokraPanel.Muted);
+                ui.Label(new Rect(805, 128, 350, 68), catalog.Length == 0 ? "Player preview" : "Select an item to preview it.", color: MokraPanel.Muted);
                 return;
             }
             bool owned = loadout.Owns(selected);
             ui.Label(new Rect(805, 135, 356, 67), selected.label, 34, bold: true);
             ui.Label(new Rect(805, 455, 348, 45), selected.description, 25, TextAnchor.UpperLeft);
             ui.Label(new Rect(805, 501, 348, 35), owned ? selected.standardIssue ? "Standard issue" : "Verified in your PlayFab inventory" :
-                "Requires the matching PlayFab inventory item.", 18, color: MokraPanel.Muted);
+                Account && Account.InventoryAvailable ? "Requires the matching PlayFab item." : "Connect to PlayFab to check ownership.", 18, color: MokraPanel.Muted);
             ui.Button(new Rect(805, 548, 162, 67), previewing ? "SHOW EQUIPPED" : "PREVIEW",
                 () => { previewing = !previewing; Invalidate(); }, previewing);
             ui.Button(new Rect(981, 548, 172, 67), loadout.IsEquipped(selected) ? "UNEQUIP" : "EQUIP",
-                () => { if (loadout.Toggle(selected)) previewing = false; Invalidate(); }, enabled: owned);
+                () => { if (loadout.Toggle(selected)) previewing = false; Invalidate(); }, enabled: owned && !loadout.IsSaving);
         }
 
         internal void DrawPortrait(Rect area, Item item = null) {

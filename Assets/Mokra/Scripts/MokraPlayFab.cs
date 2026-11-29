@@ -24,7 +24,7 @@ namespace Mokra {
         public UnityEvent onChanged = new UnityEvent();
         public UnityEvent<string> onStatus = new UnityEvent<string>();
         public AccountState State { get; private set; }
-        public string Status { get; private set; }
+        public string Status { get; private set; } = "Offline";
         public string PlayFabId { get; private set; }
         public string DisplayName { get; private set; }
         public string Motd { get; private set; }
@@ -83,7 +83,12 @@ namespace Mokra {
                 var id = PlayerPrefs.GetString(key, "");
                 if (string.IsNullOrEmpty(id)) { id = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"); PlayerPrefs.SetString(key,id); PlayerPrefs.Save(); }
                 Reply response = null;
-                yield return Request("LoginWithCustomID", new JObject { ["TitleId"] = activeTitle, ["CustomId"] = id, ["CreateAccount"] = true }, false, x => response=x);
+                var login = new JObject { ["TitleId"] = activeTitle, ["CustomId"] = id, ["CreateAccount"] = false };
+                yield return Request("LoginWithCustomID", login, false, x => response=x);
+                if (response.Error == "AccountNotFound" || response.ErrorCode == 1001) {
+                    login["CreateAccount"] = true;
+                    yield return Request("LoginWithCustomID", login, false, x => response=x);
+                }
                 if (response.Ok) {
                     ticket = (string)response.Data["SessionTicket"];
                     PlayFabId = (string)response.Data["PlayFabId"];
@@ -210,13 +215,14 @@ namespace Mokra {
             public bool Ok => Data != null && string.IsNullOrEmpty(Error);
             public bool Transient => Network || Code==408 || Code==429 || Code>=500;
             public bool SessionExpired => Code==401 || Error=="InvalidSessionTicket" || Error=="SessionTicketExpired" || Error=="NotAuthenticated" || Error=="InvalidSessionTicketForUser";
-            public string Label => (Error == "ProductDisabledForTitle" || ErrorCode == 1609) ? "Legacy API unavailable (1609): check title Evaluation Mode" : Error == "InvalidTitleId" || Error == "TitleNotFound" ? "Check MokraData PlayFab Title ID" : Network ? "PlayFab network unavailable" : Code == 429 ? "PlayFab rate limited; retrying" : string.IsNullOrEmpty(Error) ? "PlayFab request failed (" + Code + ")" : Error;
+            public string Label => (Error == "PlayerCreationDisabled" || ErrorCode == 22000) ?
+                "New guest accounts require PlayFab server sign-in setup (22000)." : (Error == "ProductDisabledForTitle" || ErrorCode == 1609) ? "Legacy API unavailable (1609): check title Evaluation Mode" : Error == "InvalidTitleId" || Error == "TitleNotFound" ? "Check MokraData PlayFab Title ID" : Network ? "PlayFab network unavailable" : Code == 429 ? "PlayFab rate limited; retrying" : string.IsNullOrEmpty(Error) ? "PlayFab request failed (" + Code + ")" : Error;
         }
         IEnumerator EconomyRequest(string operation, string handler, JObject payload, Action<Reply> complete) {
             Reply direct = null;
             yield return Request(operation, payload, true, x => direct=x);
             if (direct.Ok || direct.SessionExpired || direct.Error == "AccountBanned" ||
-                direct.ErrorCode == 1609 || direct.Error == "ProductDisabledForTitle" || direct.Transient) {
+                direct.Transient) {
                 complete(direct); yield break;
             }
             if (MokraData.Current.useCloudScript) {

@@ -52,6 +52,8 @@ MonoBehaviour:
   round: {fileID: 0}
   services: {fileID: 0}
   portable: 0
+  standalone: 1
+  standaloneCatalog: {fileID: 11400000, guid: c9245f98d15e8ff4bb72ba24e9380637, type: 2}
   canvas: {fileID: 7873892790538305057}
   display: {fileID: 5353936757142293962}
   displayTurntable: {fileID: 0}

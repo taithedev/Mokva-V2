@@ -12,6 +12,12 @@ The scene, terminal prefabs, wardrobe items, and Intake & Relay wing ship checke
 
 See [Mokra OS](Assets/Mokra/Mokra%20OS/README.md) for PlayFab and Photon setup, and [project structure](PROJECT-STRUCTURE.md) for asset locations and the Unity validation command. Local exploration, standard-issue cosmetics and settings work offline. Live rooms require a Photon Realtime app and PUN 2. Premium cosmetic ownership and profile operations use the existing Mokra PlayFab title and its legacy inventory.
 
+## Reuse the wardrobe in another map
+
+Drag the **Mokra Wardrobe** prefab from `Assets/Mokra/Mokra Wardrobe/Prefabs` into the map with its root at floor height. Point its front toward the player. The prefab opens on Wardrobe, uses an existing scene loadout and account when available, and otherwise creates one shared loadout for all copies of the prefab. A scene camera tagged MainCamera is enough for desktop input. A Mokra player rig enables VR interaction.
+
+Assign wearable models in the prefab’s catalog asset and use matching PlayFab item IDs. Configure the title, catalog and currency in MokraData. Existing guest accounts use their saved installation ID. If PlayFab returns error 22000 on a fresh installation, configure a PlayFab-supported account creation flow for that title. See [PlayFab anonymous authentication](https://learn.microsoft.com/en-us/gaming/playfab/identity/player-identity/platform-specific-authentication/anonymous-login).
+
 ## Earlier project updates
 
 ## Light Studio and environment tools

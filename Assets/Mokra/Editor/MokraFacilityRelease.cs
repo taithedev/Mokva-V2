@@ -109,6 +109,12 @@ namespace Mokra {
             var root = new GameObject(System.IO.Path.GetFileNameWithoutExtension(path));
             var terminal = root.AddComponent<MokraWardrobe>();
             terminal.startScreen = page;
+            if (page == MokraOS.Screen.Wardrobe) {
+                var settings = new SerializedObject(terminal);
+                settings.FindProperty("standalone").boolValue = true;
+                settings.FindProperty("standaloneCatalog").objectReferenceValue = catalog;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+            }
             var steel = Material("Terminal Charcoal", new Color(.105f,.111f,.118f), smoothness: .36f);
             var side = Material("Terminal Porcelain", new Color(.70f,.72f,.72f), smoothness: .37f);
             var rubber = Material("Graphite Rubber", new Color(.06f,.065f,.07f), smoothness: .16f);

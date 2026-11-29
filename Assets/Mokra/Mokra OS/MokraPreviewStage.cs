@@ -88,6 +88,7 @@ namespace Mokra {
         }
 
         public void Tick(bool visible, bool animate) {
+            if (!camera) return;
             if (!visible) { camera.enabled = false; return; }
             if (animate) turntable.Rotate(0, 24f * Time.unscaledDeltaTime, 0);
             bool frame = dirty || (animate && Time.unscaledTime >= next);
