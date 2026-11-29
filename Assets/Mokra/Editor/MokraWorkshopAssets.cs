@@ -97,7 +97,7 @@ namespace Mokra {
             Vector3 forward = Vector3.ProjectOnPlane(eyes - head.position, root.up).normalized;
             if (forward.sqrMagnitude < .5f) forward = root.forward;
             var facing = Quaternion.LookRotation(forward, root.up);
-            var trunk = head.parent;
+            var trunk = Bone(root, "Chest");
             var result = avatar.AddComponent<MokraCosmeticDisplay>();
             result.catalog = catalog;
             Transform Mount(Transform parent, string name, Vector3 world, Quaternion rotation) {
