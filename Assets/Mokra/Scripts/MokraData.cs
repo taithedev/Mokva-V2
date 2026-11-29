@@ -13,21 +13,11 @@ namespace Mokra {
         public string motdKey = "MOTD";
         [Min(30)] public float refreshSeconds = 60;
         public bool loginOnStart = true;
-        [Header("Economy V2")]
-        public string currencyItemId;
-        public string inventoryCollection = "default";
-        public ItemLink[] cosmeticIds = Array.Empty<ItemLink>();
         [Header("Photon PUN / Voice")]
         public string photonRealtimeId;
         public string photonVoiceId;
         public string photonRegion = "us";
         public string photonAppVersion = "MokraFacility-1";
-
-        [Serializable]
-        public class ItemLink {
-            public string wardrobeId;
-            public string catalogItemId;
-        }
 
         static MokraData current;
         public static MokraData Current {
@@ -36,14 +26,6 @@ namespace Mokra {
                 if (!current) throw new InvalidOperationException("Missing Resources/MokraData.asset. Open Mokra > MokraData.");
                 return current;
             }
-        }
-
-        public string WardrobeId(string catalogId) {
-            foreach (var link in cosmeticIds ?? Array.Empty<ItemLink>())
-                if (link != null && !string.IsNullOrWhiteSpace(link.wardrobeId) &&
-                    string.Equals(link.catalogItemId, catalogId, StringComparison.OrdinalIgnoreCase))
-                    return link.wardrobeId;
-            return catalogId;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

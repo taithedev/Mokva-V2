@@ -34,8 +34,12 @@ namespace Mokra {
         readonly HashSet<string> items = new HashSet<string>(StringComparer.Ordinal);
         readonly Dictionary<string, JObject> records = new Dictionary<string, JObject>(StringComparer.Ordinal);
         public JObject CosmeticRecord(string id) => IsReady && InventoryAvailable && id != null && records.TryGetValue(id, out var record) ? (JObject)record.DeepClone() : null;
-        string ticket, activeTitle, entityToken;
-        bool useEconomyV2;
+        string ticket, activeTitle;
+        readonly Dictionary<string, JObject> catalog = new Dictionary<string, JObject>(StringComparer.Ordinal);
+        public bool CatalogAvailable { get; private set; }
+        public string CatalogStatus { get; private set; } = "Not loaded";
+        public string BalanceStatus { get; private set; } = "Not loaded";
+        public JObject CatalogItem(string id) => CatalogAvailable && id != null && catalog.TryGetValue(id, out var item) ? (JObject)item.DeepClone() : null;
         Coroutine worker;
         float renameAfter, refreshAfter;
         bool busy, hasSnapshot;
@@ -45,8 +49,9 @@ namespace Mokra {
             if (!IsReady || !InventoryAvailable) return Array.Empty<string>();
             var copy = new string[items.Count]; items.CopyTo(copy); Array.Sort(copy, StringComparer.Ordinal); return copy;
         }
-        void Start() {
+        void OnEnable() {
             if (loginOnStart) Connect();
+            else if (State != AccountState.Banned) Set(AccountState.Offline, "Offline");
         }
         void OnDisable() {
             if (worker != null) StopCoroutine(worker);
@@ -76,7 +81,6 @@ namespace Mokra {
                 yield return Request("LoginWithCustomID", new JObject { ["TitleId"] = activeTitle, ["CustomId"] = id, ["CreateAccount"] = true }, false, x => response=x);
                 if (response.Ok) {
                     ticket = (string)response.Data["SessionTicket"];
-                    entityToken = (string)response.Data.SelectToken("EntityToken.EntityToken");
                     PlayFabId = (string)response.Data["PlayFabId"];
                     if (string.IsNullOrEmpty(ticket) || string.IsNullOrEmpty(PlayFabId)) { Clear(); Set(AccountState.Failed, "Invalid login response"); break; }
                     yield return RefreshAndPoll(); yield break;
@@ -95,11 +99,7 @@ namespace Mokra {
                 if(!hasSnapshot)Set(AccountState.Loading, "Refreshing account");
                 Reply account = null, inventory = null, title = null;
                 yield return Request("GetAccountInfo", new JObject(), true, x => account=x);
-                if (account.Ok && !useEconomyV2) {
-                    yield return Request("GetUserInventory", new JObject(), true, x => inventory=x);
-                    if (inventory.Error == "ProductDisabledForTitle") useEconomyV2 = true;
-                }
-                if (account.Ok && useEconomyV2) yield return GetV2Inventory(x => inventory=x);
+                if (account.Ok) yield return Request("GetUserInventory", new JObject(), true, x => inventory=x);
                 if (Banned(inventory)) break;
                 var failed = !account.Ok ? account : inventory != null && inventory.SessionExpired ? inventory : null;
                 if (failed != null) {
@@ -117,47 +117,51 @@ namespace Mokra {
                 failures = 0;
                 DisplayName = (string)account.Data.SelectToken("AccountInfo.TitleInfo.DisplayName") ?? "";
                 items.Clear(); records.Clear();
-                InventoryAvailable = inventory != null && inventory.Ok;
-                InventoryStatus = InventoryAvailable ? (useEconomyV2 ? "Economy V2" : "Legacy economy") : "Unavailable";
+                InventoryAvailable = inventory != null && inventory.Ok && inventory.Data["Inventory"] is JArray;
+                InventoryStatus = InventoryAvailable ? "Legacy inventory connected" : "Unavailable";
                 BalanceAvailable = false;
                 Balance = 0;
-                if (InventoryAvailable && useEconomyV2) {
-                    var currency = MokraData.Current.currencyItemId;
-                    long balance = 0;
-                    foreach (var token in inventory.Data["Items"] as JArray ?? new JArray()) {
-                        if (!(token is JObject item)) continue;
-                        var id = (string)item["Id"];
-                        var quantity = (int?)item["Amount"] ?? 0;
-                        if (string.IsNullOrWhiteSpace(id) || quantity <= 0) continue;
-                        if (DateTimeOffset.TryParse((string)item["ExpirationDate"], out var expiry) && expiry <= DateTimeOffset.UtcNow) continue;
-                        if (!string.IsNullOrWhiteSpace(currency) && string.Equals(id, currency, StringComparison.OrdinalIgnoreCase)) { balance += quantity; continue; }
-                        var wardrobeId = MokraData.Current.WardrobeId(id);
-                        items.Add(wardrobeId);
-                        if (!records.ContainsKey(wardrobeId)) records.Add(wardrobeId, (JObject)item.DeepClone());
-                    }
-                    BalanceAvailable = !string.IsNullOrWhiteSpace(currency);
-                    Balance = (int)Math.Min(int.MaxValue, balance);
-                } else if (InventoryAvailable) {
-                foreach (var item in inventory.Data["Inventory"] as JArray ?? new JArray()) {
+                BalanceStatus = "Inventory unavailable";
+                if (InventoryAvailable) {
+                foreach (var token in inventory.Data["Inventory"] as JArray ?? new JArray()) {
+                    if (!(token is JObject item)) continue;
                     var itemId = (string)item["ItemId"];
-                    if (string.IsNullOrEmpty(itemId) || (!string.IsNullOrEmpty(catalogVersion) && (string)item["CatalogVersion"] != catalogVersion)) continue;
+                    if (string.IsNullOrEmpty(itemId) || (!string.IsNullOrWhiteSpace(catalogVersion) && (string)item["CatalogVersion"] != catalogVersion.Trim())) continue;
                     if ((int?)item["RemainingUses"] <= 0) continue;
                     if (DateTimeOffset.TryParse((string)item["Expiration"], out var expiry) && expiry <= DateTimeOffset.UtcNow) continue;
                     items.Add(itemId);
                     if (!records.ContainsKey(itemId)) records.Add(itemId, (JObject)item.DeepClone());
                 }
-                var amount = inventory.Data["VirtualCurrency"]?[currencyCode];
+                var code = (currencyCode ?? "").Trim().ToUpperInvariant();
+                var amount = inventory.Data["VirtualCurrency"]?[code];
                 BalanceAvailable = amount != null && amount.Type == JTokenType.Integer;
                 Balance = BalanceAvailable ? (int)amount : 0;
+                BalanceStatus = BalanceAvailable ? "Connected" : "Currency " + code + " not returned by PlayFab";
                 }
-                if (!InventoryAvailable && inventory != null) InventoryStatus = inventory.Label;
+                if (!InventoryAvailable && inventory != null) InventoryStatus = inventory.Ok ? "Invalid inventory response" : inventory.Label;
+                Reply catalogReply = null;
+                var catalogRequest = new JObject();
+                if (!string.IsNullOrWhiteSpace(catalogVersion)) catalogRequest["CatalogVersion"] = catalogVersion.Trim();
+                yield return Request("GetCatalogItems", catalogRequest, true, x => catalogReply=x);
+                if (Banned(catalogReply)) break;
+                if (catalogReply.SessionExpired) { Clear(); Set(AccountState.Retrying, "Session expired; reconnecting"); yield return new WaitForSecondsRealtime(2); worker=null; busy=false; Connect(); yield break; }
+                catalog.Clear();
+                CatalogAvailable = catalogReply.Ok && catalogReply.Data["Catalog"] is JArray;
+                CatalogStatus = CatalogAvailable ? "Legacy catalog connected" : catalogReply.Label;
+                if (CatalogAvailable) {
+                    foreach (var token in (JArray)catalogReply.Data["Catalog"]) {
+                        if (!(token is JObject item)) continue;
+                        var id = (string)item["ItemId"];
+                        if (!string.IsNullOrEmpty(id)) catalog[id] = (JObject)item.DeepClone();
+                    }
+                }
                 yield return Request("GetTitleData", new JObject { ["Keys"] = new JArray(motdKey) }, true, x => title=x);
                 if (Banned(title)) break;
                 if (title.SessionExpired) { Clear(); Set(AccountState.Retrying, "Session expired; reconnecting"); yield return new WaitForSecondsRealtime(2); worker=null; busy=false; Connect(); yield break; }
                 if (title.Ok) Motd = (string)title.Data["Data"]?[motdKey] ?? "";
                 hasSnapshot=true;busy=false;
-                Set(AccountState.Ready, InventoryAvailable ? "Connected" : "Connected - inventory unavailable");
-                yield return new WaitForSecondsRealtime(Mathf.Max(30,refreshSeconds));
+                Set(AccountState.Ready, InventoryAvailable ? "Connected" : "Connected - legacy inventory unavailable");
+                yield return new WaitForSecondsRealtime(inventory != null && inventory.Transient ? 30 : Mathf.Max(30,refreshSeconds));
             }
             worker = null;busy=false;
         }
@@ -172,38 +176,20 @@ namespace Mokra {
             Reply result = null;
             yield return Request("UpdateUserTitleDisplayName", new JObject { ["DisplayName"] = name }, true, x => result=x);
             if (Banned(result)) { worker=null; busy=false; yield break; }
-            if (result.Ok) DisplayName = (string)result.Data["DisplayName"] ?? name;
-            else Set(AccountState.Ready, result.Label);
-            yield return RefreshAndPoll();
-        }
-        IEnumerator GetV2Inventory(Action<Reply> complete) {
-            if (string.IsNullOrEmpty(entityToken)) {
-                Reply token = null;
-                yield return Request("GetEntityToken", new JObject(), true, x => token=x, "Authentication");
-                if (!token.Ok) { complete(token); yield break; }
-                entityToken = (string)token.Data["EntityToken"];
-                if (string.IsNullOrEmpty(entityToken)) { complete(new Reply { Error = "Missing entity token" }); yield break; }
+            if (result.SessionExpired) {
+                Clear(); Set(AccountState.Retrying, "Session expired; reconnecting");
+                yield return new WaitForSecondsRealtime(2);
+                worker=null; busy=false; Connect(); yield break;
             }
-            var all = new JArray();
-            var seen = new HashSet<string>();
-            string cursor = null;
-            do {
-                var payload = new JObject { ["Count"] = 50, ["CollectionId"] = string.IsNullOrWhiteSpace(MokraData.Current.inventoryCollection) ? "default" : MokraData.Current.inventoryCollection };
-                if (!string.IsNullOrEmpty(cursor)) payload["ContinuationToken"] = cursor;
-                Reply page = null;
-                yield return Request("GetInventoryItems", payload, true, x => page=x, "Inventory", true);
-                if (!page.Ok) { complete(page); yield break; }
-                foreach (var item in page.Data["Items"] as JArray ?? new JArray()) all.Add(item.DeepClone());
-                cursor = (string)page.Data["ContinuationToken"];
-                if (!string.IsNullOrEmpty(cursor) && !seen.Add(cursor)) { complete(new Reply { Error = "Repeated inventory page" }); yield break; }
-            } while (!string.IsNullOrEmpty(cursor));
-            complete(new Reply { Data = new JObject { ["Items"] = all } });
+            if (result.Ok) DisplayName = (string)result.Data["DisplayName"] ?? name;
+            else { worker=null; busy=false; Set(AccountState.Ready, result.Label); yield break; }
+            yield return RefreshAndPoll();
         }
         bool Banned(Reply reply) {
             if (reply == null || reply.Error != "AccountBanned") return false;
             Clear(); Set(AccountState.Banned, "Account banned"); return true;
         }
-        void Clear() { hasSnapshot=false; ticket=null; entityToken=null; InventoryAvailable=false; InventoryStatus="Not loaded"; PlayFabId=null; DisplayName=null; Motd=null; Balance=0; BalanceAvailable=false; items.Clear(); records.Clear(); }
+        void Clear() { hasSnapshot=false; ticket=null; InventoryAvailable=false; InventoryStatus="Not loaded"; CatalogAvailable=false; CatalogStatus="Not loaded"; BalanceStatus="Not loaded"; catalog.Clear(); PlayFabId=null; DisplayName=null; Motd=null; Balance=0; BalanceAvailable=false; items.Clear(); records.Clear(); }
         void Set(AccountState state, string message) { State=state; Status=message; onStatus.Invoke(message); onChanged.Invoke(); }
         sealed class Reply {
             public JObject Data;
@@ -212,17 +198,16 @@ namespace Mokra {
             public bool Network;
             public bool Ok => Data != null && string.IsNullOrEmpty(Error);
             public bool Transient => Network || Code==408 || Code==429 || Code>=500;
-            public bool SessionExpired => Code==401 || Error=="InvalidSessionTicket" || Error=="SessionTicketExpired" || Error=="NotAuthenticated" || Error=="InvalidSessionTicketForUser" || Error=="EntityTokenExpired" || Error=="InvalidEntityToken" || Error=="EntityTokenInvalid";
-            public string Label => Error == "ProductDisabledForTitle" ? "Economy disabled for this PlayFab title" : string.IsNullOrEmpty(Error) ? "PlayFab request failed" : Error;
+            public bool SessionExpired => Code==401 || Error=="InvalidSessionTicket" || Error=="SessionTicketExpired" || Error=="NotAuthenticated" || Error=="InvalidSessionTicketForUser";
+            public string Label => Error == "ProductDisabledForTitle" ? "Legacy API disabled for title (1609)" : Error == "InvalidTitleId" || Error == "TitleNotFound" ? "Check MokraData PlayFab Title ID" : Network ? "PlayFab network unavailable" : Code == 429 ? "PlayFab rate limited; retrying" : string.IsNullOrEmpty(Error) ? "PlayFab request failed (" + Code + ")" : Error;
         }
-        IEnumerator Request(string operation, JObject payload, bool auth, Action<Reply> complete, string service = "Client", bool entity = false) {
+        IEnumerator Request(string operation, JObject payload, bool auth, Action<Reply> complete) {
             var result = new Reply();
-            using (var request = new UnityWebRequest("https://" + activeTitle + ".playfabapi.com/" + service + "/" + operation, "POST")) {
+            using (var request = new UnityWebRequest("https://" + activeTitle + ".playfabapi.com/Client/" + operation, "POST")) {
                 request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(payload.ToString(Formatting.None)));
                 request.downloadHandler = new DownloadHandlerBuffer();
                 request.SetRequestHeader("Content-Type", "application/json");
-                if (entity) request.SetRequestHeader("X-EntityToken", entityToken);
-                else if (auth) request.SetRequestHeader("X-Authorization", ticket);
+                if (auth) request.SetRequestHeader("X-Authorization", ticket);
                 request.timeout = 20;
                 yield return request.SendWebRequest();
                 result.Code=request.responseCode;
@@ -231,6 +216,7 @@ namespace Mokra {
                     var envelope=JObject.Parse(request.downloadHandler.text);
                     result.Error=(string)envelope["error"];
                     if (request.result==UnityWebRequest.Result.Success) result.Data=envelope["data"] as JObject;
+                    if (result.Data == null && string.IsNullOrEmpty(result.Error)) result.Error = "Empty PlayFab response";
                 } catch (JsonException) { result.Error="Invalid server response"; }
             }
             complete(result);
