@@ -9,6 +9,7 @@ namespace Mokra {
         readonly Quaternion[] rotations = new Quaternion[3];
         readonly Transform[] targets = new Transform[3];
         bool received;
+        public bool HasTrackedPose => received;
 
         void Awake() {
             targets[0] = head; targets[1] = leftHand; targets[2] = rightHand;

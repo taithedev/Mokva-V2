@@ -5,6 +5,7 @@ using UnityEngine.UI;
 
 namespace Mokra {
     internal sealed class MokraPanel {
+        public const int Layer = 5;
         public const int W = 1200, H = 680;
         public static readonly Color Ink = new Color(.013f,.014f,.015f);
         public static readonly Color Paper = new Color(.95f,.95f,.95f);
@@ -40,6 +41,7 @@ namespace Mokra {
         T Element<T>(List<T> pool, ref int index, string name, Rect rect) where T : Graphic {
             if (index == pool.Count) {
                 var child = new GameObject(name, typeof(RectTransform));
+                child.layer = Layer;
                 child.transform.SetParent(root, false);
                 var graphic = child.AddComponent<T>();
                 graphic.raycastTarget = false;

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Mokra {
     public sealed partial class MokraWardrobe {
         static readonly (string action, string label, bool owner)[] StaffActions = {
-            ("status","LIVE ROOMS",false), ("profile","PLAYER PROFILE",false), ("history","HISTORY",false),
+            ("status","LIVE ROOMS",false), ("observe","OBSERVE ROOM",false), ("profile","PLAYER PROFILE",false), ("history","HISTORY",false),
             ("reports","REPORT QUEUE",false), ("kick","KICK REQUEST",false), ("ban","BAN ACCOUNT",false),
             ("roomRestriction","ROOM RESTRICTION",false), ("announce","ANNOUNCEMENT",false),
             ("credits","ADJUST CREDITS",true), ("grant","GRANT ITEM",true), ("verify","VERIFICATION",true),
@@ -21,6 +21,8 @@ namespace Mokra {
         string reportCategory = "harassment";
         int resultPage;
         MokraRooms.Participant selectedPeer;
+        string observedPlayer = "";
+        MokraRoomObservation observation;
 
         void RoomsPage() {
             Title("Rooms", services && services.Restricted ? services.Bulletin : rooms ? rooms.Status : "Room service unavailable");
@@ -118,6 +120,7 @@ namespace Mokra {
                 ui.Label(new Rect(394,238,740,130),"The staff gateway is unavailable.",28,TextAnchor.UpperLeft);
                 return;
             }
+            if (staffAction == "observe") { ObserveRoom(); return; }
             bool view = staffAction == "status" || staffAction == "reports" || staffAction == "history" || staffAction == "profile";
             if (staffAction == "status" || staffAction == "reports") {
                 ResultRows(382,229,766,333);
@@ -150,6 +153,49 @@ namespace Mokra {
                 else { confirm = true; Invalidate(); }
             },enabled:enabled);
             if (confirm) ui.Button(new Rect(774,557,374,60),"CANCEL",() => { confirm = false; Invalidate(); });
+        }
+
+        bool CanObserve => services && services.IsStaff && services.Gateway && rooms && rooms.InRoom && !rooms.IsPrivate;
+        
+        Transform ObservationTarget() {
+#if PHOTON_UNITY_NETWORKING
+            if (CanObserve && observedPlayer.Length > 0 && !services.IsBlocked(observedPlayer)) {
+                var head = rooms.AvatarFor(observedPlayer);
+                if (head && head.gameObject.activeInHierarchy) return head;
+            }
+#endif
+            return null;
+        }
+
+        void ObserveRoom() {
+            if (!CanObserve) {
+                ui.Label(new Rect(382,240,766,120),"Join a public room from Live Rooms to watch a player.",26,TextAnchor.UpperLeft);
+                return;
+            }
+            var targets = rooms.Participants.Where(peer => !services.IsBlocked(peer.id)).ToArray();
+            if (targets.Length == 0) {
+                observedPlayer = "";
+                ui.Label(new Rect(382,241,766,96),"No other players are available to observe.",26,TextAnchor.UpperLeft);
+                return;
+            }
+            int current = Array.FindIndex(targets,peer => peer.id == observedPlayer);
+            if (current < 0) current = 0;
+            observedPlayer = targets[current].id;
+            observation ??= new MokraRoomObservation(viewCamera);
+            ui.Picture(new Rect(382,220,766,342),observation.Source);
+            ui.Label(new Rect(638,563,253,54),targets[current].name,23,TextAnchor.MiddleCenter);
+            ui.Button(new Rect(382,563,245,54),"PREVIOUS PLAYER",() => Seek(-1),enabled:targets.Length>1);
+            ui.Button(new Rect(903,563,245,54),"NEXT PLAYER",() => Seek(1),enabled:targets.Length>1);
+            void Seek(int direction) {
+                observedPlayer = targets[(current + direction + targets.Length) % targets.Length].id;
+                Invalidate();
+            }
+        }
+
+        void LateUpdate() {
+            if (observation == null) return;
+            bool visible = canvas && canvas.enabled && screen == MokraOS.Screen.Staff && staffAction == "observe";
+            observation.Show(visible ? ObservationTarget() : null);
         }
 
         void ResultRows(int x, int y, int width, int height) {

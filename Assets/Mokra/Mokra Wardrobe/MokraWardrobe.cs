@@ -67,10 +67,12 @@ namespace Mokra {
             if (player) Comfort = player.GetComponent<MokraComfort>();
             if (!canvas) canvas = GetComponentInChildren<Canvas>(true);
             if (!canvas) { enabled = false; return; }
+            canvas.gameObject.layer = MokraPanel.Layer;
             canvas.worldCamera = viewCamera;
             screenContent = (RectTransform)canvas.transform;
             if (portable) {
                 var content = new GameObject("Panel content", typeof(RectTransform));
+                content.layer = MokraPanel.Layer;
                 screenContent = (RectTransform)content.transform;
                 screenContent.SetParent(canvas.transform, false);
                 screenContent.anchorMin = screenContent.anchorMax = new Vector2(.5f,.5f);
@@ -102,10 +104,12 @@ namespace Mokra {
         void OnDestroy() {
             if (services) services.Changed -= ServiceChanged;
             portrait?.Dispose();
+            observation?.Dispose();
         }
 
         void OnDisable() {
             portrait?.Tick(false,false);
+            observation?.Show(null);
             if (loadout) loadout.Changed -= Invalidate;
             if (rooms) rooms.Changed -= Invalidate;
             if (canvas) canvas.enabled = false;

@@ -267,7 +267,7 @@ namespace Mokra {
 
         public Transform AvatarFor(string id) {
             var owner = PhotonNetwork.PlayerListOthers.FirstOrDefault(peer => peer.UserId == id);
-            return owner != null && peers.TryGetValue(owner.ActorNumber, out var rig) && rig ? rig.head : null;
+            return owner != null && peers.TryGetValue(owner.ActorNumber, out var rig) && rig && rig.HasTrackedPose ? rig.head : null;
         }
 
         void ApplySafety() {
