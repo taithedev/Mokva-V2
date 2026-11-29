@@ -14,7 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   playFabTitleId: 177F54
   currencyCode: MB
-  catalogVersion: DLC
+  secondaryCurrencyCode: CR
+  useCloudScript: 1
+  catalogVersion: DLC DLC
   motdKey: MOTD
   refreshSeconds: 60
   loginOnStart: 1

@@ -1,5 +1,7 @@
 # Mokra Wardrobe
 
-Open Wardrobe on Mokra OS at spawn, in Equipment Exchange, or in Relay Inspection. Choose a category and select any cosmetic to see it on the rotating original Mokra model. **Equip** saves one item per slot and **Unequip** clears it. Selections are stored on this device per PlayFab title and account, with a separate local profile for offline play. First-person hands show equipped cuffs or gauntlets. Network peers see the full loadout on the avatar.
+The wardrobe ships empty. Open Mokra > Wardrobe > Configure Cosmetics, add an entry, set its unique ID to the exact PlayFab DLC item ID, choose a slot, fill in its label and description, and assign a model prefab. Leave Standard Issue unchecked for owned PlayFab items; enable it only for deliberately free offline items. Prefabs should contain visual models without physics colliders. Save the asset. The existing wardrobe and avatar prefabs reference this same asset; scene regeneration preserves the entries.
 
-The five standard-issue items are available offline. The other five require matching active legacy PlayFab inventory entries. The item IDs are serialized in `Facility Issue.asset`. Locked cosmetics can be previewed. The local client validates ownership before applying or publishing a loadout. Photon room properties are presentation data. Server-authoritative entitlements for remote clients would require a server-side integration.
+Equipping saves a device-local selection per account. Ownership comes from PlayFab inventory, not from local credits. Photon remote outfit properties are presentation only and are not server-authoritative.
+
+MokraData holds the catalog name and both currency codes. CloudScript/MokraCloudScript.js is the optional read-only diagnostic and economy bridge. Deploy it in PlayFab Live Ops > Cloud Script before enabling Use Cloud Script in MokraData. It cannot enable Legacy Economy on a restricted title.

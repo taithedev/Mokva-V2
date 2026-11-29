@@ -40,9 +40,9 @@ namespace Mokra {
                 bool ready = account && account.IsReady;
                 Header(ui, ready ? Name(account) : "Player profile", account ? account.Status : "Offline");
                 ui.Label(new Rect(48, 269, 1104, 49), "Balance   /   " +
-                    (ready && account.BalanceAvailable ? account.Balance + " " + account.currencyCode : "Unavailable"), 28);
+                    (ready ? account.FormatBalance(account.currencyCode) + "   /   " + account.FormatBalance(MokraData.Current.secondaryCurrencyCode) : "Unavailable"), 28);
                 ui.Label(new Rect(48, 333, 1104, 49), "Inventory   /   " +
-                    (ready && account.InventoryAvailable ? account.OwnedItems().Length + " unique PlayFab items" : "Standard issue only / inventory unavailable"), 28);
+                    (ready && account.InventoryAvailable ? account.OwnedItems().Length + " unique PlayFab items" : "Inventory unavailable"), 28);
                 if (ready) {
                     string service = !account.InventoryAvailable ? account.InventoryStatus : !account.BalanceAvailable ? account.BalanceStatus : account.CatalogStatus;
                     ui.Label(new Rect(48, 460, 1104, 45), service, 22, color: MokraPanel.Muted);

@@ -184,7 +184,7 @@ namespace Mokra {
 
         void DrawWardrobe() {
             ui.Label(new Rect(40, 128, 205, 43), "Equipment", 26, bold: true);
-            var catalog = loadout && loadout.catalog ? loadout.catalog.items : Array.Empty<Item>();
+            var catalog = loadout && loadout.catalog ? loadout.catalog.items ?? Array.Empty<Item>() : Array.Empty<Item>();
             for (int i = 0; i < Slots.Length; i++) {
                 Slot slot = Slots[i];
                 ui.Button(new Rect(40, 180 + i * 74, 185, 60), slot.ToString().ToUpperInvariant(), () => {
@@ -197,11 +197,11 @@ namespace Mokra {
             ui.Fill(new Rect(776, 126, 1, 510), MokraPanel.Muted);
             ui.Button(new Rect(270, 132, 226, 48), "ALL ITEMS", () => Filter(false), !ownedOnly);
             ui.Button(new Rect(512, 132, 226, 48), "OWNED", () => Filter(true), ownedOnly);
-            var list = catalog.Where(item => item != null && item.slot == category && (!ownedOnly || loadout.Owns(item)))
+            var list = catalog.Where(item => item != null && item.model && !string.IsNullOrWhiteSpace(item.id) && item.slot == category && (!ownedOnly || loadout.Owns(item)))
                 .OrderBy(item => item.label, StringComparer.Ordinal).ToArray();
             int pages = Mathf.Max(1, (list.Length + PageSize - 1) / PageSize);
             page = Mathf.Clamp(page, 0, pages - 1);
-            if (list.Length == 0) ui.Label(new Rect(272, 204, 466, 90), "No items match this category.", color: MokraPanel.Muted);
+            if (list.Length == 0) ui.Label(new Rect(272, 204, 466, 90), catalog.Length == 0 ? "No cosmetics configured yet." : "No items match this category.", color: MokraPanel.Muted);
             for (int i = 0; i < PageSize && page * PageSize + i < list.Length; i++) {
                 var item = list[page * PageSize + i];
                 string state = loadout.IsEquipped(item) ? "EQUIPPED" : loadout.Owns(item) ? "OWNED" : "LOCKED";
@@ -213,7 +213,7 @@ namespace Mokra {
             ui.Button(new Rect(660, 575, 78, 54), "NEXT", () => Step(1), enabled: page + 1 < pages);
             if (display) display.Apply(loadout ? loadout.Snapshot() : null, previewing ? selected : null);
             if (selected == null) {
-                ui.Label(new Rect(805, 158, 350, 128), "Select an item to preview it on the display.", color: MokraPanel.Muted);
+                ui.Label(new Rect(805, 158, 350, 128), catalog.Length == 0 ? "New cosmetics will appear here when added by developers." : "Select an item to preview it on the display.", color: MokraPanel.Muted);
                 return;
             }
             bool owned = loadout.Owns(selected);

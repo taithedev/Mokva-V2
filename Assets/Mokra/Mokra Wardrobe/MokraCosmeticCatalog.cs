@@ -18,6 +18,6 @@ namespace Mokra {
 
         public Item[] items = Array.Empty<Item>();
 
-        public Item Find(string id) => string.IsNullOrEmpty(id) ? null : Array.Find(items, item => item != null && item.id == id);
+        public Item Find(string id) => string.IsNullOrEmpty(id) ? null : Array.Find(items ?? Array.Empty<Item>(), item => item != null && item.id == id);
     }
 }

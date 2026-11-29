@@ -9,7 +9,9 @@ namespace Mokra {
         [Header("PlayFab")]
         public string playFabTitleId;
         public string currencyCode = "MB";
-        public string catalogVersion;
+        public string secondaryCurrencyCode = "CR";
+        public string catalogVersion = "DLC";
+        public bool useCloudScript = true;
         public string motdKey = "MOTD";
         [Min(30)] public float refreshSeconds = 60;
         public bool loginOnStart = true;

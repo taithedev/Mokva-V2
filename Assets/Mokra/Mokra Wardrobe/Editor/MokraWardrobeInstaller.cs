@@ -3,6 +3,12 @@ using UnityEngine;
 
 namespace Mokra {
     internal static class MokraWardrobeInstaller {
+        [MenuItem("Mokra/Wardrobe/Configure Cosmetics")]
+        static void Configure() {
+            Selection.activeObject = MokraWorkshopAssets.BuildCatalog();
+            EditorGUIUtility.PingObject(Selection.activeObject);
+        }
+
         [MenuItem("Mokra/Wardrobe/Place Configured Wardrobe")]
         static void Place() {
             const string path = "Assets/Mokra/Mokra Wardrobe/Prefabs/Mokra Wardrobe.prefab";

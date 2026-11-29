@@ -30,6 +30,11 @@ namespace Mokra {
         public string Motd { get; private set; }
         public int Balance { get; private set; }
         public bool BalanceAvailable { get; private set; }
+        readonly Dictionary<string, int> balances = new Dictionary<string, int>(StringComparer.Ordinal);
+        public string FormatBalance(string code) {
+            code = (code ?? "").Trim().ToUpperInvariant();
+            return InventoryAvailable && balances.TryGetValue(code, out var amount) ? amount.ToString("N0") + " " + code : code + " unavailable";
+        }
         public bool IsReady => hasSnapshot && State == AccountState.Ready;
         readonly HashSet<string> items = new HashSet<string>(StringComparer.Ordinal);
         readonly Dictionary<string, JObject> records = new Dictionary<string, JObject>(StringComparer.Ordinal);
@@ -99,7 +104,7 @@ namespace Mokra {
                 if(!hasSnapshot)Set(AccountState.Loading, "Refreshing account");
                 Reply account = null, inventory = null, title = null;
                 yield return Request("GetAccountInfo", new JObject(), true, x => account=x);
-                if (account.Ok) yield return Request("GetUserInventory", new JObject(), true, x => inventory=x);
+                if (account.Ok) yield return EconomyRequest("GetUserInventory", "GetMokraInventory", new JObject(), x => inventory=x);
                 if (Banned(inventory)) break;
                 var failed = !account.Ok ? account : inventory != null && inventory.SessionExpired ? inventory : null;
                 if (failed != null) {
@@ -121,6 +126,7 @@ namespace Mokra {
                 InventoryStatus = InventoryAvailable ? "Legacy inventory connected" : "Unavailable";
                 BalanceAvailable = false;
                 Balance = 0;
+                balances.Clear();
                 BalanceStatus = "Inventory unavailable";
                 if (InventoryAvailable) {
                 foreach (var token in inventory.Data["Inventory"] as JArray ?? new JArray()) {
@@ -133,6 +139,10 @@ namespace Mokra {
                     if (!records.ContainsKey(itemId)) records.Add(itemId, (JObject)item.DeepClone());
                 }
                 var code = (currencyCode ?? "").Trim().ToUpperInvariant();
+                if (inventory.Data["VirtualCurrency"] is JObject currencies) {
+                    foreach (var pair in currencies.Properties())
+                        if (pair.Value.Type == JTokenType.Integer && int.TryParse(pair.Value.ToString(), out int value)) balances[pair.Name] = value;
+                }
                 var amount = inventory.Data["VirtualCurrency"]?[code];
                 BalanceAvailable = amount != null && amount.Type == JTokenType.Integer;
                 Balance = BalanceAvailable ? (int)amount : 0;
@@ -142,7 +152,7 @@ namespace Mokra {
                 Reply catalogReply = null;
                 var catalogRequest = new JObject();
                 if (!string.IsNullOrWhiteSpace(catalogVersion)) catalogRequest["CatalogVersion"] = catalogVersion.Trim();
-                yield return Request("GetCatalogItems", catalogRequest, true, x => catalogReply=x);
+                yield return EconomyRequest("GetCatalogItems", "GetMokraCatalog", catalogRequest, x => catalogReply=x);
                 if (Banned(catalogReply)) break;
                 if (catalogReply.SessionExpired) { Clear(); Set(AccountState.Retrying, "Session expired; reconnecting"); yield return new WaitForSecondsRealtime(2); worker=null; busy=false; Connect(); yield break; }
                 catalog.Clear();
@@ -189,17 +199,38 @@ namespace Mokra {
             if (reply == null || reply.Error != "AccountBanned") return false;
             Clear(); Set(AccountState.Banned, "Account banned"); return true;
         }
-        void Clear() { hasSnapshot=false; ticket=null; InventoryAvailable=false; InventoryStatus="Not loaded"; CatalogAvailable=false; CatalogStatus="Not loaded"; BalanceStatus="Not loaded"; catalog.Clear(); PlayFabId=null; DisplayName=null; Motd=null; Balance=0; BalanceAvailable=false; items.Clear(); records.Clear(); }
+        void Clear() { hasSnapshot=false; ticket=null; InventoryAvailable=false; InventoryStatus="Not loaded"; CatalogAvailable=false; CatalogStatus="Not loaded"; BalanceStatus="Not loaded"; catalog.Clear(); PlayFabId=null; DisplayName=null; Motd=null; Balance=0; BalanceAvailable=false; balances.Clear(); items.Clear(); records.Clear(); }
         void Set(AccountState state, string message) { State=state; Status=message; onStatus.Invoke(message); onChanged.Invoke(); }
         sealed class Reply {
             public JObject Data;
             public string Error;
             public long Code;
+            public int ErrorCode;
             public bool Network;
             public bool Ok => Data != null && string.IsNullOrEmpty(Error);
             public bool Transient => Network || Code==408 || Code==429 || Code>=500;
             public bool SessionExpired => Code==401 || Error=="InvalidSessionTicket" || Error=="SessionTicketExpired" || Error=="NotAuthenticated" || Error=="InvalidSessionTicketForUser";
-            public string Label => Error == "ProductDisabledForTitle" ? "Legacy API disabled for title (1609)" : Error == "InvalidTitleId" || Error == "TitleNotFound" ? "Check MokraData PlayFab Title ID" : Network ? "PlayFab network unavailable" : Code == 429 ? "PlayFab rate limited; retrying" : string.IsNullOrEmpty(Error) ? "PlayFab request failed (" + Code + ")" : Error;
+            public string Label => (Error == "ProductDisabledForTitle" || ErrorCode == 1609) ? "Legacy economy blocked for this title (1609)" : Error == "InvalidTitleId" || Error == "TitleNotFound" ? "Check MokraData PlayFab Title ID" : Network ? "PlayFab network unavailable" : Code == 429 ? "PlayFab rate limited; retrying" : string.IsNullOrEmpty(Error) ? "PlayFab request failed (" + Code + ")" : Error;
+        }
+        IEnumerator EconomyRequest(string operation, string handler, JObject payload, Action<Reply> complete) {
+            if (MokraData.Current.useCloudScript) {
+                Reply cloud = null;
+                yield return Request("ExecuteCloudScript", new JObject {
+                    ["FunctionName"] = handler, ["FunctionParameter"] = payload,
+                    ["RevisionSelection"] = "Live", ["GeneratePlayStreamEvent"] = false
+                }, true, x => cloud=x);
+                if (cloud.Ok && cloud.Data["FunctionResult"] is JObject body && cloud.Data["Error"] == null) {
+                    if ((bool?)body["ok"] == true && body["data"] is JObject result) {
+                        complete(new Reply { Data = result }); yield break;
+                    }
+                    if ((bool?)body["ok"] == false) {
+                        complete(new Reply { Error = (string)body["error"] ?? "CloudScript economy error", ErrorCode = (int?)body["errorCode"] ?? 0 });
+                        yield break;
+                    }
+                }
+                if (cloud.SessionExpired || cloud.Error == "AccountBanned") { complete(cloud); yield break; }
+            }
+            yield return Request(operation, payload, true, complete);
         }
         IEnumerator Request(string operation, JObject payload, bool auth, Action<Reply> complete) {
             var result = new Reply();
@@ -215,6 +246,7 @@ namespace Mokra {
                 try {
                     var envelope=JObject.Parse(request.downloadHandler.text);
                     result.Error=(string)envelope["error"];
+                    result.ErrorCode=(int?)envelope["errorCode"] ?? 0;
                     if (request.result==UnityWebRequest.Result.Success) result.Data=envelope["data"] as JObject;
                     if (result.Data == null && string.IsNullOrEmpty(result.Error)) result.Error = "Empty PlayFab response";
                 } catch (JsonException) { result.Error="Invalid server response"; }
