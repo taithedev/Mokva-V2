@@ -1,7 +1,0 @@
-{
-  "name": "Mcp2022.Sample.Editor",
-  "references": ["Mcp2022.Editor"],
-  "includePlatforms": ["Editor"],
-  "overrideReferences": true,
-  "precompiledReferences": ["Newtonsoft.Json.dll"]
-}
