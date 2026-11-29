@@ -1,6 +1,6 @@
 # MokraV2
 
-Unity 2022.3 LTS VR horror prototype (2022.3.62f1). Uses OpenXR packages and standard Unity physics.
+Unity 2022.3 LTS VR horror game prototype (2022.3.62f1). Uses OpenXR packages and standard Unity physics.
 
 ## Setup
 Open the repository root in Unity Hub with Unity 2022.3 LTS. In Project Settings > XR Plug-in Management, enable OpenXR for your target platform and add the controller interaction profile. To generate a prototype scene, select Mokra > Generate Test Map, then press Play. For manual setup, use a scene with a rigidbody/capsule player root, tracked head camera and hand transforms (all children of the player root), and assign references to MokraPlayer. Put walkable geometry on a separate layer from the player and use that layer in handSurfaces.
