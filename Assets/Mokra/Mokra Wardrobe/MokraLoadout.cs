@@ -11,6 +11,7 @@ namespace Mokra {
         public MokraPlayer player;
         public MokraServices services;
         bool saving;
+        public bool IsSaving => saving || (services && services.Gateway && services.Busy);
         public event Action Changed;
         public const int SlotCount = 5;
 
@@ -42,7 +43,7 @@ namespace Mokra {
         public bool IsEquipped(Item item) => item != null && equipped[(int)item.slot] == item.id && Owns(item);
 
         public bool Toggle(Item item) {
-            if (!Owns(item) || string.IsNullOrEmpty(profile) || saving || (services && services.Gateway && services.Busy)) return false;
+            if (!Owns(item) || string.IsNullOrEmpty(profile) || IsSaving) return false;
             int index = (int)item.slot;
             var next = Snapshot();
             next[index] = next[index] == item.id ? "" : item.id;
@@ -52,6 +53,7 @@ namespace Mokra {
                 services.SaveOutfit(next, result => {
                     saving = false;
                     if (result != null && current == profile) LoadFromCloud(result);
+                    else Changed?.Invoke();
                 });
             } else LoadFromCloud(next);
             return true;

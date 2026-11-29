@@ -35,6 +35,7 @@ namespace Mokra {
         }
 
         public void Show(Transform target) {
+            if (!camera) return;
             camera.enabled = false;
             if (!target) {
                 if (wasActive) {
@@ -55,10 +56,10 @@ namespace Mokra {
         }
 
         public void Dispose() {
-            camera.targetTexture = null;
+            if (camera) camera.targetTexture = null;
             texture.Release();
             Object.Destroy(texture);
-            Object.Destroy(camera.gameObject);
+            if (camera) Object.Destroy(camera.gameObject);
         }
     }
 }
