@@ -18,8 +18,7 @@ namespace Mokra {
         string[] published;
         float nextPose;
         bool cancelling;
-        string AppId => !string.IsNullOrWhiteSpace(photonAppId) ? photonAppId.Trim() :
-            PhotonNetwork.PhotonServerSettings ? PhotonNetwork.PhotonServerSettings.AppSettings.AppIdRealtime : "";
+        string AppId => (MokraData.Current.photonRealtimeId ?? "").Trim();
 
         public override void OnEnable() {
             base.OnEnable();
@@ -39,7 +38,9 @@ namespace Mokra {
             if (!PhotonNetwork.PhotonServerSettings) { Fail("Photon server settings are missing."); return; }
             var settings = PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
             settings.AppIdRealtime = AppId;
-            settings.AppVersion = "MokraFacility-1";
+            settings.AppIdVoice = (MokraData.Current.photonVoiceId ?? "").Trim();
+            settings.FixedRegion = (MokraData.Current.photonRegion ?? "").Trim();
+            settings.AppVersion = MokraData.Current.photonAppVersion;
             UpdateNickname();
             if (!PhotonNetwork.ConnectUsingSettings(settings)) Fail("Photon could not start a connection.");
         }

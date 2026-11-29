@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92bf36ae8b814a6e8914502e450671cd, type: 3}
+  m_Name: MokraData
+  m_EditorClassIdentifier:
+  playFabTitleId: FFB12
+  currencyCode: MB
+  catalogVersion:
+  motdKey: MOTD
+  refreshSeconds: 60
+  loginOnStart: 1
+  currencyItemId:
+  inventoryCollection: default
+  cosmeticIds: []
+  photonRealtimeId: a6463ef1-d690-4f23-bc8d-c5fa7880481b
+  photonVoiceId: 737d4939-a12e-40e1-ae69-52906518f861
+  photonRegion: us
+  photonAppVersion: MokraFacility-1

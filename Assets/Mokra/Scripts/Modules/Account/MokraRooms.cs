@@ -14,7 +14,6 @@ namespace Mokra {
         public MokraPlayer player;
         public MokraLoadout loadout;
         public MokraRemoteRig remoteRig;
-        public string photonAppId;
         public event Action Changed;
         static readonly Regex Code = new Regex("^[A-Z0-9]{3,12}$");
 
@@ -30,7 +29,7 @@ namespace Mokra {
         public bool Available {
             get {
 #if PHOTON_UNITY_NETWORKING
-                return Guid.TryParse(AppId, out _) && (!loadout || !loadout.account || loadout.account.State != MokraPlayFab.AccountState.Banned);
+                return Guid.TryParse(AppId, out var app) && app != Guid.Empty && (!loadout || !loadout.account || loadout.account.State != MokraPlayFab.AccountState.Banned);
 #else
                 return false;
 #endif

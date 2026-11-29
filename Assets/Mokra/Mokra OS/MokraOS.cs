@@ -42,7 +42,9 @@ namespace Mokra {
                 ui.Label(new Rect(48, 269, 1104, 49), "Balance   /   " +
                     (ready && account.BalanceAvailable ? account.Balance + " " + account.currencyCode : "Unavailable"), 28);
                 ui.Label(new Rect(48, 333, 1104, 49), "Inventory   /   " +
-                    (ready ? account.OwnedItems().Length + " unique PlayFab items" : "Standard issue equipment available"), 28);
+                    (ready && account.InventoryAvailable ? account.OwnedItems().Length + " unique PlayFab items" : "Standard issue only / inventory unavailable"), 28);
+                if (ready && !account.InventoryAvailable)
+                    ui.Label(new Rect(48, 460, 1104, 45), account.InventoryStatus, 22, color: MokraPanel.Muted);
                 if (terminal.round && terminal.round.progress) {
                     var progress = terminal.round.progress;
                     ui.Label(new Rect(48, 398, 1104, 49), "Facility progress   /   Level " + progress.level + "   ·   " + terminal.round.credits + " local credits", 28);
