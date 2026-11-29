@@ -11,10 +11,10 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 92bf36ae8b814a6e8914502e450671cd, type: 3}
   m_Name: MokraData
-  m_EditorClassIdentifier:
-  playFabTitleId: FFB12
+  m_EditorClassIdentifier: 
+  playFabTitleId: 177F54
   currencyCode: MB
-  catalogVersion:
+  catalogVersion: DLC
   motdKey: MOTD
   refreshSeconds: 60
   loginOnStart: 1
