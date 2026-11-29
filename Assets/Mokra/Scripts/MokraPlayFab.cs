@@ -210,16 +210,22 @@ namespace Mokra {
             public bool Ok => Data != null && string.IsNullOrEmpty(Error);
             public bool Transient => Network || Code==408 || Code==429 || Code>=500;
             public bool SessionExpired => Code==401 || Error=="InvalidSessionTicket" || Error=="SessionTicketExpired" || Error=="NotAuthenticated" || Error=="InvalidSessionTicketForUser";
-            public string Label => (Error == "ProductDisabledForTitle" || ErrorCode == 1609) ? "Legacy economy blocked for this title (1609)" : Error == "InvalidTitleId" || Error == "TitleNotFound" ? "Check MokraData PlayFab Title ID" : Network ? "PlayFab network unavailable" : Code == 429 ? "PlayFab rate limited; retrying" : string.IsNullOrEmpty(Error) ? "PlayFab request failed (" + Code + ")" : Error;
+            public string Label => (Error == "ProductDisabledForTitle" || ErrorCode == 1609) ? "Legacy API unavailable (1609): check title Evaluation Mode" : Error == "InvalidTitleId" || Error == "TitleNotFound" ? "Check MokraData PlayFab Title ID" : Network ? "PlayFab network unavailable" : Code == 429 ? "PlayFab rate limited; retrying" : string.IsNullOrEmpty(Error) ? "PlayFab request failed (" + Code + ")" : Error;
         }
         IEnumerator EconomyRequest(string operation, string handler, JObject payload, Action<Reply> complete) {
+            Reply direct = null;
+            yield return Request(operation, payload, true, x => direct=x);
+            if (direct.Ok || direct.SessionExpired || direct.Error == "AccountBanned" ||
+                direct.ErrorCode == 1609 || direct.Error == "ProductDisabledForTitle" || direct.Transient) {
+                complete(direct); yield break;
+            }
             if (MokraData.Current.useCloudScript) {
                 Reply cloud = null;
                 yield return Request("ExecuteCloudScript", new JObject {
                     ["FunctionName"] = handler, ["FunctionParameter"] = payload,
                     ["RevisionSelection"] = "Live", ["GeneratePlayStreamEvent"] = false
                 }, true, x => cloud=x);
-                if (cloud.Ok && cloud.Data["FunctionResult"] is JObject body && cloud.Data["Error"] == null) {
+                if (cloud.Ok && cloud.Data["FunctionResult"] is JObject body && (cloud.Data["Error"] == null || cloud.Data["Error"].Type == JTokenType.Null)) {
                     if ((bool?)body["ok"] == true && body["data"] is JObject result) {
                         complete(new Reply { Data = result }); yield break;
                     }
@@ -230,7 +236,7 @@ namespace Mokra {
                 }
                 if (cloud.SessionExpired || cloud.Error == "AccountBanned") { complete(cloud); yield break; }
             }
-            yield return Request(operation, payload, true, complete);
+            complete(direct);
         }
         IEnumerator Request(string operation, JObject payload, bool auth, Action<Reply> complete) {
             var result = new Reply();

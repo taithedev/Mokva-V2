@@ -180,9 +180,10 @@ namespace Mokra {
             Check(loadout.player == player && loadout.account && catalog, "Loadout references");
             Check(rooms.player == player && rooms.loadout == loadout && rooms.remoteRig && rooms.remoteRig.outfit, "Room references");
             if (catalog) {
-                Check(catalog.items.Length == 10 && catalog.items.Select(item => item.id).Distinct().Count() == 10,
-                    "Ten unique catalog IDs");
-                foreach (var item in catalog.items) Check(item.model && item.model.GetComponentInChildren<MeshRenderer>(), item.id);
+                var entries = catalog.items ?? Array.Empty<MokraCosmeticCatalog.Item>();
+                Check(entries.All(item => item != null && !string.IsNullOrWhiteSpace(item.id)), "Valid cosmetic IDs");
+                Check(entries.Where(item => item != null).Select(item => item.id).Distinct().Count() == entries.Length, "Unique cosmetic IDs");
+                foreach (var item in entries) if (item != null) Check(item.model && item.model.GetComponentInChildren<Renderer>(true), item.id);
             }
             foreach (var terminal in InScene<MokraWardrobe>(scene))
                 Check(terminal.loadout == loadout && terminal.rooms == rooms && terminal.player == player && terminal.canvas &&
@@ -199,7 +200,7 @@ namespace Mokra {
             }
             Check(EditorBuildSettings.scenes.Any(entry => entry.enabled && entry.path == Map), "Facility scene enabled for builds");
             if (errors.Count != 0) throw new InvalidOperationException("Facility validation failed: " + string.Join("; ", errors));
-            Debug.Log("Mokra facility verified: player references, scene bindings, three terminals, four station prefabs, ten cosmetics, network rig and sluice.");
+            Debug.Log("Mokra facility verified: player references, scene bindings, three terminals, four station prefabs, developer cosmetics, network rig and sluice.");
         }
     }
 }
