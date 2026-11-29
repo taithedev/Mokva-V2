@@ -13,6 +13,7 @@ namespace Mokra {
         public Vector3 curlAxis = Vector3.right;
         public float maxCurl = 75f;
         public float bodyYawSpeed = 8f;
+        public bool useLocalFingerInput = true;
 
         Transform headBone, eyeL, eyeR;
         Quaternion headOffset;
@@ -91,6 +92,7 @@ namespace Mokra {
             a.lower.rotation = Quaternion.Slerp(Quaternion.identity, twist, .5f) * a.lower.rotation;
             a.hand.rotation = want;
 
+            if (!useLocalFingerInput) return;
             var dev = InputDevices.GetDeviceAtXRNode(node);
             dev.TryGetFeatureValue(CommonUsages.trigger, out float trigger);
             dev.TryGetFeatureValue(CommonUsages.grip, out float grip);

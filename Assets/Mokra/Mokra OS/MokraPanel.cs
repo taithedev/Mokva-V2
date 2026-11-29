@@ -6,77 +6,119 @@ using UnityEngine.UI;
 namespace Mokra {
     internal sealed class MokraPanel {
         public const int W = 1200, H = 680;
-        public static readonly Color Ink = Color.black, Paper = Color.white;
+        public static readonly Color Ink = new Color(.035f,.035f,.04f);
+        public static readonly Color Paper = new Color(.95f,.95f,.95f);
+        public static readonly Color Muted = new Color(.66f,.66f,.68f);
+        static readonly Color Surface = new Color(.10f,.10f,.11f);
+
         readonly RectTransform root;
         readonly Font font;
-        readonly List<(Rect rect, UnityEngine.UI.Button button)> targets = new List<(Rect, UnityEngine.UI.Button)>();
+        readonly List<(Rect area, Image image, Action action, bool selected)> targets = new();
+        readonly List<Image> fills = new();
+        readonly List<Text> labels = new();
+        int usedFills, usedLabels;
+        int hovered = -1;
+
         public MokraPanel(RectTransform root) {
             this.root = root;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         }
+
         public void Clear() {
             targets.Clear();
-            for (int i = root.childCount - 1; i >= 0; i--) {
-                var child = root.GetChild(i).gameObject;
-                child.SetActive(false);
-                UnityEngine.Object.Destroy(child);
+            hovered = -1;
+            usedFills = usedLabels = 0;
+        }
+
+        public void Finish() {
+            for (int i = usedFills; i < fills.Count; i++) fills[i].gameObject.SetActive(false);
+            for (int i = usedLabels; i < labels.Count; i++) labels[i].gameObject.SetActive(false);
+        }
+
+        T Element<T>(List<T> pool, ref int index, string name, Rect rect) where T : Graphic {
+            if (index == pool.Count) {
+                var child = new GameObject(name, typeof(RectTransform));
+                child.transform.SetParent(root, false);
+                var graphic = child.AddComponent<T>();
+                graphic.raycastTarget = false;
+                pool.Add(graphic);
             }
+            var item = pool[index++];
+            item.gameObject.SetActive(true);
+            var element = item.rectTransform;
+            element.SetAsLastSibling();
+            element.anchorMin = element.anchorMax = new Vector2(0, 1);
+            element.pivot = new Vector2(0, 1);
+            element.anchoredPosition = new Vector2(rect.x, -rect.y);
+            element.sizeDelta = rect.size;
+            return item;
         }
-        RectTransform Element(string name, Rect r, Transform parent = null) {
-            var go = new GameObject(name, typeof(RectTransform));
-            var t = (RectTransform)go.transform;
-            t.SetParent(parent ? parent : root, false);
-            t.anchorMin = t.anchorMax = new Vector2(0, 1);
-            t.pivot = new Vector2(0, 1);
-            t.anchoredPosition = new Vector2(r.x, -r.y);
-            t.sizeDelta = r.size;
-            return t;
+
+        public void Fill(Rect rect, Color color) => Image(rect, color);
+
+        Image Image(Rect rect, Color color) {
+            var image = Element(fills, ref usedFills, "Panel", rect);
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
         }
-        public void Fill(Rect r, Color color) {
-            var image = Element("Panel",r).gameObject.AddComponent<Image>();
-            image.color = color; image.raycastTarget = false;
+
+        public void Label(Rect rect, string value, int size = 24, TextAnchor align = TextAnchor.MiddleLeft,
+            bool bold = false, Color? color = null) {
+            var label = Element(labels, ref usedLabels, "Label", rect);
+            label.font = font;
+            label.fontSize = size;
+            label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            label.text = value ?? "";
+            label.color = color ?? Paper;
+            label.alignment = align;
+            label.supportRichText = false;
+            label.raycastTarget = false;
         }
-        public void Label(Rect r,string value,int size = 22,TextAnchor align = TextAnchor.MiddleLeft,bool bold = false,Color? color = null) {
-            var t = Element("Label",r).gameObject.AddComponent<Text>();
-            t.font = font; t.fontSize = size; t.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
-            t.text = value ?? ""; t.color = color ?? Paper; t.alignment = align;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
-            t.raycastTarget = false; t.supportRichText = false;
+
+        public void Button(Rect rect, string label, Action action, bool selected = false, bool enabled = true) {
+            Fill(rect, enabled ? new Color(.29f,.29f,.31f) : Surface);
+            var image = Image(new Rect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4), selected ? Paper : Surface);
+            Label(new Rect(rect.x + 5, rect.y + 3, rect.width - 10, rect.height - 6), label,
+                rect.width < 85 ? 21 : 23, TextAnchor.MiddleCenter, true, !enabled ? Muted * .65f : selected ? Ink : Paper);
+            if (enabled) targets.Add((rect, image, action, selected));
         }
-        public void Picture(Rect r,Texture texture) {
-            if (!texture) return;
-            var t = Element("Thumbnail",r).gameObject.AddComponent<RawImage>();
-            t.texture = texture; t.raycastTarget = false;
-            float scale = Mathf.Min(r.width / texture.width,r.height / texture.height);
-            var size = new Vector2(texture.width,texture.height)*scale;
-            t.rectTransform.sizeDelta = size;
-            t.rectTransform.anchoredPosition += new Vector2((r.width-size.x)/2,-(r.height-size.y)/2);
+
+        public int Point(Ray ray, float reach, LayerMask obstruction) {
+            if (Vector3.Dot(ray.direction, root.forward) <= .02f) return -1;
+            var plane = new Plane(root.forward, root.position);
+            if (!plane.Raycast(ray, out float distance) || distance > reach) return -1;
+            int index = Hit(ray.GetPoint(distance));
+            if (index < 0 || Physics.Raycast(ray, Mathf.Max(0, distance - .015f), obstruction, QueryTriggerInteraction.Ignore)) return -1;
+            return index;
         }
-        public void Button(Rect r,string label,Action action,bool selected = false,bool enabled = true) {
-            var t = Element("Button "+label,r);
-            var img = t.gameObject.AddComponent<Image>();
-            img.color = selected ? Paper : Ink;
-            var outline = t.gameObject.AddComponent<Outline>();
-            outline.effectColor = enabled ? Paper : new Color(.5f,.5f,.5f);
-            outline.effectDistance = new Vector2(2,-2);
-            var b = t.gameObject.AddComponent<UnityEngine.UI.Button>();
-            b.targetGraphic = img; b.transition = Selectable.Transition.None; b.interactable = enabled;
-            b.onClick.AddListener(()=>action?.Invoke());
-            targets.Add((r,b));
-            Label(new Rect(r.x+8,r.y+4,r.width-16,r.height-8),label,22,TextAnchor.MiddleCenter,true,selected?Ink:enabled?Paper:new Color(.5f,.5f,.5f));
+
+        public int Touch(Vector3 point) {
+            var local = root.InverseTransformPoint(point);
+            if (local.z * root.lossyScale.z is < -.10f or > .035f) return -1;
+            return Hit(point);
         }
-        public bool Click(Ray ray,float reach) {
-            var plane = new Plane(root.forward,root.position);
-            if (Vector3.Dot(ray.direction,root.forward)<=0 || !plane.Raycast(ray,out float distance) || distance>reach) return false;
-            Vector3 p = root.InverseTransformPoint(ray.GetPoint(distance));
-            var pos = new Vector2(p.x+W/2f,H/2f-p.y);
-            for(int i=targets.Count-1;i>=0;i--) {
-                var item = targets[i];
-                if(item.rect.Contains(pos) && item.button && item.button.interactable) {
-                    item.button.onClick.Invoke(); return true;
-                }
-            }
-            return false;
+
+        int Hit(Vector3 world) {
+            Vector3 local = root.InverseTransformPoint(world);
+            var pixel = new Vector2(local.x + W * .5f, H * .5f - local.y);
+            for (int i = targets.Count - 1; i >= 0; i--)
+                if (targets[i].area.Contains(pixel)) return i;
+            return -1;
+        }
+
+        public void Hover(int index) {
+            if (hovered == index) return;
+            if (hovered >= 0) targets[hovered].image.color = targets[hovered].selected ? Paper : Surface;
+            if (index >= 0) targets[index].image.color = targets[index].selected
+                ? new Color(.77f,.77f,.8f) : new Color(.23f,.23f,.25f);
+            hovered = index;
+        }
+
+        public bool Press(int index) {
+            if (index < 0) return false;
+            targets[index].action.Invoke();
+            return true;
         }
     }
 }

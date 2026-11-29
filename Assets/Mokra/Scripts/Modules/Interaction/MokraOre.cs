@@ -1,4 +1,5 @@
 using UnityEngine;
+using Key = UnityEngine.InputSystem.Key;
 
 namespace Mokra {
     public class MokraOre : MonoBehaviour {
@@ -12,7 +13,7 @@ namespace Mokra {
         void Update(){
             if(!player)return;
             bool near=Vector3.Distance(player.transform.position,transform.position)<2;
-            if(near&&Input.GetKeyDown(KeyCode.M))Mine();
+            if(near&&MokraInput.Down(Key.M))Mine();
         }
         void OnTriggerEnter(Collider c){if(c.GetComponentInParent<MokraPlayer>())Mine();}
         public void Mine(){

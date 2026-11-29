@@ -1,4 +1,5 @@
 using UnityEngine;
+using Key = UnityEngine.InputSystem.Key;
 using UnityEngine.XR;
 
 namespace Mokra {
@@ -27,8 +28,8 @@ namespace Mokra {
             }else{
                 leftHeld=rightHeld=false;
                 if(player.head&&(player.head.position-transform.position).sqrMagnitude<desktopReach*desktopReach){
-                    if(Input.GetKeyDown(KeyCode.R))Use(false);
-                    if(Input.GetKeyDown(KeyCode.J))Use(true);
+                    if(MokraInput.Down(Key.R))Use(false);
+                    if(MokraInput.Down(Key.J))Use(true);
                 }
             }
             if(Time.unscaledTime>=nextPaint){nextPaint=Time.unscaledTime+.25f;Paint();}

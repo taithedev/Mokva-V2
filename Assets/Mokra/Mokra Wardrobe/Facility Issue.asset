@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49512efb8e828ef4585f2a9299646681, type: 3}
+  m_Name: Facility Issue
+  m_EditorClassIdentifier: 
+  items:
+  - id: issue_helmet
+    label: Intake Helmet
+    description: Ivory impact shell with a charcoal brim.
+    slot: 0
+    standardIssue: 1
+    model: {fileID: 6121569999877033304, guid: 2497d8d25fb42b347877002fb79baea3, type: 3}
+  - id: mokra_survey_lamp
+    label: Survey Lamp
+    description: Brass lamp on a segmented graphite headband.
+    slot: 0
+    standardIssue: 0
+    model: {fileID: 949635124593199043, guid: e5477b71aa97a674badaab78d2515151, type: 3}
+  - id: issue_badge
+    label: Shift Badge
+    description: Beveled nickel shift plate with twin enamel bars.
+    slot: 1
+    standardIssue: 1
+    model: {fileID: 5748792189651983152, guid: a58258c8aafbc0144aee2fc2fbeb8de2, type: 3}
+  - id: mokra_dispatch_harness
+    label: Dispatch Harness
+    description: A twin-buckle chest harness from the relay crews.
+    slot: 1
+    standardIssue: 0
+    model: {fileID: 2849535511521915698, guid: 9b29b18335e0b77428fe36d7f64a44c7, type: 3}
+  - id: issue_cuffs
+    label: Grip Cuffs
+    description: Paired corrugated guards with white retaining rings.
+    slot: 2
+    standardIssue: 1
+    model: {fileID: 2678955021890947460, guid: 2b3e49f1c709705439bd2e797af6bc13, type: 3}
+  - id: mokra_relay_gauntlets
+    label: Relay Gauntlets
+    description: Graphite cuffs with a cool glass indicator.
+    slot: 2
+    standardIssue: 0
+    model: {fileID: 2751155436944304860, guid: 24d22341fd2047c4e86db5324c6cee1a, type: 3}
+  - id: issue_canister
+    label: Filter Canister
+    description: A sealed pack with gasket rings and an enamel endcap.
+    slot: 3
+    standardIssue: 1
+    model: {fileID: 7482102162512498330, guid: 0ac95d6a66c609e48a7ef64d6cccfbb0, type: 3}
+  - id: mokra_rescue_pack
+    label: Rescue Pack
+    description: Twin brass cartridges mounted in a black aluminum cage.
+    slot: 3
+    standardIssue: 0
+    model: {fileID: 107916061316282342, guid: e54ec3b7d9de12c4fba2d718e539ef77, type: 3}
+  - id: issue_goggles
+    label: Dust Goggles
+    description: Smoked twin lenses in a pale rubber frame.
+    slot: 4
+    standardIssue: 1
+    model: {fileID: 8871686033678886797, guid: 3b65974cc18543d40a46c35497119a9b, type: 3}
+  - id: mokra_weld_visor
+    label: Weld Visor
+    description: A hinged dark visor with an amber sight slot.
+    slot: 4
+    standardIssue: 0
+    model: {fileID: 4844084664729212007, guid: 4882d629cf24fad429277b0b3fbe20d3, type: 3}

@@ -9,4 +9,5 @@ EditorBuildSettings:
     path: Assets/Mokra/Generated/TestMap.unity
     guid: e02e390736fd3498aa9241ac293828fb
   m_configObjects:
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 4a2e87dde2a1d0047b512dd7aec31f02, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 5120d6819a2d742d0810ad4d4fb068ef, type: 2}

@@ -1,4 +1,5 @@
 using UnityEngine;
+using Key = UnityEngine.InputSystem.Key;
 using UnityEngine.XR;
 using System.Collections.Generic;
 
@@ -84,7 +85,7 @@ namespace Mokra {
                 if(locomotion)locomotion.enabled=false;
                 if(trackingInput!=null)DetachTracking();
                 TrackingReady=false;hadL=hadR=false;
-                if(Input.GetKeyDown(KeyCode.Space))jump=true;
+                if(MokraInput.Down(Key.Space))jump=true;
                 Drop(ref heldR,Vector3.zero);
                 return;
             }
@@ -157,13 +158,13 @@ namespace Mokra {
         void FixedUpdate() {
             if(!focused||paused)return;
             if(!XRSettings.isDeviceActive) {
-                Vector3 direction=new Vector3((Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0),0,(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0));
+                Vector3 direction=new Vector3((MokraInput.Held(Key.D)?1:0)-(MokraInput.Held(Key.A)?1:0),0,(MokraInput.Held(Key.W)?1:0)-(MokraInput.Held(Key.S)?1:0));
                 Vector3 v=transform.TransformDirection(Vector3.ClampMagnitude(direction,1))*moveSpeed;
                 rb.velocity=new Vector3(v.x,rb.velocity.y,v.z);
                 if(jump&&Physics.SphereCast(transform.position+Vector3.up*.15f,.12f,Vector3.down,out _,.16f,handSurfaces,QueryTriggerInteraction.Ignore))
                     rb.velocity=new Vector3(v.x,desktopJumpSpeed,v.z);
                 jump=false;
-                HandleGrab(leftHand,Input.GetKey(KeyCode.E),Vector3.zero,ref heldL,true);
+                HandleGrab(leftHand,MokraInput.Held(Key.E),Vector3.zero,ref heldL,true);
             }
             var l=XRSettings.isDeviceActive?LeftContact:leftHand;var r=XRSettings.isDeviceActive?RightContact:rightHand;
             if(heldL&&l&&leftHand)heldL.Move(l.position,leftHand.rotation);

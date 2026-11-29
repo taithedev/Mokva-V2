@@ -2,31 +2,90 @@ using UnityEngine;
 
 namespace Mokra {
     public static class MokraOS {
-        public enum Screen { Home, Wardrobe, Account, Settings }
+        public enum Screen { Home, Wardrobe, Account, Settings, Rooms, CodeEntry, NameEntry }
+
         internal static void Draw(MokraPanel ui, MokraWardrobe terminal, Screen screen) {
-            var account = terminal.account;
-            ui.Label(new Rect(48,118,1104,64),screen==Screen.Home?"Welcome to Mokra OS":screen==Screen.Account?"Account":"Terminal settings",42,TextAnchor.MiddleLeft,true);
-            if(screen==Screen.Home) {
-                ui.Label(new Rect(48,188,1104,54),account && account.IsReady ? "Signed in as "+(string.IsNullOrEmpty(account.DisplayName)?"Guest":account.DisplayName) : "Connect your PlayFab account to access cosmetics.",25);
-                ui.Button(new Rect(48,280,342,190),"WARDROBE",()=>terminal.OpenScreen(Screen.Wardrobe));
-                ui.Button(new Rect(429,280,342,190),"ACCOUNT",()=>terminal.OpenScreen(Screen.Account));
-                ui.Button(new Rect(810,280,342,190),"SETTINGS",()=>terminal.OpenScreen(Screen.Settings));
-                ui.Label(new Rect(48,500,1104,108),account && account.IsReady && !string.IsNullOrEmpty(account.Motd)?account.Motd:"No announcements available.",24);
-            } else if(screen==Screen.Account) {
+            var account = terminal.Account;
+            var rooms = terminal.rooms;
+            var comfort = terminal.Comfort;
+            if (screen == Screen.Home) {
+                Header(ui, "Facility console", account && account.IsReady ? "Signed in as " + Name(account) : "Local session");
+                ui.Button(new Rect(48, 285, 344, 139), "ROOMS", () => terminal.OpenScreen(Screen.Rooms));
+                ui.Button(new Rect(428, 285, 344, 139), "WARDROBE", () => terminal.OpenScreen(Screen.Wardrobe));
+                ui.Button(new Rect(808, 285, 344, 139), "PLAYER PROFILE", () => terminal.OpenScreen(Screen.Account));
+                if (terminal.round) ui.Label(new Rect(48, 451, 1104, 52), "Facility mode   /   " + terminal.round.mode, 27);
+                string bulletin = account && !string.IsNullOrEmpty(account.Motd) ? account.Motd : "Point and pull the trigger, or touch a button with either hand.";
+                ui.Label(new Rect(48, 520, 1104, 103), bulletin, 24, color: MokraPanel.Muted);
+            } else if (screen == Screen.Rooms) {
+                Header(ui, "Rooms", rooms ? rooms.Status : "Room service unavailable in this scene.");
+                if (rooms && rooms.InRoom) {
+                    ui.Label(new Rect(48, 250, 1104, 44), rooms.IsPrivate ? "Private code   /   " + rooms.CurrentCode : "Public exploration", 29, bold: true);
+                    ui.Label(new Rect(48, 302, 1104, 170), rooms.Roster, 24, TextAnchor.UpperLeft);
+                    ui.Button(new Rect(48, 549, 345, 70), "LEAVE ROOM", rooms.Leave, enabled: !rooms.Busy);
+                    ui.Button(new Rect(433, 549, 345, 70), rooms.IsOpen ? "CLOSE ROOM" : "REOPEN ROOM",
+                        rooms.ToggleOpen, enabled: rooms.IsHost && !rooms.Busy);
+                } else {
+                    bool open = rooms && rooms.Available && !rooms.Busy;
+                    string code = terminal.RoomCode.Length == 0 ? "ENTER CODE" : "CODE  /  " + terminal.RoomCode;
+                    ui.Button(new Rect(48, 270, 350, 83), "QUICK JOIN", () => rooms.QuickJoin(), enabled: open);
+                    ui.Button(new Rect(48, 388, 350, 76), code, () => terminal.OpenScreen(Screen.CodeEntry));
+                    ui.Button(new Rect(428, 388, 350, 76), "JOIN PRIVATE", () => rooms.Join(terminal.RoomCode),
+                        enabled: open && terminal.RoomCode.Length >= 3);
+                    ui.Button(new Rect(808, 388, 344, 76), "CREATE PRIVATE", () => rooms.Create(terminal.RoomCode),
+                        enabled: open && terminal.RoomCode.Length >= 3);
+                    ui.Label(new Rect(48, 490, 1100, 61), "Share your room code with the players you want to join.", color: MokraPanel.Muted);
+                    if (rooms && rooms.Busy) ui.Button(new Rect(48, 566, 350, 60), "CANCEL", rooms.Cancel);
+                }
+            } else if (screen == Screen.Account) {
                 bool ready = account && account.IsReady;
-                ui.Label(new Rect(48,205,1104,58),"Status: "+(account ? account.Status ?? "Offline" : "No account component"),28);
-                ui.Label(new Rect(48,275,1104,58),"Name: "+(ready?(string.IsNullOrEmpty(account.DisplayName)?"Guest":account.DisplayName):"Unavailable"),28);
-                ui.Label(new Rect(48,345,1104,58),"Balance: "+(ready && account.BalanceAvailable?account.Balance+" "+account.currencyCode:"Unavailable"),28);
-                ui.Label(new Rect(48,415,1104,58),"Inventory: "+(ready?account.OwnedItems().Length+" unique item IDs":"Unavailable"),28);
-                ui.Button(new Rect(48,540,320,70),"REFRESH ACCOUNT",()=>{if(account)account.Refresh();},false,account && !account.IsRefreshing && account.State!=MokraPlayFab.AccountState.Banned);
+                Header(ui, ready ? Name(account) : "Player profile", account ? account.Status : "Offline");
+                ui.Label(new Rect(48, 269, 1104, 49), "Balance   /   " +
+                    (ready && account.BalanceAvailable ? account.Balance + " " + account.currencyCode : "Unavailable"), 28);
+                ui.Label(new Rect(48, 333, 1104, 49), "Inventory   /   " +
+                    (ready ? account.OwnedItems().Length + " unique PlayFab items" : "Standard issue equipment available"), 28);
+                if (terminal.round && terminal.round.progress) {
+                    var progress = terminal.round.progress;
+                    ui.Label(new Rect(48, 398, 1104, 49), "Facility progress   /   Level " + progress.level + "   ·   " + terminal.round.credits + " local credits", 28);
+                }
+                ui.Button(new Rect(48, 540, 340, 74), "REFRESH ACCOUNT", () => account.Refresh(),
+                    enabled: account && !account.IsRefreshing && account.State != MokraPlayFab.AccountState.Banned);
+                ui.Button(new Rect(428, 540, 340, 74), "CHANGE NAME", () => terminal.OpenScreen(Screen.NameEntry),
+                    enabled: ready && !account.IsRefreshing);
+                if (terminal.round) ui.Button(new Rect(808, 540, 344, 74), "CLAIM DAILY", terminal.ClaimDaily);
+                if (terminal.RewardText.Length > 0) ui.Label(new Rect(808, 615, 344, 35), terminal.RewardText, 21, TextAnchor.MiddleCenter);
             } else {
-                ui.Label(new Rect(48,210,1104,52),"Controller input",28);
-                ui.Button(new Rect(48,280,340,64),"BOTH HANDS",()=>terminal.SetInputMode(0),terminal.InputMode==0);
-                ui.Button(new Rect(430,280,340,64),"LEFT ONLY",()=>terminal.SetInputMode(1),terminal.InputMode==1);
-                ui.Button(new Rect(812,280,340,64),"RIGHT ONLY",()=>terminal.SetInputMode(2),terminal.InputMode==2);
-                ui.Label(new Rect(48,380,1104,92),"Point a tracked controller at a button and press trigger. Desktop: click with the mouse.",25);
-                ui.Button(new Rect(48,540,320,70),"RESET INPUT",()=>terminal.SetInputMode(0));
+                Header(ui, "Comfort and controls", "Settings are saved on this device.");
+                for (int i = 0; i < 3; i++) {
+                    int mode = i;
+                    ui.Button(new Rect(48 + 372 * i, 252, 340, 64), i == 0 ? "BOTH HANDS" : i == 1 ? "LEFT HAND" : "RIGHT HAND",
+                        () => terminal.SetInputMode(mode), terminal.InputMode == i);
+                }
+                if (comfort) {
+                    ui.Button(new Rect(48, 355, 340, 72), comfort.snapEnabled ? "SNAP TURN ON" : "SNAP TURN OFF",
+                        () => { comfort.Configure(!comfort.snapEnabled, comfort.snapDegrees, comfort.hapticsEnabled); terminal.OpenScreen(Screen.Settings); },
+                        comfort.snapEnabled);
+                    ui.Button(new Rect(420, 355, 340, 72), "SNAP ANGLE  /  " + comfort.snapDegrees.ToString("0") + "°",
+                        () => {
+                            comfort.Configure(comfort.snapEnabled, comfort.snapDegrees >= 60 ? 15 : comfort.snapDegrees + 15, comfort.hapticsEnabled);
+                            terminal.OpenScreen(Screen.Settings);
+                        });
+                    ui.Button(new Rect(792, 355, 340, 72), comfort.hapticsEnabled ? "HAPTICS ON" : "HAPTICS OFF",
+                        () => { comfort.Configure(comfort.snapEnabled, comfort.snapDegrees, !comfort.hapticsEnabled); terminal.OpenScreen(Screen.Settings); },
+                        comfort.hapticsEnabled);
+                }
+                ui.Button(new Rect(48, 549, 340, 70), "RESTORE DEFAULTS", () => {
+                    terminal.SetInputMode(0);
+                    if (comfort) comfort.Configure(true, 30, true);
+                    terminal.OpenScreen(Screen.Settings);
+                });
             }
         }
+
+        static void Header(MokraPanel ui, string title, string caption) {
+            ui.Label(new Rect(48, 128, 1104, 68), title, 48, bold: true);
+            ui.Label(new Rect(48, 194, 1104, 52), caption, 25, color: MokraPanel.Muted);
+        }
+
+        static string Name(MokraPlayFab account) => string.IsNullOrWhiteSpace(account.DisplayName) ? "Guest operator" : account.DisplayName;
     }
 }

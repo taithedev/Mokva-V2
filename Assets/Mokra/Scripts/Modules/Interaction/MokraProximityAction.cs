@@ -13,7 +13,7 @@ namespace Mokra {
         float next;
         void OnEnable(){leftHeld=rightHeld=true;next=Time.unscaledTime;}
         void Update(){
-            if(!XRSettings.isDeviceActive){if(Input.GetKeyDown(desktopKey)&&Near(desktopViewer,desktopRadius))Activate();return;}
+            if(!XRSettings.isDeviceActive){if(MokraInput.Down(MokraInput.FromLegacy(desktopKey))&&Near(desktopViewer,desktopRadius))Activate();return;}
             var l=InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);var r=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             bool lp=Pressed(l),rp=Pressed(r);
             if(lp&&!leftHeld&&Tracked(l)&&Near(leftHand,radius))Activate();

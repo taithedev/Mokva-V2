@@ -1,4 +1,5 @@
 using UnityEngine;
+using Key = UnityEngine.InputSystem.Key;
 using UnityEngine.XR;
 
 namespace Mokra {
@@ -12,7 +13,7 @@ namespace Mokra {
         void Start(){charge=batterySeconds;on=startOn;}
         void Update(){
             InputDevices.GetDeviceAtXRNode(controller).TryGetFeatureValue(CommonUsages.secondaryButton,out bool pressed);
-            if((pressed&&!previous)||Input.GetKeyDown(KeyCode.F))on=!on;
+            if((pressed&&!previous)||MokraInput.Down(Key.F))on=!on;
             previous=pressed;
             charge=Mathf.Clamp(charge+(on?-1:rechargeRate)*Time.deltaTime,0,batterySeconds);
             if(charge<=0)on=false;

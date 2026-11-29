@@ -1,4 +1,5 @@
 using UnityEngine;
+using Key = UnityEngine.InputSystem.Key;
 using System.Collections.Generic;
 using UnityEngine.XR;
 
@@ -76,11 +77,11 @@ namespace Mokra {
         }
         void Update() {
             if(!XRSettings.isDeviceActive){
-                if(Input.GetKeyDown(KeyCode.Alpha1))Begin(Mode.Scrap);
-                else if(Input.GetKeyDown(KeyCode.Alpha2))Begin(Mode.DontSplash);
-                else if(Input.GetKeyDown(KeyCode.Alpha3))Begin(monster?Mode.BecomeMonster:Mode.Explore);
-                else if(Input.GetKeyDown(KeyCode.Alpha4))Begin(Mode.Explore);
-                if(Input.GetKeyDown(KeyCode.H))ClaimDaily();
+                if(MokraInput.Down(Key.Digit1))Begin(Mode.Scrap);
+                else if(MokraInput.Down(Key.Digit2))Begin(Mode.DontSplash);
+                else if(MokraInput.Down(Key.Digit3))Begin(monster?Mode.BecomeMonster:Mode.Explore);
+                else if(MokraInput.Down(Key.Digit4))Begin(Mode.Explore);
+                if(MokraInput.Down(Key.H))ClaimDaily();
             }
             if(ended){if(autoRestart && Time.time>=restartAt)Begin(mode);return;}
             if(mode==Mode.Explore)return;

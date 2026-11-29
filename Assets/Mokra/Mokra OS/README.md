@@ -1,8 +1,11 @@
 # Mokra OS
 
-An in-game shell shared with Mokra Wardrobe: Home, Wardrobe, Account, Settings. Uses the existing MokraPlayFab client for status, display name, currency, announcements and inventory count; no second authentication or hardcoded balance. Controller preferences are local. No external OS repository was found, so this is a new Unity-native implementation rather than a port.
+The operations terminal is immediately in front of the TestMap spawn. Home opens Rooms, Wardrobe, Profile, and Settings. Profile shows PlayFab inventory totals and currency, lets signed-in players rename themselves, and can claim existing local daily rewards. Settings save controller selection, snap turning, and haptics per device.
 
-Drag a prefab from the Prefabs folder into your scene, or install through Mokra > Wardrobe > Create OS Terminal. See the Wardrobe README for setup and validation.
+In VR, point a tracked controller at the screen and pull the trigger, or touch a button with the controller tip. The physical keys below the display go Home or Back. On desktop, left click the screen. Hold right mouse or use the arrow keys to look around.
 
-## Ready-made prefabs
-Drag the desired terminal from this folder's Prefabs directory into the scene. Its +Z axis should point away from the player. The UI is created in Play mode. Assign scene account, camera, hands and cosmetic model references as needed. If Unity previously generated a local MokraWardrobe.cs.meta with a different GUID, use the committed meta and reassign old scene components if needed. Use one wardrobe terminal per avatar; multiple terminals do not share live equipment state.
+## Online rooms
+
+Install Photon PUN 2 in the Unity project and set the Photon Realtime App ID in PhotonServerSettings or on **Mokra Facility Systems → Mokra Rooms**. The bridge uses the PUN scripting define supplied by the SDK. Players using the same Photon App ID, region, and game version can quick-join public exploration or share a private room code. The host can close or reopen the room. Existing round gameplay remains local. Avatar poses and equipped cosmetics are replicated separately.
+
+Set the PlayFab title ID on **Mokra Account**, or provide `Assets/Mokra/Resources/MokraPlayFabConfig.txt` with the public title ID. PlayFab inventory and display name are read through the existing guest login. Keep the title secret key outside Unity.

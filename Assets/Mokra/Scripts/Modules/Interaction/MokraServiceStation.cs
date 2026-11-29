@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Key = UnityEngine.InputSystem.Key;
 using UnityEngine.XR;
 
 namespace Mokra {
@@ -34,7 +35,7 @@ namespace Mokra {
                 if(XRSettings.isDeviceActive && player.TrackingReady) {
                     if(l&&!leftPressed&&Near(player.leftHand,reach))Use(player,true);
                     if(r&&!rightPressed&&Near(player.rightHand,reach))Use(player,false);
-                } else if(!XRSettings.isDeviceActive && Input.GetKeyDown(KeyCode.G)&&Near(player.head,desktopReach))Use(player,true);
+                } else if(!XRSettings.isDeviceActive && MokraInput.Down(Key.G)&&Near(player.head,desktopReach))Use(player,true);
             }
             leftPressed=l;rightPressed=r;
             UpdateIndicator();

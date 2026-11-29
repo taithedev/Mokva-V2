@@ -37,7 +37,6 @@ namespace Mokra {
             p.rightHand=Child(player,"Right Hand",new Vector3(.3f,1.05f,.45f));
             var round=new GameObject("Round").AddComponent<MokraRound>();round.player=p;
             var account=new GameObject("Mokra Account").AddComponent<MokraPlayFab>();
-            BuildTerminal(round,account);
             round.stations=stations;foreach(var station in stations)station.round=round;
             round.progress=round.gameObject.AddComponent<MokraProgress>();p.gameObject.AddComponent<MokraInventory>();
             round.scrapPrefabs=new[]{MakeScrap("Common",20,Color.gray),MakeScrap("Rare",45,new Color(.25f,.65f,.9f)),MakeScrap("Legendary",80,new Color(.9f,.65f,.15f))};
@@ -103,32 +102,11 @@ namespace Mokra {
             var noise=Cube("Noise Zone",new Vector3(-4,.05f,-4),new Vector3(2,.1f,2),new Color(.6f,.35f,.15f));
             noise.GetComponent<Collider>().isTrigger=true;noise.GetComponent<Renderer>().enabled=false;noise.AddComponent<MokraNoiseTrigger>();
             MokraLightingProfile.AddProbes();
+            MokraFacilityRelease.InstallInScene(scene);
             EditorSceneManager.SaveScene(scene,folder+"/TestMap.unity");
             EditorSceneManager.SaveScene(scene);
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(scene.path,true)};
             AssetDatabase.SaveAssets();
-        }
-        static void BuildTerminal(MokraRound round,MokraPlayFab account){
-            var root=new GameObject("Operations Terminal");
-            root.transform.position=new Vector3(-10,0,-5.8f);
-            GameObject Part(string name,Vector3 offset,Vector3 scale,Color color,bool solid){
-                var part=Cube(name,root.transform.position+offset,scale,color);
-                part.transform.SetParent(root.transform,true);
-                if(!solid)Object.DestroyImmediate(part.GetComponent<Collider>());
-                return part;
-            }
-            Part("Terminal Pedestal",new Vector3(0,.38f,0),new Vector3(.72f,.76f,.48f),new Color(.15f,.19f,.2f),true);
-            Part("Terminal Housing",new Vector3(0,1.33f,0),new Vector3(1.82f,1.18f,.38f),new Color(.16f,.19f,.22f),true);
-            Part("Terminal Display",new Vector3(0,1.42f,-.205f),new Vector3(1.65f,.88f,.025f),new Color(.015f,.035f,.04f),false);
-            for(int side=-1;side<=1;side+=2)
-                Part("Terminal Frame",new Vector3(side*.85f,1.42f,-.23f),new Vector3(.055f,.94f,.07f),new Color(.42f,.48f,.49f),false);
-            var text=Child(root,"Display Content",new Vector3(-.76f,1.82f,-.23f)).gameObject.AddComponent<TextMesh>();
-            text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if(text.font)text.GetComponent<MeshRenderer>().sharedMaterial=text.font.material;
-            text.anchor=TextAnchor.UpperLeft;text.alignment=TextAlignment.Left;text.fontSize=48;text.characterSize=.018f;text.lineSpacing=.85f;text.color=new Color(.69f,.9f,.84f);text.richText=false;
-            var terminal=root.AddComponent<MokraTerminal>();terminal.account=account;terminal.round=round;terminal.screen=text;
-            terminal.refreshButton=Part("Console Blue",new Vector3(-.42f,.89f,-.24f),new Vector3(.25f,.12f,.10f),new Color(.08f,.45f,.9f),false).transform;
-            terminal.claimButton=Part("Console Green",new Vector3(.42f,.89f,-.24f),new Vector3(.25f,.12f,.10f),new Color(.08f,.8f,.32f),false).transform;
         }
         static void AddModeConsole(MokraRound round) {
             var root=new GameObject("Round Mode Console");

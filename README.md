@@ -2,14 +2,15 @@
 
 Unity 2022.3 LTS VR horror game prototype (2022.3.62f1). Uses OpenXR packages and standard Unity physics.
 
-## Setup
-Open the repository root in Unity Hub with Unity 2022.3 LTS. In Project Settings > XR Plug-in Management, enable OpenXR for your target platform and add the controller interaction profile. To generate a prototype scene, select Mokra > Generate Test Map, then press Play. For manual setup, use a scene with a rigidbody/capsule player root, tracked head camera and hand transforms (all children of the player root), and assign references to MokraPlayer. Put walkable geometry on a separate layer from the player and use that layer in handSurfaces.
+## Play the facility
 
-Create scrap prefabs with a Rigidbody, Collider and ScrapItem. Set values and rarity per prefab. Assign prefabs, spawn points, player and monster to MokraRound. Give MonsterBrain a NavMeshAgent, target player root, eyes and patrol points; bake a NavMesh from the Navigation window. Add an ExtractionZone trigger and assign round. Add SplashZone triggers to water areas.
+Open the existing TestMap scene in Unity 2022.3.62f1 and press Play. Mokra OS is directly in front of spawn. Use the terminal for rooms, wardrobe, profiles and comfort settings. The Intake Junction is south of the spawn hall near (0, 0, -34). Follow the west tunnel to the maintenance climb. The east tunnel opens from the sluice lever. In VR, bring a controller to the lever and press primary. On desktop, press T near it. Use WASD and Space to move and jump, and hold right mouse or use arrow keys to look around.
 
-Desktop test: WASD movement; hold E to grab nearby scrap with the left-hand transform. The temporary round selector is available in the desktop Game view. VR input uses controller grip and tracked poses.
+The scene, terminal prefabs, wardrobe items, and Intake & Relay wing ship checked in. The Android target uses ARM64 IL2CPP, Vulkan, OpenXR and the Mokra Quest quality preset. The Windows target has OpenXR profiles for Touch and Valve Index.
 
-The gameplay implementation is local only: credits use PlayerPrefs, and Become Monster uses an AI runner. Photon PUN/Voice multiplayer, PlayFab persistence, player models, final production scenes and in-world VR interfaces are not integrated yet. No Unity build or headset test has been run. The scripts are a prototype, not a verified full game.
+See [Mokra OS](Assets/Mokra/Mokra%20OS/README.md) for PlayFab and Photon setup, and [project structure](PROJECT-STRUCTURE.md) for asset locations and the Unity validation command. Local exploration, standard-issue cosmetics and settings work offline. Live rooms require a Photon Realtime app and PUN 2. Premium cosmetic ownership and profile operations require a configured PlayFab title.
+
+## Earlier project updates
 
 ## Light Studio and environment tools
 - Mokra > Tools > Light Placer: drag in any Project prefab containing a Light. Start placing, then left-click collider surfaces in Scene view. Esc stops. Local +Y points away from the surface by default; use rotation offset for other prefab axes. A built-in prefab can be generated with one button.
