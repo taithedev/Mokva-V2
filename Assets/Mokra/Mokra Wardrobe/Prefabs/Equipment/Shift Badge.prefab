@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &5673943207584501706
+--- !u!1 &5040197365849625672
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,9 +8,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 6594713605089085579}
-  - component: {fileID: 4860367201112819532}
-  - component: {fileID: 2753134619111754756}
+  - component: {fileID: 7512912990079624532}
+  - component: {fileID: 7223729665834741440}
+  - component: {fileID: 6656653113640716256}
   m_Layer: 0
   m_Name: Shift bar
   m_TagString: Untagged
@@ -18,13 +18,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &6594713605089085579
+--- !u!4 &7512912990079624532
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5673943207584501706}
+  m_GameObject: {fileID: 5040197365849625672}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: -0.15643448, w: 0.98768836}
   m_LocalPosition: {x: 0.025, y: 0, z: 0.024}
@@ -33,21 +33,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 6172246036723444282}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &4860367201112819532
+--- !u!33 &7223729665834741440
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5673943207584501706}
+  m_GameObject: {fileID: 5040197365849625672}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!23 &2753134619111754756
+--- !u!23 &6656653113640716256
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5673943207584501706}
+  m_GameObject: {fileID: 5040197365849625672}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -115,7 +115,7 @@ Transform:
   - {fileID: 2870272776831391832}
   - {fileID: 7867689619782087582}
   - {fileID: 107718393374297361}
-  - {fileID: 6594713605089085579}
+  - {fileID: 7512912990079624532}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5956634232687157488
