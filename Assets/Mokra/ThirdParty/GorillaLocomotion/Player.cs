@@ -46,7 +46,6 @@
         private int velocityIndex;
         private Vector3 currentVelocity;
         private Vector3 denormalizedVelocityAverage;
-        private bool jumpHandIsLeft;
         private Vector3 lastPosition;
 
         public Vector3 rightHandOffset;
@@ -83,6 +82,7 @@
             if (velocityHistory == null || velocityHistory.Length != velocityHistorySize) velocityHistory = new Vector3[velocityHistorySize];
             else System.Array.Clear(velocityHistory, 0, velocityHistory.Length);
             denormalizedVelocityAverage = Vector3.zero;
+            currentVelocity = Vector3.zero;
             wasLeftHandTouching = wasRightHandTouching = false;
             lastLeftHandPosition = CurrentLeftHandPosition();
             lastRightHandPosition = CurrentRightHandPosition();
@@ -128,6 +128,8 @@
             if (disableMovement) { playerRigidBody.velocity=Vector3.zero; InitializeValues(); return; }
             if (Time.deltaTime > .12f) { playerRigidBody.velocity=Vector3.zero; InitializeValues(); return; }
             float dt=Mathf.Min(Time.deltaTime,.05f);
+            bool hadContact = wasLeftHandTouching || wasRightHandTouching;
+            Vector3 previousVelocity = playerRigidBody.velocity;
             bool leftHandColliding = false;
             bool rightHandColliding = false;
             Vector3 finalPosition;
@@ -144,14 +146,7 @@
             if (IterativeCollisionSphereCast(lastLeftHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, true))
             {
 
-                if (wasLeftHandTouching)
-                {
-                    firstIterationLeftHand = lastLeftHandPosition - CurrentLeftHandPosition();
-                }
-                else
-                {
-                    firstIterationLeftHand = finalPosition - CurrentLeftHandPosition();
-                }
+                firstIterationLeftHand = finalPosition - CurrentLeftHandPosition();
                 playerRigidBody.velocity = Vector3.zero;
 
                 leftHandColliding = true;
@@ -162,14 +157,7 @@
 
             if (IterativeCollisionSphereCast(lastRightHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, true))
             {
-                if (wasRightHandTouching)
-                {
-                    firstIterationRightHand = lastRightHandPosition - CurrentRightHandPosition();
-                }
-                else
-                {
-                    firstIterationRightHand = finalPosition - CurrentRightHandPosition();
-                }
+                firstIterationRightHand = finalPosition - CurrentRightHandPosition();
 
                 playerRigidBody.velocity = Vector3.zero;
 
@@ -231,24 +219,6 @@
                 lastRightHandPosition = CurrentRightHandPosition();
             }
 
-            StoreVelocities(rigidBodyMovement, leftHandColliding || rightHandColliding, dt);
-
-            if ((rightHandColliding || leftHandColliding) && !disableMovement)
-            {
-                if (denormalizedVelocityAverage.magnitude > velocityLimit)
-                {
-                    if (denormalizedVelocityAverage.magnitude * jumpMultiplier > maxJumpSpeed)
-                    {
-                        playerRigidBody.velocity = denormalizedVelocityAverage.normalized * maxJumpSpeed;
-                    }
-                    else
-                    {
-                        playerRigidBody.velocity = jumpMultiplier * denormalizedVelocityAverage;
-                    }
-                }
-            }
-
-
             if (leftHandColliding && (CurrentLeftHandPosition() - lastLeftHandPosition).magnitude > unStickDistance && !Physics.SphereCast(headCollider.transform.position, minimumRaycastDistance * defaultPrecision, CurrentLeftHandPosition() - headCollider.transform.position, out hitInfo, (CurrentLeftHandPosition() - headCollider.transform.position).magnitude - minimumRaycastDistance, locomotionEnabledLayers.value, QueryTriggerInteraction.Ignore))
             {
                 lastLeftHandPosition = CurrentLeftHandPosition();
@@ -260,6 +230,14 @@
             {
                 lastRightHandPosition = CurrentRightHandPosition();
                 rightHandColliding = false;
+            }
+
+            bool contact = leftHandColliding || rightHandColliding;
+            StoreVelocities(rigidBodyMovement, contact || hadContact, dt);
+            if (contact || hadContact) {
+                if (denormalizedVelocityAverage.magnitude > velocityLimit)
+                    playerRigidBody.velocity = Vector3.ClampMagnitude(denormalizedVelocityAverage * jumpMultiplier, maxJumpSpeed);
+                else if (!contact) playerRigidBody.velocity = previousVelocity;
             }
 
             leftHandFollower.position = lastLeftHandPosition;
@@ -284,23 +262,14 @@
                 gorillaSurface = hitInfo.collider.GetComponent<Surface>();
                 slipPercentage = gorillaSurface != null ? Mathf.Clamp01(gorillaSurface.slipPercentage) : (!singleHand ? defaultSlideFactor : 0.001f);
                 movementToProjectedAboveCollisionPlane = Vector3.ProjectOnPlane(startPosition + movementVector - firstPosition, hitInfo.normal) * slipPercentage;
-                if (CollisionsSphereCast(endPosition, sphereRadius, movementToProjectedAboveCollisionPlane, precision * precision, out endPosition, out hitInfo))
-                {
-
-                    return true;
-                }
-
-                else if (CollisionsSphereCast(movementToProjectedAboveCollisionPlane + firstPosition, sphereRadius, startPosition + movementVector - (movementToProjectedAboveCollisionPlane + firstPosition), precision * precision * precision, out endPosition, out hitInfo))
-                {
-
-                    return true;
-                }
-                else
-                {
-
-                    endPosition = firstPosition;
-                    return true;
-                }
+                Vector3 slideEnd = firstPosition + movementToProjectedAboveCollisionPlane;
+                if (CollisionsSphereCast(firstPosition, sphereRadius, movementToProjectedAboveCollisionPlane, precision * precision, out var blockedSlide, out hitInfo))
+                    slideEnd = blockedSlide;
+                Vector3 remaining = startPosition + movementVector - slideEnd;
+                if (CollisionsSphereCast(slideEnd, sphereRadius, remaining, precision * precision * precision, out var blockedEnd, out hitInfo))
+                    endPosition = blockedEnd;
+                else endPosition = slideEnd;
+                return true;
             }
 
             else if (CollisionsSphereCast(startPosition, sphereRadius * precision * 0.66f, movementVector.normalized * (movementVector.magnitude + sphereRadius * precision * 0.34f), precision * 0.66f, out endPosition, out hitInfo))
@@ -324,7 +293,7 @@
             if (Physics.SphereCast(startPosition, sphereRadius * precision, movementVector, out hitInfo, movementVector.magnitude + sphereRadius * (1 - precision), locomotionEnabledLayers.value, QueryTriggerInteraction.Ignore))
             {
 
-                finalPosition = hitInfo.point + hitInfo.normal * sphereRadius;
+                finalPosition = hitInfo.point + hitInfo.normal * (sphereRadius + contactSkin);
 
                 if (Physics.SphereCast(startPosition, sphereRadius * precision * precision, finalPosition - startPosition, out innerHit, (finalPosition - startPosition).magnitude + sphereRadius * (1 - precision * precision), locomotionEnabledLayers.value, QueryTriggerInteraction.Ignore))
                 {
@@ -358,8 +327,9 @@
             float distance = motion.magnitude;
             if (distance < .0001f) return motion;
             Vector3 center = bodyCollider.transform.TransformPoint(bodyCollider.center);
-            float radius = bodyCollider.radius * .94f;
-            float half = Mathf.Max(0f, bodyCollider.height * .5f - bodyCollider.radius);
+            Vector3 scale = bodyCollider.transform.lossyScale;
+            float radius = bodyCollider.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)) * .94f;
+            float half = Mathf.Max(0f, bodyCollider.height * Mathf.Abs(scale.y) * .5f - radius);
             Vector3 axis = bodyCollider.transform.up * half;
             if (Physics.CapsuleCast(center + axis, center - axis, radius, motion / distance, out RaycastHit hit, distance, locomotionEnabledLayers, QueryTriggerInteraction.Ignore))
             {
@@ -393,6 +363,9 @@
             Quaternion rotation = Quaternion.AngleAxis(degrees, Vector3.up);
             Vector3 displacement = pivot + rotation * (transform.position - pivot) - transform.position;
             if ((LimitBodyMovement(displacement) - displacement).sqrMagnitude > .0001f) return;
+            Vector3 oldCenter = bodyCollider.transform.TransformPoint(bodyCollider.center);
+            Vector3 newCenter = pivot + rotation * (oldCenter - pivot);
+            if ((LimitBodyMovement(newCenter - oldCenter) - (newCenter - oldCenter)).sqrMagnitude > .0001f) return;
             transform.RotateAround(pivot, Vector3.up, degrees);
             Physics.SyncTransforms();
             playerRigidBody.velocity = rotation * playerRigidBody.velocity;

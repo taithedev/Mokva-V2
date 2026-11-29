@@ -20,6 +20,10 @@ namespace Mokra {
         [Range(.5f,1.5f)] public float armReach=1.05f;
         [Range(.025f,.15f)] public float handRadius=.075f;
         [Range(.5f,2f)] public float launchMultiplier=1.15f;
+        [Range(.03f,.2f)] public float momentumWindow=.075f;
+        [Range(3f,12f)] public float handCorrectionSpeed=8f;
+        [Range(.1f,1f)] public float launchThreshold=.35f;
+        [Range(2f,30f)] public float desktopAcceleration=16f;
         public Transform LeftContact => locomotion ? locomotion.leftHandFollower : leftHand;
         public Transform RightContact => locomotion ? locomotion.rightHandFollower : rightHand;
         readonly List<XRInputSubsystem> xrInputs=new List<XRInputSubsystem>();
@@ -58,7 +62,8 @@ namespace Mokra {
             if(!locomotion.rightHandFollower)locomotion.rightHandFollower=Follower("Right Contact",rightHand.position);
             locomotion.leftHandTransform=leftHand;locomotion.rightHandTransform=rightHand;
             locomotion.locomotionEnabledLayers=handSurfaces;
-            locomotion.velocityHistorySize=10;locomotion.velocityLimit=.4f;
+            locomotion.velocityHistorySize=10;locomotion.velocityLimit=launchThreshold;
+            locomotion.momentumWindow=momentumWindow;locomotion.maxCorrectionSpeed=handCorrectionSpeed;
             locomotion.maxJumpSpeed=Mathf.Max(1,maxSpeed);locomotion.jumpMultiplier=launchMultiplier;
             locomotion.maxArmLength=armReach;locomotion.minimumRaycastDistance=handRadius;
             locomotion.InitializeValues();
@@ -159,9 +164,10 @@ namespace Mokra {
             if(!focused||paused)return;
             if(!XRSettings.isDeviceActive) {
                 Vector3 direction=new Vector3((MokraInput.Held(Key.D)?1:0)-(MokraInput.Held(Key.A)?1:0),0,(MokraInput.Held(Key.W)?1:0)-(MokraInput.Held(Key.S)?1:0));
-                Vector3 v=transform.TransformDirection(Vector3.ClampMagnitude(direction,1))*moveSpeed;
+                Vector3 target=transform.TransformDirection(Vector3.ClampMagnitude(direction,1))*moveSpeed;
+                Vector3 v=Vector3.MoveTowards(new Vector3(rb.velocity.x,0,rb.velocity.z),target,desktopAcceleration*Time.fixedDeltaTime);
                 rb.velocity=new Vector3(v.x,rb.velocity.y,v.z);
-                if(jump&&Physics.SphereCast(transform.position+Vector3.up*.15f,.12f,Vector3.down,out _,.16f,handSurfaces,QueryTriggerInteraction.Ignore))
+                if(jump&&Grounded())
                     rb.velocity=new Vector3(v.x,desktopJumpSpeed,v.z);
                 jump=false;
                 HandleGrab(leftHand,MokraInput.Held(Key.E),Vector3.zero,ref heldL,true);
@@ -172,6 +178,13 @@ namespace Mokra {
             Vector3 planar=new Vector3(rb.velocity.x,0,rb.velocity.z);
             if(planar.magnitude>maxSpeed){planar=Vector3.ClampMagnitude(planar,maxSpeed);rb.velocity=new Vector3(planar.x,rb.velocity.y,planar.z);}
             if(planar.sqrMagnitude>1.44f&&Time.time>nextStep){nextStep=Time.time+.4f;MokraNoise.Emit(transform.position,5);}
+        }
+        bool Grounded(){
+            Vector3 center=body.transform.TransformPoint(body.center);
+            Vector3 scale=body.transform.lossyScale;
+            float radius=body.radius*Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.z));
+            float half=Mathf.Max(0f,body.height*Mathf.Abs(scale.y)*.5f-radius);
+            return Physics.SphereCast(center-Vector3.up*half,Mathf.Max(.01f,radius*.9f),Vector3.down,out _,Mathf.Max(.08f,radius*.15f),handSurfaces,QueryTriggerInteraction.Ignore);
         }
         public ScrapItem GetHeld(bool left)=>left?heldL:heldR;
         public void ClearConsumedHands(){if(!heldL||heldL.sold)heldL=null;if(!heldR||heldR.sold)heldR=null;}

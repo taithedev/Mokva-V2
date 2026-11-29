@@ -19,8 +19,8 @@ namespace Mokra {
             Check(Regex.IsMatch(data.playFabTitleId ?? "", "^[A-Fa-f0-9]{1,32}$"), "PlayFab Title ID");
             Check(Guid.TryParse(data.photonRealtimeId, out var realtime) && realtime != Guid.Empty, "Photon PUN App ID");
             Check(Guid.TryParse(data.photonVoiceId, out var voice) && voice != Guid.Empty, "Photon Voice App ID");
-            if (string.IsNullOrWhiteSpace(data.currencyItemId))
-                EditorGUILayout.HelpBox("For Economy V2 balances, enter the published currency item's catalog ID. Map wardrobe IDs to V2 catalog IDs below if needed.", MessageType.Warning);
+            Check(Regex.IsMatch(data.currencyCode ?? "", "^[A-Z0-9]{2}$"), "Legacy virtual currency code");
+            EditorGUILayout.HelpBox("Legacy Economy only. Catalog version blank uses the default catalog. Titles created from November 1, 2026 onward cannot call Legacy Economy APIs.", MessageType.Info);
             EditorGUILayout.HelpBox("Restart Play Mode after changing service settings. Validation checks ID format, not remote credentials.", MessageType.Info);
         }
 
