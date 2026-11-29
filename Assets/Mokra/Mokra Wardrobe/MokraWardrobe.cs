@@ -93,6 +93,14 @@ namespace Mokra {
             Invalidate();
         }
 
+        public void ReturnToHub() {
+            if (!player || !round || round.mode != MokraRound.Mode.Explore || (rooms && rooms.InRoom)) return;
+            var recovery = player.GetComponent<MokraRecovery>();
+            if (recovery) recovery.ResetCheckpoint();
+            player.Teleport(player.SpawnPosition, Quaternion.identity);
+            OpenScreen(MokraOS.Screen.Home);
+        }
+
         public void ClaimDaily() {
             if (!round) return;
             int earned = round.ClaimDaily();

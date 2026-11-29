@@ -14,6 +14,8 @@ namespace Mokra {
                 ui.Button(new Rect(428, 285, 344, 139), "WARDROBE", () => terminal.OpenScreen(Screen.Wardrobe));
                 ui.Button(new Rect(808, 285, 344, 139), "PLAYER PROFILE", () => terminal.OpenScreen(Screen.Account));
                 if (terminal.round) ui.Label(new Rect(48, 451, 1104, 52), "Facility mode   /   " + terminal.round.mode, 27);
+                var grid = MokraSectorGrid.Active;
+                if (grid) ui.Label(new Rect(48, 620, 1104, 42), "Facility grid: " + grid.Location + "  |  100 sectors", 21, color: MokraPanel.Muted);
                 string bulletin = account && !string.IsNullOrEmpty(account.Motd) ? account.Motd : "Point and pull the trigger, or touch a button with either hand.";
                 ui.Label(new Rect(48, 520, 1104, 103), bulletin, 24, color: MokraPanel.Muted);
             } else if (screen == Screen.Rooms) {
@@ -58,30 +60,44 @@ namespace Mokra {
                 if (terminal.round) ui.Button(new Rect(808, 540, 344, 74), "CLAIM DAILY", terminal.ClaimDaily);
                 if (terminal.RewardText.Length > 0) ui.Label(new Rect(808, 615, 344, 35), terminal.RewardText, 21, TextAnchor.MiddleCenter);
             } else {
-                Header(ui, "Comfort and controls", "Settings are saved on this device.");
+                Header(ui, "Settings", "Comfort, audio, controls and display are saved on this device.");
                 for (int i = 0; i < 3; i++) {
                     int mode = i;
-                    ui.Button(new Rect(48 + 372 * i, 252, 340, 64), i == 0 ? "BOTH HANDS" : i == 1 ? "LEFT HAND" : "RIGHT HAND",
+                    ui.Button(new Rect(48 + 372 * i, 248, 340, 56), i == 0 ? "BOTH HANDS" : i == 1 ? "LEFT HAND" : "RIGHT HAND",
                         () => terminal.SetInputMode(mode), terminal.InputMode == i);
                 }
                 if (comfort) {
-                    ui.Button(new Rect(48, 355, 340, 72), comfort.snapEnabled ? "SNAP TURN ON" : "SNAP TURN OFF",
+                    ui.Button(new Rect(48, 320, 340, 60), comfort.snapEnabled ? "SNAP TURN ON" : "SNAP TURN OFF",
                         () => { comfort.Configure(!comfort.snapEnabled, comfort.snapDegrees, comfort.hapticsEnabled); terminal.OpenScreen(Screen.Settings); },
                         comfort.snapEnabled);
-                    ui.Button(new Rect(420, 355, 340, 72), "SNAP ANGLE  /  " + comfort.snapDegrees.ToString("0") + "°",
+                    ui.Button(new Rect(420, 320, 340, 60), "SNAP ANGLE  /  " + comfort.snapDegrees.ToString("0") + "°",
                         () => {
                             comfort.Configure(comfort.snapEnabled, comfort.snapDegrees >= 60 ? 15 : comfort.snapDegrees + 15, comfort.hapticsEnabled);
                             terminal.OpenScreen(Screen.Settings);
                         });
-                    ui.Button(new Rect(792, 355, 340, 72), comfort.hapticsEnabled ? "HAPTICS ON" : "HAPTICS OFF",
+                    ui.Button(new Rect(792, 320, 340, 60), comfort.hapticsEnabled ? "HAPTICS ON" : "HAPTICS OFF",
                         () => { comfort.Configure(comfort.snapEnabled, comfort.snapDegrees, !comfort.hapticsEnabled); terminal.OpenScreen(Screen.Settings); },
                         comfort.hapticsEnabled);
+                    string[] levels = { "LOW", "NORMAL", "HIGH" };
+                    void Extra(int index, float x, float y, string label) =>
+                        ui.Button(new Rect(x, y, 340, 60), label, () => {
+                            comfort.ChangeExtra(index); terminal.OpenScreen(Screen.Settings);
+                        });
+                    Extra(0,48,392,"VOLUME / " + comfort.volume + "%");
+                    Extra(1,420,392,comfort.contactFeedback ? "CONTACT HAPTICS ON" : "CONTACT HAPTICS OFF");
+                    Extra(2,792,392,comfort.turnHand==0 ? "TURN HAND / LEFT" : "TURN HAND / RIGHT");
+                    Extra(3,48,464,"LIGHT DETAIL / " + levels[comfort.detail]);
+                    Extra(4,420,464,"MOUSE SPEED / " + levels[comfort.sensitivity]);
                 }
-                ui.Button(new Rect(48, 549, 340, 70), "RESTORE DEFAULTS", () => {
+                ui.Button(new Rect(48, 550, 340, 70), "RESTORE DEFAULTS", () => {
                     terminal.SetInputMode(0);
-                    if (comfort) comfort.Configure(true, 30, true);
+                    if (comfort) comfort.Restore();
                     terminal.OpenScreen(Screen.Settings);
                 });
+                ui.Button(new Rect(420,550,340,70), "RETURN TO HUB", () => terminal.ReturnToHub(),
+                    enabled: terminal.player && terminal.round && terminal.round.mode == MokraRound.Mode.Explore && (!rooms || !rooms.InRoom));
+                ui.Button(new Rect(792,550,340,70), "REFRESH SERVICES", () => account.Refresh(),
+                    enabled: account && !account.IsRefreshing && account.State != MokraPlayFab.AccountState.Banned);
             }
         }
 
