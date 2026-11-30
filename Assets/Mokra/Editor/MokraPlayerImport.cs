@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Mokra {
     // Imports the Mokra player FBX as a Generic rig and maps its materials onto the
-    // editable Standard materials in Art/Player/Materials (change colours there).
+    // editable URP materials in Art/Player/Materials (change colours there).
     class MokraPlayerImport : AssetPostprocessor {
         const string Folder = "Assets/Mokra/Art/Player/";
 
@@ -12,7 +12,8 @@ namespace Mokra {
             var mi = (ModelImporter)assetImporter;
             mi.animationType = ModelImporterAnimationType.Generic;
             mi.importAnimation = false;
-            mi.importBlendShapes = false;
+            mi.importBlendShapes = true;
+            mi.importBlendShapeNormals = ModelImporterNormals.Import;
             mi.importTangents = ModelImporterTangents.Import;
             var map = mi.GetExternalObjectMap();
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { Folder + "Materials" })) {
