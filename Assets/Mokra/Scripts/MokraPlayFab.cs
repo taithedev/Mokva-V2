@@ -109,7 +109,7 @@ namespace Mokra {
                 if(!hasSnapshot)Set(AccountState.Loading, "Refreshing account");
                 Reply account = null, inventory = null, title = null;
                 yield return Request("GetAccountInfo", new JObject(), true, x => account=x);
-                if (account.Ok) yield return EconomyRequest("GetUserInventory", "GetMokraInventory", new JObject(), x => inventory=x);
+                if (account.Ok) yield return Request("GetUserInventory", new JObject(), true, x => inventory=x);
                 if (Banned(inventory)) break;
                 var failed = !account.Ok ? account : inventory != null && inventory.SessionExpired ? inventory : null;
                 if (failed != null) {
@@ -157,7 +157,7 @@ namespace Mokra {
                 Reply catalogReply = null;
                 var catalogRequest = new JObject();
                 if (!string.IsNullOrWhiteSpace(catalogVersion)) catalogRequest["CatalogVersion"] = catalogVersion.Trim();
-                yield return EconomyRequest("GetCatalogItems", "GetMokraCatalog", catalogRequest, x => catalogReply=x);
+                yield return Request("GetCatalogItems", catalogRequest, true, x => catalogReply=x);
                 if (Banned(catalogReply)) break;
                 if (catalogReply.SessionExpired) { Clear(); Set(AccountState.Retrying, "Session expired; reconnecting"); yield return new WaitForSecondsRealtime(2); worker=null; busy=false; Connect(); yield break; }
                 catalog.Clear();
@@ -217,32 +217,6 @@ namespace Mokra {
             public bool SessionExpired => Code==401 || Error=="InvalidSessionTicket" || Error=="SessionTicketExpired" || Error=="NotAuthenticated" || Error=="InvalidSessionTicketForUser";
             public string Label => (Error == "PlayerCreationDisabled" || ErrorCode == 22000) ?
                 "New guest accounts require PlayFab server sign-in setup (22000)." : (Error == "ProductDisabledForTitle" || ErrorCode == 1609) ? "Legacy API unavailable (1609): check title Evaluation Mode" : Error == "InvalidTitleId" || Error == "TitleNotFound" ? "Check MokraData PlayFab Title ID" : Network ? "PlayFab network unavailable" : Code == 429 ? "PlayFab rate limited; retrying" : string.IsNullOrEmpty(Error) ? "PlayFab request failed (" + Code + ")" : Error;
-        }
-        IEnumerator EconomyRequest(string operation, string handler, JObject payload, Action<Reply> complete) {
-            Reply direct = null;
-            yield return Request(operation, payload, true, x => direct=x);
-            if (direct.Ok || direct.SessionExpired || direct.Error == "AccountBanned" ||
-                direct.Transient) {
-                complete(direct); yield break;
-            }
-            if (MokraData.Current.useCloudScript) {
-                Reply cloud = null;
-                yield return Request("ExecuteCloudScript", new JObject {
-                    ["FunctionName"] = handler, ["FunctionParameter"] = payload,
-                    ["RevisionSelection"] = "Live", ["GeneratePlayStreamEvent"] = false
-                }, true, x => cloud=x);
-                if (cloud.Ok && cloud.Data["FunctionResult"] is JObject body && (cloud.Data["Error"] == null || cloud.Data["Error"].Type == JTokenType.Null)) {
-                    if ((bool?)body["ok"] == true && body["data"] is JObject result) {
-                        complete(new Reply { Data = result }); yield break;
-                    }
-                    if ((bool?)body["ok"] == false) {
-                        complete(new Reply { Error = (string)body["error"] ?? "CloudScript economy error", ErrorCode = (int?)body["errorCode"] ?? 0 });
-                        yield break;
-                    }
-                }
-                if (cloud.SessionExpired || cloud.Error == "AccountBanned") { complete(cloud); yield break; }
-            }
-            complete(direct);
         }
         IEnumerator Request(string operation, JObject payload, bool auth, Action<Reply> complete) {
             var result = new Reply();

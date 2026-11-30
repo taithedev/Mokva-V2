@@ -1,11 +1,13 @@
 # Mokra OS
 
-The operations terminal is immediately in front of the TestMap spawn. Home opens Rooms, Wardrobe, Profile, and Settings. Profile shows PlayFab inventory totals and currency, lets signed-in players rename themselves, and can claim existing local daily rewards. Settings save controller selection, snap turning, and haptics per device.
+The saved spawn terminal is an industrial desktop monitor, separate physical keyboard, steel desk, computer enclosure and cable run. It uses the existing live service components and official player preview. `Mokra Local Player.prefab` contains internally assigned references; place one assembly per gameplay scene. Use **Mokra > Player > Install Control Upgrade** to rebuild this terminal and the approved prop registry without replacing the player or services.
 
-In VR, point a tracked controller at the screen and pull the trigger, or touch a button with the controller tip. The physical keys below the display go Home or Back. On desktop, left click the screen. Hold right mouse or use the arrow keys to look around.
+Home, Servers, Wardrobe, Profile and Settings are always available. Staff is permission-filtered from actual Legacy responses. Color controls live under Wardrobe > Colors with 0-15 sliders, presets, Apply, Reset, Revert and a live model preview. Apply and Reset wait for the authoritative saved color response; remote rigs receive the existing network color property. Account sign-in retains the original persistent device identifier and data.
 
-## Online rooms
+VR buttons accept tracked hand touch and controller trigger rays. All 43 physical keys use FC-tagged fingertip triggers, per-key cooldown, contact deduplication, key travel and spatial click audio. Imported bone scale is accounted for to keep the trigger radius 14 mm in world space. Desktop supports direct typing and mouse interaction with the screen/physical keys. Escape opens/closes the portable menu through the Input System; supported controller menu input opens the VR panel.
 
-Install Photon PUN 2 in the Unity project and set the Photon Realtime App ID in PhotonServerSettings or on **Mokra Facility Systems → Mokra Rooms**. The bridge uses the PUN scripting define supplied by the SDK. Players using the same Photon App ID, region, and game version can quick-join public exploration or share a private room code. The host can close or reopen the room. Existing round gameplay remains local. Avatar poses and equipped cosmetics are replicated separately.
+The black-and-white UI uses outlined buttons, selected states and transitions. Public text hides service implementation names. Developer-only diagnostics and temporary local cosmetic/facial previews are available in revision 6 staff tools; previews never equip or grant an item.
 
-The project uses the existing Mokra PlayFab title `FFB12` from `Assets/Mokra/Resources/MokraPlayFabConfig.txt`. To use a separate development title, override the public title ID on **Mokra Account**. PlayFab inventory and display name are read through the existing guest login. Keep the title secret key outside Unity.
+Advanced staff pages appear only after the server advertises ControlVersion 6. Server-validated tools include moderation, reports, readable activity history, scoped announcements, policies and registered static object snapshots. Regular players receive no staff access through client role claims. Secure kick/shutdown/admission and testing-room controls additionally require authoritative verified room enforcement and remain unavailable before it exists.
+
+See [Legacy deployment](../../../CloudScript/SETUP.md) for the complete revision, durable service deployment, permissions, authentication and external limitations. No dashboard access or lighting bake was performed.

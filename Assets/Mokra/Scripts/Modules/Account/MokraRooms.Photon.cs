@@ -13,6 +13,7 @@ namespace Mokra {
     public sealed partial class MokraRooms {
         const string OutfitKey = "mokra-outfit-1";
         const byte PoseEvent = 71;
+        const byte FaceEvent = 73; readonly byte[] facePacket = new byte[24]; readonly float[] fingerPacket = new float[6];
         const byte ModeEvent = 72;
         int startedAt;
         float nextMode;
@@ -23,7 +24,7 @@ namespace Mokra {
         readonly Dictionary<int, string> peerOutfits = new();
         readonly Dictionary<int, MokraRemoteRig> peers = new();
         string[] published;
-        float nextPose;
+        float nextPose,nextFace; readonly float[] posePacket=new float[27]; readonly byte[] sentFace=new byte[24]; float faceHeartbeat;
         bool cancelling;
         string AppId => (MokraData.Current.photonRealtimeId ?? "").Trim();
 
@@ -34,56 +35,59 @@ namespace Mokra {
 
         public override void OnDisable() {
             if (loadout) loadout.Changed -= Publish;
-            if (services) services.Changed -= ApplySafety;
+            if (services){ services.Changed -= ApplySafety; services.Changed -= Publish; }
             ClearPeers();
             if (PhotonNetwork.IsConnected || Busy) PhotonNetwork.Disconnect();
             base.OnDisable();
         }
 
         partial void StartPhoton() {
-            if (services) services.Changed += ApplySafety;
+            if (services){ services.Changed += ApplySafety; services.Changed += Publish; }
             gameplay = FindObjectOfType<MokraRound>();
         }
 
+        int connectionAttempt;
+        MokraPhotonAuthentication connectionMode;
         partial void BeginPhoton() {
-            cancelling = false;
-            if (PhotonNetwork.IsConnectedAndReady) { OnConnectedToMaster(); return; }
-            if (!PhotonNetwork.PhotonServerSettings) { Fail("Photon server settings are missing."); return; }
-            var account = loadout.account;
-            var operation = pending;
-            string user = account.PlayFabId;
-            account.PhotonToken(AppId, (token,error) => {
-                if (!Busy || pending != operation || !this) return;
-                if (token == null || user != account.PlayFabId) { Fail(error ?? "PlayFab session changed."); return; }
-                var settings = PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
-                settings.AppIdRealtime = AppId;
-                settings.AppIdVoice = (MokraData.Current.photonVoiceId ?? "").Trim();
-                settings.FixedRegion = (MokraData.Current.photonRegion ?? "").Trim();
-                settings.AppVersion = MokraData.Current.photonAppVersion;
-                PhotonNetwork.AuthValues = new AuthenticationValues(user) { AuthType = CustomAuthenticationType.Custom };
-                PhotonNetwork.AuthValues.AddAuthParameter("username", user);
-                PhotonNetwork.AuthValues.AddAuthParameter("token", token);
-                UpdateNickname();
-                void Connect() {
-                    if (!Busy || pending != operation || !this) return;
-                    if (!PhotonNetwork.ConnectUsingSettings(settings)) Fail("Photon could not start a connection.");
-                }
+            cancelling=false; int attempt=++connectionAttempt;
+            if(PhotonNetwork.IsConnectedAndReady){if(connectionMode!=MokraData.Current.photonAuthentication){Fail("Disconnect before changing authentication mode");return;}OnConnectedToMaster();return;}
+            if(PhotonNetwork.IsConnected){Fail("A Photon connection is already in progress");return;}
+            if(!PhotonNetwork.PhotonServerSettings){Fail("Photon settings missing");return;}
+            connectionMode=MokraData.Current.photonAuthentication;
+            if(connectionMode==MokraPhotonAuthentication.Unconfigured){Fail("Select an explicit authentication mode in Mokra Data");return;}
+            var account=loadout.account;string identity=account.PlayFabId;
+            var settings=PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
+            settings.AppIdRealtime=AppId;settings.AppIdVoice=MokraData.Current.photonVoiceId.Trim();settings.FixedRegion=MokraData.Current.photonRegion;settings.AppVersion=MokraData.Current.photonAppVersion;
+            if(!Guid.TryParse(settings.AppIdVoice,out var voiceApp)||voiceApp==Guid.Empty){Fail("Voice App ID is invalid");return;}
+            bool Current()=>this&&isActiveAndEnabled&&Busy&&attempt==connectionAttempt&&identity==account.PlayFabId&&account.IsReady&&services&&!services.Restricted&&connectionMode==MokraData.Current.photonAuthentication;
+            void Connect(){if(!Current())return;UpdateNickname();if(!PhotonNetwork.ConnectUsingSettings(settings))Fail("Could not start Photon connection");}
 #if PUN_2_OR_NEWER
-                var voice = GetComponent<MokraVoiceLink>();
-                var voiceId = settings.AppIdVoice;
-                if (voice && Guid.TryParse(voiceId, out _)) {
-                    account.PhotonToken(voiceId, (voiceToken, fault) => {
-                        if (!Busy || pending != operation || !this) return;
-                        if (voiceToken != null) {
-                            voice.Client.AuthValues = new AuthenticationValues(user) { AuthType = CustomAuthenticationType.Custom };
-                            voice.Client.AuthValues.AddAuthParameter("username", user);
-                            voice.Client.AuthValues.AddAuthParameter("token", voiceToken);
-                            voice.UsePunAuthValues = false;
-                            voice.enabled = true;
-                        } else voice.enabled = false;
-                        Connect();
-                    });
-                    return;
+            var voice=GetComponent<MokraVoiceLink>();
+            if(voice){voice.enabled=false;voice.AutoConnectAndJoin=false;voice.UsePunAuthValues=false;}
+#endif
+            PlayFabNetworkAuthenticated=false;
+            if(connectionMode==MokraPhotonAuthentication.PermittedUnverified){
+                string sessionIdentity="unverified-"+Guid.NewGuid().ToString("N");
+                PhotonNetwork.AuthValues=new AuthenticationValues(sessionIdentity){AuthType=CustomAuthenticationType.None};
+#if PUN_2_OR_NEWER
+                if(voice){voice.Settings=settings.CopyTo(new AppSettings());voice.Client.AuthValues=new AuthenticationValues(sessionIdentity){AuthType=CustomAuthenticationType.None};voice.AutoConnectAndJoin=true;voice.enabled=true;}
+#endif
+                Connect();return;
+            }
+            account.PhotonToken(AppId,(token,error)=>{
+                if(!Current())return;
+                if(string.IsNullOrEmpty(token)){Fail("PlayFab Custom Auth required: "+error);return;}
+                PhotonNetwork.AuthValues=new AuthenticationValues(identity){AuthType=CustomAuthenticationType.Custom};
+                PhotonNetwork.AuthValues.AddAuthParameter("username",identity);PhotonNetwork.AuthValues.AddAuthParameter("token",token);
+#if PUN_2_OR_NEWER
+                if(voice&&Guid.TryParse(settings.AppIdVoice,out _)){
+                    account.PhotonToken(settings.AppIdVoice,(voiceToken,fault)=>{
+                        if(!Current())return;
+                        if(string.IsNullOrEmpty(voiceToken)){Fail("Voice Custom Auth required: "+fault);return;}
+                        voice.Settings=settings.CopyTo(new AppSettings());voice.Client.AuthValues=new AuthenticationValues(identity){AuthType=CustomAuthenticationType.Custom};
+                        voice.Client.AuthValues.AddAuthParameter("username",identity);voice.Client.AuthValues.AddAuthParameter("token",voiceToken);
+                        voice.AutoConnectAndJoin=true;voice.enabled=true;Connect();
+                    });return;
                 }
 #endif
                 Connect();
@@ -95,7 +99,7 @@ namespace Mokra {
         }
 
         partial void CancelPhoton() {
-            cancelling = true;
+            cancelling = true; connectionAttempt++;
             PhotonNetwork.Disconnect();
         }
 
@@ -106,6 +110,7 @@ namespace Mokra {
 
         public override void OnConnectedToMaster() {
             if (pending == Operation.None) return;
+            if(pending==Operation.Browse){if(PhotonNetwork.InLobby){pending=Operation.None;Busy=false;Changed?.Invoke();}else if(!PhotonNetwork.JoinLobby())Fail("Could not join server browser");return;}
             if (pending == Operation.Connect) { SetStats(); Fail(IdleStatus()); return; }
             bool sent = pending == Operation.QuickJoin
                 ? PhotonNetwork.JoinRandomRoom(new Hashtable { ["facility"] = 2, ["mode"] = "Explore" }, Capacity)
@@ -115,6 +120,15 @@ namespace Mokra {
             if (!sent) Fail("The room service is busy. Try again.");
         }
 
+        readonly Dictionary<string,ServerListing> serverList = new();
+        public override void OnJoinedLobby(){pending=Operation.None;Busy=false;Report("Select a server or create a room");}
+        public override void OnRoomListUpdate(List<RoomInfo> updates){
+            foreach(var room in updates){
+                if(room.RemovedFromList||!room.IsOpen||!room.IsVisible||!(room.CustomProperties["facility"] is int facility)||facility!=2){serverList.Remove(room.Name);continue;}
+                serverList[room.Name]=new ServerListing{id=room.Name,name=room.CustomProperties["name"] as string??"Facility room",mode=room.CustomProperties["mode"] as string??"Explore",players=room.PlayerCount,capacity=room.MaxPlayers};
+            }
+            Servers=serverList.Values.OrderBy(server=>server.name,StringComparer.Ordinal).Take(100).ToArray();Changed?.Invoke();
+        }
         RoomOptions BuildOptions(bool quick) {
             return new RoomOptions {
                 MaxPlayers = Capacity, IsVisible = quick || !requestedPrivate, IsOpen = true,
@@ -131,6 +145,7 @@ namespace Mokra {
 
         public override void OnJoinedRoom() {
             reconnecting = false;
+            PlayFabNetworkAuthenticated=connectionMode==MokraPhotonAuthentication.PlayFabCustom;
             pending = Operation.None;
             Busy = false;
             published = null;
@@ -163,6 +178,7 @@ namespace Mokra {
         }
 
         public override void OnDisconnected(DisconnectCause cause) {
+            connectionAttempt++; PlayFabNetworkAuthenticated=false;serverList.Clear();Servers=Array.Empty<ServerListing>();
             ClearPeers();
             bool wasInRoom = InRoom;
             InRoom = IsHost = IsOpen = IsPrivate = false;
@@ -198,13 +214,13 @@ namespace Mokra {
         public override void OnMasterClientSwitched(RoomPlayer newMasterClient) => UpdateRoom();
         public override void OnRoomPropertiesUpdate(Hashtable changed) => UpdateRoom();
         public override void OnPlayerPropertiesUpdate(RoomPlayer target, Hashtable changed) {
-            if (!target.IsLocal && changed.ContainsKey(OutfitKey)) UpdatePeer(target);
+            if (!target.IsLocal && (changed.ContainsKey(OutfitKey)||changed.ContainsKey("mokra-color"))) UpdatePeer(target);
             if (!changed.ContainsKey(OutfitKey)) UpdateRoom();
         }
 
         void UpdateNickname() {
             string name = loadout && loadout.account ? loadout.account.DisplayName : null;
-            PhotonNetwork.NickName = string.IsNullOrWhiteSpace(name) ? "Operator" : name;
+            PhotonNetwork.NickName = string.IsNullOrWhiteSpace(name) ? "Unnamed player" : name;
         }
 
         void Publish() {
@@ -216,6 +232,8 @@ namespace Mokra {
             if (!PhotonNetwork.InRoom || !loadout) return;
             UpdateNickname();
             var ids = loadout.Snapshot();
+            int color=services?services.PackedColor:4095;
+            if(!(PhotonNetwork.LocalPlayer.CustomProperties["mokra-color"] is int oldColor)||oldColor!=color)PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable{["mokra-color"]=color});
             if (published == null || !published.SequenceEqual(ids)) {
                 if (PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable { [OutfitKey] = ids })) published = ids;
             }
@@ -233,7 +251,7 @@ namespace Mokra {
             RoomMode = room.CustomProperties["mode"] as string ?? "Explore";
             CurrentCode = room.Name.StartsWith(RoomPrefix, StringComparison.Ordinal) ? room.Name.Substring(RoomPrefix.Length) : "";
             Participants = PhotonNetwork.PlayerListOthers.Where(peer => !peer.IsInactive && !string.IsNullOrEmpty(peer.UserId))
-                .Select(peer => new Participant { id = peer.UserId, name = peer.NickName ?? "Operator" }).ToArray();
+                .Select(peer => new Participant { id = peer.UserId, name = peer.NickName ?? "Operator", verified = PlayFabNetworkAuthenticated }).ToArray();
             Roster = string.Join("   ·   ", PhotonNetwork.PlayerList.Select(peer => {
                 string name = peer.NickName ?? "Operator";
                 name = new string(name.Where(ch => !char.IsControl(ch)).Take(25).ToArray());
@@ -248,6 +266,7 @@ namespace Mokra {
                 remote = Instantiate(remoteRig);
                 peers.Add(peer.ActorNumber, remote);
             }
+            if(peer.CustomProperties["mokra-color"] is int tint && tint>=0 && tint<=4095){var color=remote.avatar.GetComponent<MokraAvatarColor>();if(color)color.ApplyPacked(tint);}
             var id = peer.UserId;
             remote.gameObject.SetActive(!services || !services.IsBlocked(id));
             var ids = peer.CustomProperties[OutfitKey] as string[];
@@ -255,23 +274,19 @@ namespace Mokra {
             string signal = ids != null ? string.Join("|", ids.Select(value => value != null && value.Length <= 100 ? value : "")) : "";
             if (peerOutfits.TryGetValue(peer.ActorNumber, out var oldSignal) && oldSignal == signal) return;
             peerOutfits[peer.ActorNumber] = signal;
-            if (services && !string.IsNullOrEmpty(id)) {
-                services.ReadOutfit(id, loaded => {
-                    if (remote && peerOutfits.TryGetValue(peer.ActorNumber, out var current) && current == signal)
-                        remote.Apply(loaded);
-                });
-            } else {
-                remote.Apply(null);
-            }
+            remote.Apply(ids);
+
         }
 
-        public Transform AvatarFor(string id) {
+        public Transform AvatarFor(string id,bool requireTracked=true) {
             var owner = PhotonNetwork.PlayerListOthers.FirstOrDefault(peer => peer.UserId == id);
-            return owner != null && peers.TryGetValue(owner.ActorNumber, out var rig) && rig && rig.HasTrackedPose ? rig.head : null;
+            return owner != null && peers.TryGetValue(owner.ActorNumber, out var rig) && rig && (!requireTracked||rig.HasTrackedPose) ? rig.head : null;
         }
 
         void ApplySafety() {
-            if (!services || !PhotonNetwork.InRoom) return;
+            if (!services) return;
+            if(services.Restricted){if(Busy&&!InRoom)Cancel();if(PhotonNetwork.InRoom&&!Busy)Leave();return;}
+            if(!PhotonNetwork.InRoom)return;
             foreach (var peer in PhotonNetwork.PlayerListOthers) {
                 if (peers.TryGetValue(peer.ActorNumber, out var remote) && remote)
                     remote.gameObject.SetActive(!services.IsBlocked(peer.UserId));
@@ -299,18 +314,25 @@ namespace Mokra {
         }
 
         void LateUpdate() {
+            if(Busy&&pending!=Operation.None&&(Time.unscaledTime>requestDeadline||connectionMode!=MokraData.Current.photonAuthentication)){Cancel();Report("Connection cancelled: timeout or authentication settings changed");return;}
             if (Time.unscaledTime >= nextStats) { nextStats = Time.unscaledTime + 5f; SetStats(); }
             if (!PhotonNetwork.InRoom || !player || !player.head || !player.leftHand || !player.rightHand || Time.unscaledTime < nextPose) return;
             nextPose = Time.unscaledTime + .0667f;
-            var body = new float[21];
+            var body = posePacket;
             WritePose(body, 0, player.head);
-            WritePose(body, 7, player.LeftContact ? player.LeftContact : player.leftHand);
-            WritePose(body, 14, player.RightContact ? player.RightContact : player.rightHand);
+            WritePose(body, 7, player.leftHand,player.LeftContact);
+            WritePose(body, 14, player.rightHand,player.RightContact);
+            MokraAvatar.SampleFingers(fingerPacket); for(int i=0;i<6;i++)body[21+i]=fingerPacket[i];
+            if(localFace&&Time.unscaledTime>=nextFace){
+                nextFace=Time.unscaledTime+.1f;bool changed=Time.unscaledTime>=faceHeartbeat;
+                for(int i=0;i<24;i++){facePacket[i]=(byte)Mathf.RoundToInt(Mathf.Clamp01(localFace.Weights[i])*255);changed|=Mathf.Abs(facePacket[i]-sentFace[i])>=3;}
+                if(changed){Array.Copy(facePacket,sentFace,24);faceHeartbeat=Time.unscaledTime+.5f;PhotonNetwork.RaiseEvent(FaceEvent,facePacket,RaiseEventOptions.Default,SendOptions.SendUnreliable);}
+            }
             PhotonNetwork.RaiseEvent(PoseEvent, body, RaiseEventOptions.Default, SendOptions.SendUnreliable);
         }
 
-        static void WritePose(float[] values, int i, Transform pose) {
-            Vector3 position = pose.position;
+        static void WritePose(float[] values, int i, Transform pose,Transform positionTarget=null) {
+            Vector3 position = positionTarget?positionTarget.position:pose.position;
             Quaternion rotation = pose.rotation;
             values[i] = position.x; values[i + 1] = position.y; values[i + 2] = position.z;
             values[i + 3] = rotation.x; values[i + 4] = rotation.y; values[i + 5] = rotation.z; values[i + 6] = rotation.w;
@@ -333,6 +355,7 @@ namespace Mokra {
         }
 
         public void OnEvent(EventData data) {
+            if(data.Code==FaceEvent && data.CustomData is byte[] face && face.Length==24 && peers.TryGetValue(data.Sender,out var facialPeer)){var animator=facialPeer.avatar.GetComponent<MokraFacialAnimation>();if(animator)animator.Receive(face);}
             if (data.Code == ModeEvent && PhotonNetwork.MasterClient != null && data.Sender == PhotonNetwork.MasterClient.ActorNumber &&
                 data.CustomData is object[] mode && mode.Length == 2 && mode[0] is string kind && mode[1] is int stamp)
                 ApplyMode(kind,stamp);

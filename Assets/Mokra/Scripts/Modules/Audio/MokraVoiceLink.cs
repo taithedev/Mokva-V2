@@ -17,8 +17,9 @@ namespace Mokra {
         protected override void Start() {
             rooms = FindObjectOfType<MokraRooms>();
             services = FindObjectOfType<MokraServices>();
-            microphone = gameObject.AddComponent<Recorder>();
-            microphone.RecordingEnabled = MicEnabled;
+            microphone = GetComponent<Recorder>() ?? gameObject.AddComponent<Recorder>();
+            microphone.VoiceDetection=true;microphone.UseMicrophoneTypeFallback=true;
+            microphone.RecordingEnabled = MicEnabled && Photon.Pun.PhotonNetwork.InRoom;
             microphone.TransmitEnabled = MicEnabled;
             PrimaryRecorder = microphone;
             SpeakerLinked += ApplySpeaker;
@@ -30,10 +31,12 @@ namespace Mokra {
             PlayerPrefs.SetInt("Mokra.Voice.Mic", on ? 1 : 0);
             PlayerPrefs.Save();
             if (microphone) {
-                microphone.TransmitEnabled = on;
-                microphone.RecordingEnabled = on;
+                microphone.TransmitEnabled = on&&Client.InRoom;
+                microphone.RecordingEnabled = on&&Client.InRoom;
             }
         }
+
+        protected override bool ConnectVoice(){if(!Photon.Pun.PhotonNetwork.InRoom||Client.AuthValues==null)return false;Settings.FixedRegion=Photon.Pun.PhotonNetwork.CloudRegion;return ConnectUsingSettings(Settings);}
 
         protected override bool JoinVoiceRoom(string roomName) {
             if (string.IsNullOrEmpty(roomName)) return false;
@@ -46,7 +49,7 @@ namespace Mokra {
         protected override Speaker InstantiateSpeakerForRemoteVoice(int playerId, byte voiceId, object userData) {
             string id = Client.CurrentRoom?.GetPlayer(playerId)?.UserId;
             if (string.IsNullOrEmpty(id)) return null;
-            var body = rooms ? rooms.AvatarFor(id) : null;
+            var body = rooms ? rooms.AvatarFor(id,false) : null;
             if (!body) return null;
             var source = new GameObject("Room voice");
             source.transform.SetParent(body, false);
@@ -74,9 +77,22 @@ namespace Mokra {
             audio.volume = VoiceVolume;
         }
 
+        bool askedPermission;
+        protected override void Update(){
+            base.Update();if(!microphone)return;
+            bool allowed=MicEnabled&&Client.InRoom&&Application.isFocused;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(allowed&&!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone)){
+                if(!askedPermission){askedPermission=true;UnityEngine.Android.Permission.RequestUserPermission(UnityEngine.Android.Permission.Microphone);}allowed=false;
+            }
+#endif
+            if(microphone.RecordingEnabled!=allowed)microphone.RecordingEnabled=allowed;
+            if(microphone.TransmitEnabled!=allowed)microphone.TransmitEnabled=allowed;
+        }
         void LateUpdate() {
             foreach (var entry in speakers) ApplySpeaker(entry.Key);
         }
     }
 }
 #endif
+

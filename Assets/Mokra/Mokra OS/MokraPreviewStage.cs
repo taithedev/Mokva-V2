@@ -11,6 +11,7 @@ namespace Mokra {
         readonly Camera camera;
         readonly RenderTexture texture;
         readonly Transform turntable;
+        readonly MokraAvatarColor color;
         float next;
         bool dirty = true;
 
@@ -26,6 +27,10 @@ namespace Mokra {
             avatar.transform.localRotation = Quaternion.identity;
             avatar.transform.localScale = Vector3.one;
             avatar.gameObject.SetActive(true);
+            foreach(var component in avatar.GetComponentsInChildren<MonoBehaviour>(true))if(!(component is MokraCosmeticDisplay)&&!(component is MokraAvatarColor))component.enabled=false;
+            foreach(var collider in avatar.GetComponentsInChildren<Collider>(true))collider.enabled=false;
+            foreach(var listener in avatar.GetComponentsInChildren<AudioListener>(true))listener.enabled=false;
+            color=avatar.GetComponent<MokraAvatarColor>()??avatar.gameObject.AddComponent<MokraAvatarColor>();color.followLocalPreferences=false;color.Configure(avatar.GetComponentsInChildren<Renderer>(true));
             var renderers = avatar.GetComponentsInChildren<Renderer>(true);
             Bounds bounds = renderers.Length > 0 ? renderers[0].bounds : new Bounds(root.transform.position, Vector3.one);
             foreach (var renderer in renderers) {
@@ -40,7 +45,7 @@ namespace Mokra {
             turntable.localPosition = Vector3.zero;
             if (avatar.face) {
                 var direction = Vector3.ProjectOnPlane(avatar.face.forward, Vector3.up);
-                if (direction.sqrMagnitude > .01f) turntable.rotation = Quaternion.FromToRotation(direction,Vector3.back);
+                if (direction.sqrMagnitude > .01f) turntable.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(direction,Vector3.back,Vector3.up),Vector3.up);
             }
             var cameraObject = new GameObject("Mokra portrait camera");
             cameraObject.transform.SetParent(root.transform, false);
@@ -86,6 +91,13 @@ namespace Mokra {
             foreach (var transform in avatar.GetComponentsInChildren<Transform>(true)) transform.gameObject.layer = Layer;
             dirty = true;
         }
+
+        public string Expression(int index,bool active){
+            var meshes=avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true);int at=0;string name="";
+            foreach(var mesh in meshes)if(mesh.sharedMesh)for(int i=0;i<mesh.sharedMesh.blendShapeCount;i++){bool selected=at++==index;mesh.SetBlendShapeWeight(i,selected&&active?100:0);if(selected)name=mesh.sharedMesh.GetBlendShapeName(i);}
+            dirty=true;return name;
+        }
+        public void Tint(Color tint){color.Apply(tint);}
 
         public void Tick(bool visible, bool animate) {
             if (!camera) return;

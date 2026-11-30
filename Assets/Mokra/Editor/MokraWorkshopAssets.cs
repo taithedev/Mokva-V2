@@ -15,7 +15,7 @@ namespace Mokra {
         internal const string Maps = Root + "/Maps";
         internal const string Parts = Root + "/Prefabs";
         internal const string Materials = Root + "/Materials";
-        internal const string PlayerModel = Root + "/Art/Player/MokraV2_Player.fbx";
+        internal const string PlayerModel = Root + "/Art/Player/MokraV2_Playerblendshapes.fbx";
         internal const string CatalogPath = Wardrobe + "/Facility Issue.asset";
         internal const string RemotePath = Parts + "/Mokra Network Avatar.prefab";
 
@@ -143,3 +143,4 @@ namespace Mokra {
         }
     }
 }
+

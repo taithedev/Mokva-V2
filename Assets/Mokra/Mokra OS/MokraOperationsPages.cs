@@ -7,16 +7,11 @@ using UnityEngine;
 namespace Mokra {
     public sealed partial class MokraWardrobe {
         static readonly (string action, string label, bool owner)[] StaffActions = {
-            ("status","LIVE ROOMS",false), ("observe","OBSERVE ROOM",false), ("profile","PLAYER PROFILE",false), ("history","HISTORY",false),
-            ("reports","REPORT QUEUE",false), ("kick","KICK REQUEST",false), ("ban","BAN ACCOUNT",false),
-            ("roomRestriction","ROOM RESTRICTION",false), ("announce","ANNOUNCEMENT",false),
-            ("credits","ADJUST CREDITS",true), ("grant","GRANT ITEM",true), ("verify","VERIFICATION",true),
-            ("moderator","MODERATOR ACCESS",true), ("gameRestriction","GAME RESTRICTION",true),
-            ("maintenance","MAINTENANCE",true), ("restart","RESTART SESSION",true)
+            ("ban","BAN PLAYER",false),("unban","UNBAN PLAYER",true),("credits","GRANT CREDITS",true)
         };
         string roomLabel = "", playMode = "Explore", target = "", reason = "", roomFilter = "", value = "";
         bool privateRoom = true, grant = true, permanent, confirm;
-        int staffPage, safetyPage;
+        int staffPage, safetyPage,serverPage;
         string staffAction = "status";
         string reportCategory = "harassment";
         int resultPage;
@@ -25,8 +20,9 @@ namespace Mokra {
         MokraRoomObservation observation;
 
         void RoomsPage() {
-            Title("Rooms", services && services.Restricted ? services.Bulletin : rooms ? rooms.Status : "Room service unavailable");
+            Title("Servers", services && services.Restricted ? services.Bulletin : rooms ? rooms.Status : "Room service unavailable");
             if (!rooms) return;
+            ui.Label(new Rect(48,628,1100,36),rooms.IdentityStatus,20,color:MokraPanel.Muted);
             string status = rooms.OnlineInRegion is int count ? count.ToString("N0") + " online in " + MokraData.Current.photonRegion.ToUpperInvariant() : "";
             ui.Label(new Rect(797,141,345,42), status, 22, TextAnchor.MiddleRight);
             if (rooms.InRoom) {
@@ -43,11 +39,16 @@ namespace Mokra {
             bool available = rooms.Available && !rooms.Busy;
             ui.Button(new Rect(48,266,345,86), "QUICK JOIN", rooms.QuickJoin, enabled:available);
             ui.Button(new Rect(426,266,345,86), "CREATE A ROOM", () => OpenScreen(MokraOS.Screen.RoomSetup), enabled:available);
-            ui.Button(new Rect(803,266,345,86), rooms.Busy ? "CANCEL" : "REFRESH ONLINE COUNT",
-                rooms.Busy ? (Action)rooms.Cancel : rooms.ConnectForStatus, enabled:rooms.Busy || available);
+            ui.Button(new Rect(803,266,345,86), rooms.Busy ? "CANCEL" : "BROWSE SERVERS",
+                rooms.Busy ? (Action)rooms.Cancel : rooms.Browse, enabled:rooms.Busy || available);
             ui.Button(new Rect(48,403,345,70), RoomCode.Length == 0 ? "ENTER ROOM CODE" : "CODE  /  " + RoomCode,
                 () => OpenScreen(MokraOS.Screen.CodeEntry));
             ui.Button(new Rect(426,403,345,70), "JOIN CODE", () => rooms.Join(RoomCode), enabled: available && RoomCode.Length >= 3);
+            int pages=Mathf.Max(1,(rooms.Servers.Length+2)/3);serverPage=Mathf.Clamp(serverPage,0,pages-1);
+            ui.Button(new Rect(803,403,166,70),"PREVIOUS",()=>{serverPage--;Invalidate();},enabled:serverPage>0);
+            ui.Button(new Rect(982,403,166,70),"NEXT "+(serverPage+1)+"/"+pages,()=>{serverPage++;Invalidate();},enabled:serverPage+1<pages);
+            for(int i=0;i<Mathf.Min(3,rooms.Servers.Length-serverPage*3);i++){var server=rooms.Servers[serverPage*3+i];ui.Button(new Rect(48,489+i*43,1100,38),server.name+" / "+server.mode+" / "+server.players+" of "+server.capacity,()=>rooms.JoinServer(server.id),enabled:available);}
+
         }
 
         void RoomSetupPage() {
@@ -69,7 +70,7 @@ namespace Mokra {
         }
 
         void SafetyPage() {
-            Title("Player safety", services && services.Gateway ? services.Feedback : "Online safety service unavailable");
+            Title("Player safety", services ? "Mute and block apply to this session. Staff review submitted reports." : "Safety service unavailable");
             var peers = rooms ? rooms.Participants : Array.Empty<MokraRooms.Participant>();
             if (selectedPeer != null) selectedPeer = peers.FirstOrDefault(peer => peer.id == selectedPeer.id);
             if (peers.Length == 0) { ui.Label(new Rect(48,263,700,65),"No other players in the room."); return; }
@@ -84,7 +85,7 @@ namespace Mokra {
             ui.Button(new Rect(320,557,204,60),"NEXT", () => { safetyPage++; Invalidate(); }, enabled:safetyPage+1<pages);
             if (selectedPeer == null || !services) return;
             var id = selectedPeer.id;
-            bool ready = services.Gateway && !services.Busy;
+            bool ready = !services.Busy;
             bool muted = services.IsMuted(id), blocked = services.IsBlocked(id);
             ui.Button(new Rect(567,236,579,58), muted ? "UNMUTE VOICE" : "MUTE VOICE",
                 () => services.Social("muted",id,!muted), enabled:ready && !blocked);
@@ -96,63 +97,28 @@ namespace Mokra {
             });
             ui.Button(new Rect(567,469,579,64), "WRITE REPORT", () =>
                 BeginEntry("Report " + selectedPeer.name, "", 140, MokraOS.Screen.Safety,
-                    statement => services.Social("report",id,true,statement,reportCategory)), enabled:ready);
+                    statement => Account.ResolvePlayerName(selectedPeer.name,(accountId,name,error)=>{if(error!=null){services.ReportFeedback("This username could not be verified. Include the visible name in a bug report.");return;}services.ControlAction("reports.submit",new JObject{["TargetPlayFabId"]=accountId,["ExpectedName"]=name,["Reason"]=reportCategory+": "+statement});})), enabled:services.ControlVersion>=6&&!services.Busy);
         }
 
-        void StaffPage() {
-            if (!services || !services.IsStaff) return;
-            Title(services.Role == "owner" ? "Owner console" : "Moderation", services.Feedback);
-            bool owner = services.Role == "owner";
-            var actions = StaffActions.Where(action => !action.owner || owner).ToArray();
-            int pages = (actions.Length + 5) / 6;
-            staffPage = Mathf.Clamp(staffPage,0,pages-1);
-            for (int i = staffPage*6; i < Mathf.Min(actions.Length, staffPage*6+6); i++) {
-                var item = actions[i];
-                ui.Button(new Rect(46,218+(i%6)*55,300,47), item.label, () => {
-                    staffAction = item.action; confirm = false; resultPage = 0; services.ClearStaffResult();
-                    if (item.action == "status" || item.action == "reports") SubmitStaff();
-                    Invalidate();
-                }, staffAction == item.action);
-            }
-            ui.Button(new Rect(46,559,144,52),"PREV", () => { staffPage--; Invalidate(); }, enabled:staffPage>0);
-            ui.Button(new Rect(201,559,145,52),"NEXT", () => { staffPage++; Invalidate(); }, enabled:staffPage+1<pages);
-            if (!services.Gateway) {
-                ui.Label(new Rect(394,238,740,130),"The staff gateway is unavailable.",28,TextAnchor.UpperLeft);
-                return;
-            }
-            if (staffAction == "observe") { ObserveRoom(); return; }
-            bool view = staffAction == "status" || staffAction == "reports" || staffAction == "history" || staffAction == "profile";
-            if (staffAction == "status" || staffAction == "reports") {
-                ResultRows(382,229,766,333);
-                ui.Button(new Rect(382,557,230,58),"REFRESH",SubmitStaff,enabled:!services.Busy);
-                return;
-            }
-            bool targetNeeded = staffAction != "maintenance" && staffAction != "restart" && staffAction != "announce";
-            bool roomNeeded = staffAction == "kick" || staffAction == "roomRestriction" || staffAction == "announce";
-            bool number = staffAction == "credits" || staffAction == "ban" && !permanent || staffAction == "roomRestriction" ||
-                staffAction == "gameRestriction" || staffAction == "maintenance";
-            if (targetNeeded) EntryButton(382,220,370,"PLAYER ID",target,32,text => target = text);
-            if (roomNeeded) EntryButton(774,220,374,"ROOM ID",RoomTarget(),64,text => roomFilter = text);
-            if (!view) {
-                EntryButton(382,286,766,"REASON / MESSAGE",reason,140,text => reason = text);
-                if (number || staffAction == "grant") EntryButton(382,352,370,staffAction == "grant" ? "CATALOG ITEM" :
-                    staffAction == "credits" ? "CREDIT DELTA" : staffAction == "ban" ? "HOURS" : "MINUTES",
-                    value,staffAction == "grant" ? 100 : 8,text => value = text);
-                if (staffAction == "ban" && owner) ui.Button(new Rect(774,352,374,58), permanent ? "PERMANENT" : "TEMPORARY",
-                    () => { permanent = !permanent; Invalidate(); });
-                if (staffAction == "moderator" || staffAction == "verify")
-                    ui.Button(new Rect(774,352,374,58), grant ? "GRANT" : "REMOVE", () => { grant = !grant; Invalidate(); });
-            }
-            if (view) {
-                ResultRows(382,288,766,258);
-            }
-            bool enabled = !services.Busy && (!targetNeeded || target.Length > 0) && (view || reason.Trim().Length >= 3) &&
-                (!number || int.TryParse(value,NumberStyles.Integer,CultureInfo.InvariantCulture,out _)) && (staffAction != "grant" || value.Length > 0);
-            ui.Button(new Rect(382,557,366,60), view ? "LOOK UP" : confirm ? "CONFIRM REQUEST" : "REVIEW REQUEST", () => {
-                if (view || confirm) { confirm = false; SubmitStaff(); }
-                else { confirm = true; Invalidate(); }
-            },enabled:enabled);
-            if (confirm) ui.Button(new Rect(774,557,374,60),"CANCEL",() => { confirm = false; Invalidate(); });
+        string resolvedTarget="",resolvedName="";float resolvedUntil;bool resolving;
+        void StaffPage(){
+            if(!services||!services.IsStaff)return;
+            if(services.ControlVersion>=6){ControlPage();return;}
+            Title(services.Role.ToUpperInvariant()+" CONSOLE",services.Feedback);
+            ui.Label(new Rect(48,228,1100,82),"Choose an action and enter the player’s exact username. Staff protections apply to every request.",24,TextAnchor.UpperLeft);
+            var actions=StaffActions.Where(action=>services.Permission(action.action=="ban"?"BanPlayers":action.action=="unban"?"UnbanPlayers":"GrantCredits")).ToArray();
+            for(int i=0;i<actions.Length;i++){var action=actions[i];ui.Button(new Rect(48+i*370,314,350,55),action.label,()=>{staffAction=action.action;confirm=false;Invalidate();},staffAction==action.action);}
+            if(!actions.Any(a=>a.action==staffAction)&&actions.Length>0)staffAction=actions[0].action;
+            EntryButton(48,389,530,"PLAYER USERNAME",target,25,text=>{target=text;resolvedTarget="";confirm=false;});
+            if(staffAction=="ban")EntryButton(606,389,540,"REASON",reason,140,text=>reason=text);
+            if(staffAction=="ban"||staffAction=="credits")EntryButton(48,465,530,staffAction=="ban"?"DURATION IN HOURS":"CREDIT AMOUNT",value,8,text=>value=text);
+            bool valid=target.Length>0&&!services.Busy&&(staffAction=="unban"||int.TryParse(value,out int amount)&&amount>0&&(staffAction!="ban"||reason.Trim().Length>0));
+            ui.Button(new Rect(606,465,540,60),resolving?"VERIFYING USERNAME":confirm?"CONFIRM FOR "+resolvedName:"REVIEW REQUEST",()=>{
+                if(confirm&&Time.unscaledTime<resolvedUntil){confirm=false;string username=target;target=resolvedTarget;SubmitStaff();target=username;resolvedTarget="";}
+                else{resolving=true;Account.ResolvePlayerName(target,(id,name,error)=>{resolving=false;resolvedTarget=id??"";resolvedName=name??"";resolvedUntil=Time.unscaledTime+15;confirm=error==null;Invalidate();});}
+            },enabled:valid&&actions.Length>0&&!resolving);
+
+            ui.Label(new Rect(48,552,1100,95),"Only supported, authorized actions are available.",23,TextAnchor.UpperLeft,color:MokraPanel.Muted);
         }
 
         bool CanObserve => services && services.IsStaff && services.Gateway && rooms && rooms.InRoom && !rooms.IsPrivate;
@@ -242,7 +208,7 @@ namespace Mokra {
         void SubmitStaff() {
             int.TryParse(value,NumberStyles.Integer,CultureInfo.InvariantCulture,out var number);
             services.Staff(new JObject {
-                ["action"]=staffAction, ["target"]=target, ["reason"]=reason, ["room"]=RoomTarget(),
+                ["action"]=staffAction, ["target"]=target,["name"]=resolvedName, ["reason"]=reason, ["room"]=RoomTarget(),
                 ["minutes"]=number, ["hours"]=number, ["amount"]=number, ["itemId"]=value, ["enabled"]=grant, ["permanent"]=permanent
             });
         }

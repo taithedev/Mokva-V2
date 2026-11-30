@@ -1,5 +1,7 @@
 # Mokra environment model pack
 
+Finished industrial prefabs now reuse these sources under `Assets/Mokra/Environment/Props`; see that folder for collider, atlas and lightmap setup. The source inventory below is retained for authoring reference.
+
 40 original static low-poly meshes organized into five categories. OBJ and MTL assets are directly importable into Blender and Unity. Units are meters, source orientation Z-up, front is -Y. Import in Blender via File > Import > Wavefront (.obj), set forward -Y and up Z if needed; save as .blend for native editing. Unity model orientation and scale should be checked per prefab. Each mesh has named part groups, face normals, planar UVs in meter scale and shared material colors. No external textures or copied game assets. These are mesh sources, not finished textured production prefabs; colliders, lightmaps, LODs and final PBR textures need Unity setup. Models were generated and checked for finite face normals; Blender/Unity rendering and headset performance have not been verified. Existing scene and player rig are untouched.
 
 | Group | Model | Vertices | Faces | Triangles |

@@ -11,7 +11,7 @@ namespace Mokra {
         public LayerMask handSurfaces=1;
         public float armStrength=1.2f,moveSpeed=3.5f,maxSpeed=7,grabRadius=.18f,desktopJumpSpeed=4.6f;
         public bool isMonster {get;private set;}
-        public bool TrackingReady {get;private set;}
+        public bool externalTracking; bool trackedInternally; public bool TrackingReady {get=>externalTracking?XRSettings.isDeviceActive:trackedInternally;private set=>trackedInternally=value;}
         public GorillaLocomotion.Player Locomotion => locomotion;
         public Vector3 SpawnPosition => spawn;
         [Header("VR tracking and locomotion")]
@@ -24,8 +24,9 @@ namespace Mokra {
         [Range(3f,12f)] public float handCorrectionSpeed=8f;
         [Range(.1f,1f)] public float launchThreshold=.35f;
         [Range(2f,30f)] public float desktopAcceleration=16f;
-        public Transform LeftContact => locomotion ? locomotion.leftHandFollower : leftHand;
-        public Transform RightContact => locomotion ? locomotion.rightHandFollower : rightHand;
+        Prism.Locomotion.AYLYN.AYLYN externalLocomotion;
+        public Transform LeftContact => externalTracking&&externalLocomotion&&!externalLocomotion.IsPCActive?externalLocomotion.leftHandFollower:locomotion ? locomotion.leftHandFollower : leftHand;
+        public Transform RightContact => externalTracking&&externalLocomotion&&!externalLocomotion.IsPCActive?externalLocomotion.rightHandFollower:locomotion ? locomotion.rightHandFollower : rightHand;
         readonly List<XRInputSubsystem> xrInputs=new List<XRInputSubsystem>();
         XRInputSubsystem trackingInput;
         bool originDirty=true,focused=true,paused;
@@ -41,6 +42,7 @@ namespace Mokra {
         readonly Collider[] grabHits=new Collider[32];
 
         void Awake() {
+            externalLocomotion=GetComponent<Prism.Locomotion.AYLYN.AYLYN>();
             rb=GetComponent<Rigidbody>();body=GetComponent<CapsuleCollider>();
             spawn=rb.position;spawnRotation=rb.rotation;
             rb.freezeRotation=true;rb.interpolation=RigidbodyInterpolation.Interpolate;
@@ -50,6 +52,7 @@ namespace Mokra {
             handSurfaces &= ~(1<<gameObject.layer);
         }
         void Start() {
+            if(externalTracking)return;
             if(!head||!leftHand||!rightHand)return;
             var sphere=head.GetComponent<SphereCollider>();
             if(!sphere)sphere=head.gameObject.AddComponent<SphereCollider>();
@@ -83,9 +86,12 @@ namespace Mokra {
             rb.position=position;rb.rotation=rotation;transform.SetPositionAndRotation(position,rotation);
             Physics.SyncTransforms();
             if(locomotion)locomotion.InitializeValues();
+            if(externalTracking&&externalLocomotion)externalLocomotion.SynchronizeTrackingState();
         }
+        public void CaptureExternalSpawn(){if(externalTracking){spawn=transform.position;spawnRotation=transform.rotation;}}
         void Update() {
             if(!focused||paused){SuspendTracking();return;}
+            if(externalTracking){ExternalInteraction();return;}
             if(!XRSettings.isDeviceActive) {
                 if(locomotion)locomotion.enabled=false;
                 if(trackingInput!=null)DetachTracking();
@@ -116,6 +122,14 @@ namespace Mokra {
             }else {
                 Drop(ref heldL,Vector3.zero);Drop(ref heldR,Vector3.zero);
             }
+        }
+        void ExternalInteraction(){
+            bool vr=XRSettings.isDeviceActive;
+            bool leftGrip=vr&&InputDevices.GetDeviceAtXRNode(XRNode.LeftHand).TryGetFeatureValue(CommonUsages.gripButton,out var leftPressed)&&leftPressed;
+            bool rightGrip=vr&&InputDevices.GetDeviceAtXRNode(XRNode.RightHand).TryGetFeatureValue(CommonUsages.gripButton,out var rightPressed)&&rightPressed;
+            SampleHand(leftHand,true,ref lastL,ref hadL,ref velL);SampleHand(rightHand,true,ref lastR,ref hadR,ref velR);
+            HandleGrab(LeftContact,vr?leftGrip:MokraInput.Held(Key.E),velL,ref heldL,true);
+            HandleGrab(RightContact,rightGrip,velR,ref heldR,false);
         }
         static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         bool Track(XRNode node,Transform target,out bool grip) {
@@ -162,6 +176,11 @@ namespace Mokra {
         }
         void FixedUpdate() {
             if(!focused||paused)return;
+            if(externalTracking){
+                if(heldL&&LeftContact)heldL.Move(LeftContact.position,leftHand.rotation);
+                if(heldR&&RightContact)heldR.Move(RightContact.position,rightHand.rotation);
+                return;
+            }
             if(!XRSettings.isDeviceActive) {
                 Vector3 direction=new Vector3((MokraInput.Held(Key.D)?1:0)-(MokraInput.Held(Key.A)?1:0),0,(MokraInput.Held(Key.W)?1:0)-(MokraInput.Held(Key.S)?1:0));
                 Vector3 target=transform.TransformDirection(Vector3.ClampMagnitude(direction,1))*moveSpeed;
@@ -228,3 +247,4 @@ namespace Mokra {
 
     }
 }
+

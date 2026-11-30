@@ -20,8 +20,9 @@ namespace Mokra {
             Check(Guid.TryParse(data.photonRealtimeId, out var realtime) && realtime != Guid.Empty, "Photon PUN App ID");
             Check(Guid.TryParse(data.photonVoiceId, out var voice) && voice != Guid.Empty, "Photon Voice App ID");
             Check(Regex.IsMatch(data.currencyCode ?? "", "^[A-Z0-9]{2}$"), "Legacy currency code");
-            if (data.useCloudScript) EditorGUILayout.HelpBox("Deploy CloudScript/MokraCloudScript.js as a live revision. The direct client API is tried first; CloudScript is optional.", MessageType.Info);
+            if (data.useCloudScript) EditorGUILayout.HelpBox("Legacy CloudScript v5 is authoritative. Client operations use ExecuteCloudScript and the existing authenticated PlayFab session.", MessageType.Info);
             EditorGUILayout.HelpBox("Legacy Economy only. Catalog version blank uses the default catalog. PlayFab Evaluation Mode restricts Legacy APIs and classic CloudScript.", MessageType.Info);
+            EditorGUILayout.HelpBox(data.photonAuthentication == MokraPhotonAuthentication.PlayFabCustom ? "Custom Auth: both Photon apps must have PlayFab authentication enabled. Failure never falls back." : "Explicit permitted mode: Photon identities are unverified. PlayFab account permissions do not prove a Photon peer identity.", MessageType.Warning);
             EditorGUILayout.HelpBox("Restart Play Mode after changing service settings. Validation checks ID format, not remote credentials.", MessageType.Info);
         }
 

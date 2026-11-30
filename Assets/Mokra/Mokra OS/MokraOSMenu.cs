@@ -1,7 +1,8 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR;
-using Keyboard = UnityEngine.InputSystem.Keyboard;
+using InputAction = UnityEngine.InputSystem.InputAction;
+using InputActionType = UnityEngine.InputSystem.InputActionType;
 
 namespace Mokra {
     [DefaultExecutionOrder(90)]
@@ -12,7 +13,13 @@ namespace Mokra {
         public MokraServices services;
         MokraWardrobe panel;
         Camera view;
-        bool held;
+        bool held,escapeRequested;float nextToggle;
+        InputAction escapeAction;
+        #region Input
+        void OnEnable(){escapeAction=new InputAction("Mokra OS",InputActionType.Button,"<Keyboard>/escape");escapeAction.performed+=EscapePressed;escapeAction.Enable();}
+        void OnDisable(){escapeAction?.Dispose();escapeAction=null;escapeRequested=false;}
+        void EscapePressed(InputAction.CallbackContext context){escapeRequested=true;}
+        #endregion
         internal bool IsVr => XRSettings.isDeviceActive && player && player.TrackingReady;
         static MokraOSMenu active;
         public static bool IsOpen => active && active.panel && active.panel.gameObject.activeSelf;
@@ -53,20 +60,23 @@ namespace Mokra {
             view = player.head.GetComponent<Camera>();
             if (!view) { enabled = false; return; }
             view.cullingMask &= ~(1 << MokraPreviewStage.Layer);
+            if(active&&active!=this){if(player.externalTracking&&!active.player.externalTracking)active.enabled=false;else{enabled=false;return;}}
             active = this;
         }
 
         void Update() {
-            if (!view) return;
+            if (!view||active!=this) return;
             bool menuHeld = Menu(XRNode.LeftHand) || Menu(XRNode.RightHand);
-            bool pcPressed = !IsVr && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
-            if ((menuHeld && !held) || pcPressed) {
+            bool pcPressed = !IsVr && escapeRequested;escapeRequested=false;
+            if (((menuHeld && !held) || pcPressed)&&Time.unscaledTime>=nextToggle) {
+                nextToggle=Time.unscaledTime+.2f;
                 if (IsOpen) Close();
                 else Open();
             }
             held = menuHeld;
         }
 
+        void OnGUI(){var e=Event.current;if(active==this&&e.type==EventType.KeyDown&&e.keyCode==KeyCode.Escape){escapeRequested=true;e.Use();}}
         static bool Menu(XRNode node) =>
             InputDevices.GetDeviceAtXRNode(node).TryGetFeatureValue(CommonUsages.menuButton, out var pressed) && pressed;
 
