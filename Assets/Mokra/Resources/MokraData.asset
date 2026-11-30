@@ -12,13 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 92bf36ae8b814a6e8914502e450671cd, type: 3}
   m_Name: MokraData
   m_EditorClassIdentifier: 
-  playFabTitleId: 177F54
+  playFabTitleId: 183FAE
+  gameVersion: 2.0.0
   currencyCode: CR
   catalogVersion: DLC
   useCloudScript: 1
   motdKey: MOTD
   refreshSeconds: 60
   loginOnStart: 1
+  photonAuthentication: 1
   photonRealtimeId: a6463ef1-d690-4f23-bc8d-c5fa7880481b
   photonVoiceId: 737d4939-a12e-40e1-ae69-52906518f861
   photonRegion: us

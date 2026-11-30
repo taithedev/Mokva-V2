@@ -1,8 +1,9 @@
 import { createServer } from 'node:http';
+import { createControl } from './control.mjs';
 import { timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-const { MOKRA_CLOUD_KEY, MOKRA_PHOTON_KEY, MOKRA_PHOTON_APP_ID, MOKRA_DB, PORT = '8080' } = process.env;
+const { MOKRA_CLOUD_KEY, MOKRA_PHOTON_KEY, MOKRA_PHOTON_APP_ID, MOKRA_DB, PORT = '8080', HOST = '127.0.0.1' } = process.env;
 if (!MOKRA_DB || !MOKRA_PHOTON_APP_ID || !MOKRA_CLOUD_KEY || MOKRA_CLOUD_KEY.length < 32 ||
     !MOKRA_PHOTON_KEY || MOKRA_PHOTON_KEY.length < 32 || MOKRA_CLOUD_KEY === MOKRA_PHOTON_KEY) {
     throw new Error('Configure the database path, Photon App ID and two distinct gateway secrets.');
@@ -31,6 +32,8 @@ CREATE TABLE IF NOT EXISTS reports(
 CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY, room TEXT, message TEXT, stamp INTEGER);
 CREATE TABLE IF NOT EXISTS maintenance(id INTEGER PRIMARY KEY CHECK(id=1), expires INTEGER, message TEXT, revision INTEGER);
 `);
+
+const control=createControl(db);
 
 const AUTH = /^[A-F0-9]{1,32}$/;
 const staff = role => role === 'owner' || role === 'moderator';
@@ -157,6 +160,7 @@ function manage(a, now) {
 
 function cloud(path, a, now) {
     if (!validId(a.actor)) deny('InvalidActor');
+    if (path === 'control') return control(a,now);
     if (path === 'claim') return claim(a, now);
     if (path === 'complete') {
         if (!['applied','needs_review'].includes(a.state) || !/^[a-f0-9]{32}$/.test(a.request)) deny('InvalidRequest');
@@ -185,6 +189,7 @@ function photon(path, a, now) {
         transaction(() => {
             write('DELETE FROM members WHERE room=?', room);
             write('DELETE FROM rooms WHERE id=?', room);
+            write('DELETE FROM world_objects WHERE room=?', room);
         });
         return {};
     }
@@ -194,6 +199,15 @@ function photon(path, a, now) {
         return {};
     }
     if (!['before-join','join','create'].includes(path)) deny('UnknownRoute');
+    const profile=read('SELECT role,stamp FROM profiles WHERE id=?',actor);
+    const policy=read('SELECT maintenance,beta FROM control_policy WHERE id=1');
+    if(process.env.MOKRA_VERIFIED_MEMBERSHIP==='true'){
+        if(!profile||profile.stamp<now-120000)deny('VerifiedProfileRequired');
+        const bypass=['Owner','Admin','Developer'].includes(profile.role),beta=profile.role!=='Player';
+        const testing=read('SELECT * FROM control_settings WHERE id=1');
+        if((policy?.maintenance||testing?.baseline_maintenance)&&!bypass||(policy?.beta||testing?.baseline_beta)&&!beta)deny('AccessRestricted');
+        if(testing&&JSON.parse(testing.testing_rooms).includes(room)&&!beta)deny('TestingAccessRequired');
+    }
     const { maintenance, restriction } = access(actor, room, now);
     if (maintenance?.expires > now || restriction) deny(restriction ? 'RoomAccessRestricted' : 'Maintenance');
     if (path === 'before-join') {
@@ -229,7 +243,7 @@ async function body(req) {
     return value;
 }
 
-export async function handle(req, res) {
+export async function handle(req, res, diagnostic = null) {
     const [, family, path, extra] = (req.url || '').split('/');
     if (req.method === 'GET' && family === 'health' && !path) return respond(res, 200, { ok: true });
     if (req.method !== 'POST' || extra || !path || !['cloud','photon'].includes(family))
@@ -239,11 +253,11 @@ export async function handle(req, res) {
         return respond(res, 401, { ok: false, ResultCode: 1 });
     try {
         const args = await body(req);
-        const data = (family === 'cloud' ? cloud : photon)(path, args, Date.now());
+        const data = await (family === 'cloud' ? cloud : photon)(path, args, Date.now());
         respond(res, 200, family === 'cloud' ? { ok: true, data } : { ResultCode: 0 });
     } catch (err) {
         const error = err.publicCode || 'GatewayFailure';
-        if (!err.publicCode) process.stderr.write('Gateway request failed at ' + family + '/' + path + '\n');
+        if (!err.publicCode) { if(diagnostic)diagnostic(err);else process.stderr.write('Gateway request failed at ' + family + '/' + path + '\n'); }
         respond(res, 200, family === 'cloud' ? { ok: false, error } : { ResultCode: 1, Message: error });
     }
 }
@@ -251,4 +265,4 @@ export async function handle(req, res) {
 const server = createServer(handle);
 server.requestTimeout = 8000;
 server.headersTimeout = 6000;
-if (import.meta.main) server.listen(Number(PORT));
+if (import.meta.main) server.listen(Number(PORT),HOST);

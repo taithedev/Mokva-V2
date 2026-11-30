@@ -8,7 +8,8 @@ namespace Mokra {
         readonly Vector3[] positions = new Vector3[3];
         readonly Quaternion[] rotations = new Quaternion[3];
         readonly Transform[] targets = new Transform[3];
-        bool received;
+        [Range(4,30)] public float smoothing=18;
+        bool received; readonly float[] networkFingers=new float[6];
         public bool HasTrackedPose => received;
 
         void Awake() {
@@ -21,7 +22,7 @@ namespace Mokra {
         }
 
         public void Receive(float[] values) {
-            if (values == null || values.Length != 21) return;
+            if (values == null || (values.Length != 21 && values.Length != 27)) return;
             foreach (float value in values)
                 if (float.IsNaN(value) || float.IsInfinity(value) || Mathf.Abs(value) > 256) return;
             for (int i = 0; i < targets.Length; i++) {
@@ -31,6 +32,7 @@ namespace Mokra {
                 if (Quaternion.Dot(rotation, rotation) < .25f || Quaternion.Dot(rotation, rotation) > 2f) return;
                 if (i > 0 && Vector3.SqrMagnitude(position - new Vector3(values[0], values[1], values[2])) > 6.25f) return;
             }
+            if(values.Length==27){var driver=avatar.GetComponent<MokraAvatar>();if(driver){for(int f=0;f<6;f++)networkFingers[f]=Mathf.Clamp01(values[21+f]);driver.SetFingerCurls(networkFingers);}}
             for (int i = 0; i < targets.Length; i++) {
                 int start = i * 7;
                 positions[i] = new Vector3(values[start], values[start + 1], values[start + 2]);
@@ -44,9 +46,10 @@ namespace Mokra {
 
         void Update() {
             if (!received) return;
-            float t = 1f - Mathf.Exp(-18f * Time.deltaTime);
+            float t = 1f - Mathf.Exp(-smoothing * Time.deltaTime);
             for (int i = 0; i < targets.Length; i++)
                 targets[i].SetPositionAndRotation(Vector3.Lerp(targets[i].position, positions[i], t), Quaternion.Slerp(targets[i].rotation, rotations[i], t));
         }
     }
 }
+

@@ -1,118 +1,144 @@
+using System;
 using UnityEngine;
 using UnityEngine.XR;
 
 namespace Mokra {
-    // Drives the Mokra player model from the tracked head/hand transforms used by MokraPlayer.
-    // Put it on the imported Mokra model root (a child of the player root) and assign the same
-    // head/leftHand/rightHand transforms. Bones are found by name from the FBX rig.
-    public class MokraAvatar : MonoBehaviour {
-        public Transform head, leftHand, rightHand;
-        [Tooltip("Extra rotation applied to each hand on top of the controller pose (calibration knob).")]
+    [DefaultExecutionOrder(100), DisallowMultipleComponent]
+    public sealed class MokraAvatar : MonoBehaviour {
+        [Serializable]
+        public sealed class Chain {
+            public Transform upper, lower, tip, target, pole;
+            public Vector3 rotationOffset;
+            [NonSerialized] public float upperLength, lowerLength;
+            [NonSerialized] public Quaternion tipOffset;
+            public bool Ready => upper && lower && tip && upperLength > .001f && lowerLength > .001f;
+            public void Initialize() {
+                if (!upper || !lower || !tip) return;
+                upperLength = Vector3.Distance(upper.position, lower.position);
+                lowerLength = Vector3.Distance(lower.position, tip.position);
+                tipOffset = Quaternion.identity;
+            }
+        }
+        [Serializable]
+        public sealed class Finger {
+            public Transform[] bones = Array.Empty<Transform>();
+            [Range(0, 5)] public int channel;
+            public Vector3 axis = Vector3.right;
+            public float curlDegrees = 75;
+            [NonSerialized] public Quaternion[] rest;
+            public void Initialize() {
+                rest = new Quaternion[bones.Length];
+                for (int i = 0; i < bones.Length; i++) if (bones[i]) rest[i] = bones[i].localRotation;
+            }
+        }
+        public Transform head, leftHand, rightHand, bodyTarget;
+        public Transform headBone, eyeL, eyeR;
+        public Chain leftArm = new Chain(), rightArm = new Chain();
+        public Chain[] additionalChains = Array.Empty<Chain>();
+        public Finger[] fingers = Array.Empty<Finger>();
         public Vector3 leftHandEuler, rightHandEuler;
-        [Tooltip("Local axis fingers curl around, and max curl in degrees. Flip the sign if fingers bend backwards.")]
         public Vector3 curlAxis = Vector3.right;
-        public float maxCurl = 75f;
-        public float bodyYawSpeed = 8f;
-        public bool useLocalFingerInput = true;
-
-        Transform headBone, eyeL, eyeR;
+        public float maxCurl = 75, bodyYawSpeed = 8;
+        public bool useLocalFingerInput = true, followBodyPosition;
+        public float[] FingerCurls => curls;
+        readonly float[] curls = new float[6];
         Quaternion headOffset;
-        Vector3 localForward;
-        Arm left, right;
+        Vector3 localForward = Vector3.forward;
+        bool ready;
 
-        class Arm {
-            public Transform upper, lower, hand;
-            public Transform[] index, grip, thumb;
-            public Quaternion[] indexRest, gripRest, thumbRest;
-            public Quaternion handOffset, handRest;
-            public float l1, l2;
-            public float side;
+        #region Binding
+        void Awake() { Bind(); }
+        public void Bind() {
+            if (!headBone) headBone = Find("Head");
+            if (!eyeL) eyeL = Find("Eye.L"); if (!eyeR) eyeR = Find("Eye.R");
+            if (!headBone) { ready = false; return; }
+            Vector3 forward = eyeL && eyeR ? (eyeL.position + eyeR.position) * .5f - headBone.position : transform.forward;
+            localForward = Vector3.ProjectOnPlane(transform.InverseTransformDirection(forward), Vector3.up).normalized;
+            if (localForward.sqrMagnitude < .01f) localForward = Vector3.forward;
+            Quaternion bodyRotation = Quaternion.LookRotation(transform.TransformDirection(localForward), transform.up);
+            headOffset = Quaternion.Inverse(bodyRotation) * headBone.rotation;
+            BindArm(leftArm, "L", 1, bodyRotation); BindArm(rightArm, "R", -1, bodyRotation);
+            foreach (var chain in additionalChains) chain.Initialize();
+            if (fingers.Length == 0) {
+                fingers = new Finger[6];
+                string[] names = { "Index", "Grip", "Thumb" };
+                for (int i = 0; i < 6; i++) {
+                    string side = i < 3 ? "L" : "R", digit = names[i % 3];
+                    fingers[i] = new Finger { channel = i, bones = new[] { Find(digit + "1." + side), Find(digit + "2." + side), Find(digit + "3." + side) }, axis = curlAxis, curlDegrees = maxCurl };
+                }
+            }
+            foreach (var finger in fingers) finger.Initialize();
+            ready = true;
         }
-
-        void Awake() {
-            headBone = Find("Head"); eyeL = Find("Eye.L"); eyeR = Find("Eye.R");
-            Vector3 fwd = (eyeL.position + eyeR.position) * .5f - headBone.position;
-            localForward = Vector3.ProjectOnPlane(transform.InverseTransformDirection(fwd), Vector3.up).normalized;
-            Quaternion bodyRot = Quaternion.LookRotation(transform.TransformDirection(localForward), transform.up);
-            headOffset = Quaternion.Inverse(bodyRot) * headBone.rotation;
-            left = MakeArm("L", 1, bodyRot); right = MakeArm("R", -1, bodyRot);
+        void BindArm(Chain chain, string side, int sign, Quaternion bodyRotation) {
+            if (!chain.upper) chain.upper = Find("UpperArm." + side);
+            if (!chain.lower) chain.lower = Find("LowerArm." + side);
+            if (!chain.tip) chain.tip = Find("Hand." + side);
+            chain.Initialize();
+            var index = Find("Index1." + side);
+            if (!chain.Ready || !index) return;
+            Vector3 along = index.position - chain.tip.position;
+            Vector3 up = Vector3.Cross(along, bodyRotation * Vector3.forward) * sign;
+            if (along.sqrMagnitude > .00001f && up.sqrMagnitude > .00001f)
+                chain.tipOffset = Quaternion.Inverse(Quaternion.LookRotation(along, up)) * chain.tip.rotation;
         }
-
-        Arm MakeArm(string s, float side, Quaternion bodyRot) {
-            var a = new Arm { upper = Find("UpperArm." + s), lower = Find("LowerArm." + s), hand = Find("Hand." + s), side = side };
-            a.l1 = Vector3.Distance(a.upper.position, a.lower.position);
-            a.l2 = Vector3.Distance(a.lower.position, a.hand.position);
-            a.handRest = a.hand.localRotation;
-            a.index = new[] { Find("Index1." + s), Find("Index2." + s) };
-            a.grip = new[] { Find("Grip1." + s), Find("Grip2." + s) };
-            a.thumb = new[] { Find("Thumb1." + s), Find("Thumb2." + s) };
-            a.indexRest = Rest(a.index); a.gripRest = Rest(a.grip); a.thumbRest = Rest(a.thumb);
-            // Rest pose assumption: controller forward runs along the hand, controller up is the back of the hand.
-            Vector3 along = a.index[0].position - a.hand.position;
-            Vector3 up = Vector3.Cross(along, bodyRot * Vector3.forward) * side;
-            a.handOffset = Quaternion.Inverse(Quaternion.LookRotation(along, up)) * a.hand.rotation;
-            return a;
+        Transform Find(string bone) {
+            foreach (var item in GetComponentsInChildren<Transform>(true)) if (item.name == bone) return item;
+            return null;
         }
+        #endregion
 
+        #region Pose
         void LateUpdate() {
-            if (!head) return;
-            // Body yaw follows the HMD, then the root moves so the eyes sit at the HMD.
-            Vector3 hmdFwd = Vector3.ProjectOnPlane(head.forward, Vector3.up);
-            if (hmdFwd.sqrMagnitude > 1e-4f) {
-                Quaternion want = Quaternion.FromToRotation(transform.TransformDirection(localForward), hmdFwd.normalized) * transform.rotation;
+            if (!ready || !head) return;
+            if (bodyTarget && followBodyPosition) transform.position = bodyTarget.position;
+            Vector3 forward = Vector3.ProjectOnPlane(bodyTarget ? bodyTarget.forward : head.forward, Vector3.up);
+            if (forward.sqrMagnitude > .0001f) {
+                Quaternion want = Quaternion.AngleAxis(Vector3.SignedAngle(transform.TransformDirection(localForward),forward.normalized,Vector3.up),Vector3.up) * transform.rotation;
                 transform.rotation = Quaternion.Slerp(transform.rotation, want, 1 - Mathf.Exp(-bodyYawSpeed * Time.deltaTime));
             }
             headBone.rotation = head.rotation * headOffset;
-            transform.position += head.position - (eyeL.position + eyeR.position) * .5f;
-
-            Solve(left, leftHand, leftHandEuler, XRNode.LeftHand);
-            Solve(right, rightHand, rightHandEuler, XRNode.RightHand);
+            Vector3 eyes = eyeL && eyeR ? (eyeL.position + eyeR.position) * .5f : headBone.position;
+            transform.position += head.position - eyes;
+            Solve(leftArm, leftHand, leftHandEuler, new Vector3(1, -1, -1));
+            Solve(rightArm, rightHand, rightHandEuler, new Vector3(-1, -1, -1));
+            foreach (var chain in additionalChains) Solve(chain, chain.target, chain.rotationOffset, Vector3.back);
+            if (useLocalFingerInput) SampleFingers(curls);
+            foreach (var finger in fingers) {
+                if (finger.channel < 0 || finger.channel >= curls.Length) continue;
+                for (int i = 0; i < finger.bones.Length; i++) if (finger.bones[i])
+                    finger.bones[i].localRotation = finger.rest[i] * Quaternion.AngleAxis(curls[finger.channel] * finger.curlDegrees, finger.axis);
+            }
         }
-
-        void Solve(Arm a, Transform target, Vector3 euler, XRNode node) {
-            if (!target) return;
-            Vector3 root = a.upper.position, goal = target.position;
-            Vector3 toGoal = goal - root;
-            float d = Mathf.Clamp(toGoal.magnitude, Mathf.Abs(a.l1 - a.l2) + 1e-3f, a.l1 + a.l2 - 1e-3f);
-            Vector3 dir = toGoal.normalized;
-            // Elbows bend outward, down and back like the reference pose.
-            Vector3 pole = transform.rotation * new Vector3(a.side, -1f, -1f);
-            Vector3 bendDir = Vector3.ProjectOnPlane(pole, dir).normalized;
-            float cos = (a.l1 * a.l1 + d * d - a.l2 * a.l2) / (2 * a.l1 * d);
-            float ang = Mathf.Acos(Mathf.Clamp(cos, -1, 1));
-            Vector3 elbow = root + (dir * Mathf.Cos(ang) + bendDir * Mathf.Sin(ang)) * a.l1;
-            a.upper.rotation = Quaternion.FromToRotation(a.lower.position - root, elbow - root) * a.upper.rotation;
-            a.lower.rotation = Quaternion.FromToRotation(a.hand.position - a.lower.position, root + dir * d - a.lower.position) * a.lower.rotation;
-            Quaternion want = target.rotation * Quaternion.Euler(euler) * a.handOffset;
-            // Share half of the wrist twist with the forearm so a rotated controller doesn't pinch the wrist.
-            Vector3 axis = (a.hand.position - a.lower.position).normalized;
-            Quaternion diff = want * Quaternion.Inverse(a.lower.rotation * a.handRest);
-            Vector3 p = Vector3.Project(new Vector3(diff.x, diff.y, diff.z), axis);
-            Quaternion twist = new Quaternion(p.x, p.y, p.z, diff.w).normalized;
-            a.lower.rotation = Quaternion.Slerp(Quaternion.identity, twist, .5f) * a.lower.rotation;
-            a.hand.rotation = want;
-
-            if (!useLocalFingerInput) return;
-            var dev = InputDevices.GetDeviceAtXRNode(node);
-            dev.TryGetFeatureValue(CommonUsages.trigger, out float trigger);
-            dev.TryGetFeatureValue(CommonUsages.grip, out float grip);
-            dev.TryGetFeatureValue(CommonUsages.primaryTouch, out bool thumbTouch);
-            Curl(a.index, a.indexRest, trigger);
-            Curl(a.grip, a.gripRest, grip);
-            Curl(a.thumb, a.thumbRest, thumbTouch ? 1 : 0);
+        void Solve(Chain chain, Transform target, Vector3 offset, Vector3 defaultPole) {
+            if (!chain.Ready || !target) return;
+            Vector3 root = chain.upper.position, delta = target.position - root;
+            if (delta.sqrMagnitude < .000001f) return;
+            float distance = Mathf.Clamp(delta.magnitude, Mathf.Abs(chain.upperLength - chain.lowerLength) + .0001f, chain.upperLength + chain.lowerLength - .0001f);
+            Vector3 direction = delta.normalized;
+            Vector3 pole = chain.pole ? chain.pole.position - root : transform.TransformDirection(defaultPole);
+            Vector3 bend = Vector3.ProjectOnPlane(pole, direction).normalized;
+            if (bend.sqrMagnitude < .01f) bend = Vector3.Cross(direction, transform.right).normalized;
+            float cosine = (chain.upperLength * chain.upperLength + distance * distance - chain.lowerLength * chain.lowerLength) / (2 * chain.upperLength * distance);
+            float angle = Mathf.Acos(Mathf.Clamp(cosine, -1, 1));
+            Vector3 elbow = root + (direction * Mathf.Cos(angle) + bend * Mathf.Sin(angle)) * chain.upperLength;
+            chain.upper.rotation = Quaternion.FromToRotation(chain.lower.position - root, elbow - root) * chain.upper.rotation;
+            chain.lower.rotation = Quaternion.FromToRotation(chain.tip.position - chain.lower.position, root + direction * distance - chain.lower.position) * chain.lower.rotation;
+            chain.tip.rotation = target.rotation * Quaternion.Euler(offset) * chain.tipOffset;
         }
-
-        void Curl(Transform[] bones, Quaternion[] rest, float amount) {
-            for (int i = 0; i < bones.Length; i++)
-                bones[i].localRotation = rest[i] * Quaternion.AngleAxis(amount * maxCurl, curlAxis);
+        public void SetFingerCurls(float[] values) {
+            if (values == null || values.Length != 6) return;
+            for (int i = 0; i < 6; i++) curls[i] = float.IsNaN(values[i]) ? 0 : Mathf.Clamp01(values[i]);
         }
-
-        static Quaternion[] Rest(Transform[] t) { var r = new Quaternion[t.Length]; for (int i = 0; i < t.Length; i++) r[i] = t[i].localRotation; return r; }
-
-        Transform Find(string bone) {
-            foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name == bone) return t;
-            Debug.LogError($"MokraAvatar: bone '{bone}' not found on {name}", this);
-            return transform;
+        public static void SampleFingers(float[] values) {
+            for (int side = 0; side < 2; side++) {
+                var device = InputDevices.GetDeviceAtXRNode(side == 0 ? XRNode.LeftHand : XRNode.RightHand);
+                device.TryGetFeatureValue(CommonUsages.trigger, out float trigger);
+                device.TryGetFeatureValue(CommonUsages.grip, out float grip);
+                device.TryGetFeatureValue(CommonUsages.primaryTouch, out bool thumb);
+                values[side * 3] = trigger; values[side * 3 + 1] = grip; values[side * 3 + 2] = thumb ? 1 : 0;
+            }
         }
+        #endregion
     }
 }

@@ -96,7 +96,8 @@ namespace Mokra {
 
         void Apply() {
             var cuffs = catalog ? catalog.Find(equipped[(int)Slot.Hands]) : null;
-            string id = Owns(cuffs) ? cuffs.id : null;
+            var tracking=player?player.GetComponent<MokraTrackedAvatarBinding>():null;
+            string id = Owns(cuffs)&&(!tracking||!tracking.outfit) ? cuffs.id : null;
             if (id != shownHands) {
                 ClearHands();
                 shownHands = id;

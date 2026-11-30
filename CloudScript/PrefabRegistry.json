@@ -1,0 +1,292 @@
+[
+  {
+    "id": "a17671e913c09c541ac13f0f7a60c3d8",
+    "label": "BeaconLight Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "372333780bfbc8e4f87470d351a00095",
+    "label": "BeaconLight Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "e7d571c6273e51d4dbbb75228c771a50",
+    "label": "CableBundle Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "10e480c7d2a7548478f80801010f3b6b",
+    "label": "CableBundle Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "cb405167cdd75654b994a2c34cf3ec20",
+    "label": "CableTray Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "39f8d1f5a08476e40ade2b05d245d2df",
+    "label": "CableTray Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "3d6c0b0a5b20a9c43ab05bfd63b5bd23",
+    "label": "CeilingLight Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "f6fa1cb263c84d84a9ea03d53b967c4c",
+    "label": "CeilingLight Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "8886441bf0658204c9441f43ff656ae2",
+    "label": "ControlDesk Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "64d876bad1591f0409e71a2ed5f8b3d7",
+    "label": "ControlDesk Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "79e632ce124d78b40b46fb67b589e44a",
+    "label": "CoolantTank Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "1d4e63f8bb75ded428c238d733588df3",
+    "label": "CoolantTank Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "62e84a2a656d92d459e416b04e132de0",
+    "label": "ElectricalCabinet Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "c7c9deb2963bb36489d322d2a980ca80",
+    "label": "ElectricalCabinet Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "94559bf6d7acaf245a473fdde013a9fb",
+    "label": "Generator Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "cdf3d8d41f5ca7b4f9bc8296bbc01a9d",
+    "label": "Generator Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "683133b4b148d834e8e36df1dc9b14b2",
+    "label": "JunctionBox Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "e973207627a48c541861cf5af3709718",
+    "label": "JunctionBox Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "1fda3926bbf242f4f90a29920ba06189",
+    "label": "OilDrum Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "58a157493ad2b42478e4bd3865fa5ed8",
+    "label": "OilDrum Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "13391a5752d108a4fa87c7c9c85fc697",
+    "label": "Pump Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "4288f38a0de384942a47e2a30e5b8036",
+    "label": "Pump Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "5de70ba6dd9ed7f428fd80c9d7624985",
+    "label": "Recycler Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "033f43147fc7a8848b6e2365857d1157",
+    "label": "Recycler Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "81a8c6c8a52fdda4ca764be9fcb4aea3",
+    "label": "RelayRack Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "d06cfb8f102c30443af4a3ec00cea47c",
+    "label": "RelayRack Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "ead7cb82ff7ddea45a81e1e28a69db36",
+    "label": "ShippingCase Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "3a546c36bfe914c4c89eca08be9c6eb0",
+    "label": "ShippingCase Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "adef85ba3614d894ba267e9682a499a3",
+    "label": "StorageLocker Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "327c39abec1354a47904e629f48b5b70",
+    "label": "StorageLocker Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "0dfabfe80e8e24641a3f7b8faefe634b",
+    "label": "ToolCart Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "f71557b3f956b8840bbe1adf35731c35",
+    "label": "ToolCart Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "2d3043f7de8f157409977a007063b19f",
+    "label": "Turbine Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "5081c5fae21c79547bd0077e359efa38",
+    "label": "Turbine Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "ecf90130dce76f848af215462ce11edc",
+    "label": "WallConduit Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "474de45bc0f1aa3488bd2571e870ee50",
+    "label": "WallConduit Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "0e59eb1fd8143554eab2f01a1a0f2f5a",
+    "label": "WallVent Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "92740b37722a58842949f13228a7b200",
+    "label": "WallVent Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "f1a031f353d207648a0dc893d94c41cc",
+    "label": "Workbench Facility",
+    "category": "Equipment"
+  },
+  {
+    "id": "612bfce92c28cce4b86f86ee1c6717ba",
+    "label": "Workbench Oxide",
+    "category": "Equipment"
+  },
+  {
+    "id": "5ff733bfd23aa3d4f87242a8b9f79286",
+    "label": "Pallet Facility",
+    "category": "Storage"
+  },
+  {
+    "id": "0e9392e98ba774e49b89673ba0cb6a6d",
+    "label": "Pallet Oxide",
+    "category": "Storage"
+  },
+  {
+    "id": "b01d60cc655a9dc4682a67d283448f1d",
+    "label": "StorageShelf Facility",
+    "category": "Storage"
+  },
+  {
+    "id": "087354f872e44744ab8c7dcab5296897",
+    "label": "StorageShelf Oxide",
+    "category": "Storage"
+  },
+  {
+    "id": "3ed0abdd84bfa5d429152fde5712c0fe",
+    "label": "SupplyCrate Facility",
+    "category": "Storage"
+  },
+  {
+    "id": "ae0ba768bc66fa94ebd2f2cd2b6fcfe3",
+    "label": "SupplyCrate Oxide",
+    "category": "Storage"
+  },
+  {
+    "id": "fff6549b559e14c4bb6a18042dc254aa",
+    "label": "DuctElbow Facility",
+    "category": "Utilities"
+  },
+  {
+    "id": "a0e1d8cfd58e03c4086acd00d7833af9",
+    "label": "DuctElbow Oxide",
+    "category": "Utilities"
+  },
+  {
+    "id": "512b8da9c6e24294fbd835c6b11a42e5",
+    "label": "DuctStraight Facility",
+    "category": "Utilities"
+  },
+  {
+    "id": "cc09d46dac29ad645a82dec8773c0bbd",
+    "label": "DuctStraight Oxide",
+    "category": "Utilities"
+  },
+  {
+    "id": "7c12a35b8d8e7264e89e0c5ca10f8a35",
+    "label": "ElbowPipe Facility",
+    "category": "Utilities"
+  },
+  {
+    "id": "d606d324f6f39124e80617af2791e88b",
+    "label": "ElbowPipe Oxide",
+    "category": "Utilities"
+  },
+  {
+    "id": "f517ebbb7515dfc48bfa48ba4670d63b",
+    "label": "StraightPipe Facility",
+    "category": "Utilities"
+  },
+  {
+    "id": "920cd7ae8390285429be95d5e4c03458",
+    "label": "StraightPipe Oxide",
+    "category": "Utilities"
+  },
+  {
+    "id": "fa204afa7e626774e997012bcdc2e59b",
+    "label": "TeePipe Facility",
+    "category": "Utilities"
+  },
+  {
+    "id": "324e9415525905646a962738ca052a0f",
+    "label": "TeePipe Oxide",
+    "category": "Utilities"
+  },
+  {
+    "id": "64d828a4c71ac3f43a060747bbe6bb7c",
+    "label": "ValveAssembly Facility",
+    "category": "Utilities"
+  },
+  {
+    "id": "0309e67c986ffd74a95850f1412b027b",
+    "label": "ValveAssembly Oxide",
+    "category": "Utilities"
+  }
+]

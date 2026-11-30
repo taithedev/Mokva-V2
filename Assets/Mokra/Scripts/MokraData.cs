@@ -5,9 +5,12 @@ using Photon.Pun;
 #endif
 
 namespace Mokra {
+    public enum MokraPhotonAuthentication { Unconfigured = 0, PermittedUnverified = 1, PlayFabCustom = 2 }
+
     public sealed class MokraData : ScriptableObject {
         [Header("PlayFab")]
         public string playFabTitleId;
+        public string gameVersion = "2.0.0";
         public string currencyCode = "CR";
 
         public string catalogVersion = "DLC";
@@ -16,10 +19,12 @@ namespace Mokra {
         [Min(30)] public float refreshSeconds = 60;
         public bool loginOnStart = true;
         [Header("Photon PUN / Voice")]
+        [Tooltip("PermittedUnverified uses the app's existing unauthenticated connection method. PlayFabCustom requires valid PlayFab tokens for Realtime and Voice and never falls back.")]
+        public MokraPhotonAuthentication photonAuthentication = MokraPhotonAuthentication.Unconfigured;
         public string photonRealtimeId;
         public string photonVoiceId;
         public string photonRegion = "us";
-        public string photonAppVersion = "MokraFacility-1";
+        public string photonAppVersion = "MokraFacility-2";
 
         static MokraData current;
         public static MokraData Current {

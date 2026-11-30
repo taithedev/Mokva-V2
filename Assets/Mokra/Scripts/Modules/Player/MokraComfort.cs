@@ -9,11 +9,12 @@ namespace Mokra {
         public bool contactFeedback=true;
         public int volume=100, turnHand=1, detail=1, sensitivity=1;
         MokraPlayer player;
+        Prism.Locomotion.AYLYN.AYLYN aylyn;
         MokraDesktopView desktop;
         MokraFacilityLighting lighting;
         bool armed=true,lastL,lastR;
         void Awake(){
-            player=GetComponent<MokraPlayer>();
+            player=GetComponent<MokraPlayer>();aylyn=GetComponent<Prism.Locomotion.AYLYN.AYLYN>();
             snapDegrees=Mathf.Clamp(PlayerPrefs.GetFloat("Mokra.SnapDegrees",snapDegrees),15,60);
             snapEnabled=PlayerPrefs.GetInt("Mokra.SnapEnabled",snapEnabled?1:0)!=0;
             hapticsEnabled=PlayerPrefs.GetInt("Mokra.Haptics",hapticsEnabled?1:0)!=0;
@@ -31,6 +32,7 @@ namespace Mokra {
         }
         void ApplyExtras(){
             AudioListener.volume=volume/100f;
+            if(aylyn){aylyn.turnMode=snapEnabled?Prism.Locomotion.AYLYN.TurnMode.Snap:Prism.Locomotion.AYLYN.TurnMode.None;aylyn.snapDegreesOverride=snapDegrees;aylyn.turnController=turnHand==0?Prism.Locomotion.AYLYN.ControllerChoice.Left:Prism.Locomotion.AYLYN.ControllerChoice.Right;aylyn.pcMouseSensitivity=sensitivity==0?1:sensitivity==1?1.6f:2.4f;}
             if(desktop)desktop.mouseSensitivity=sensitivity==0?.075f:sensitivity==1?.125f:.2f;
             if(lighting)lighting.maxRealtimeLights=detail==0?4:detail==1?5:8;
             if(player&&player.head){
@@ -67,9 +69,14 @@ namespace Mokra {
             MokraHaptics.Enabled=haptics;
             PlayerPrefs.SetInt("Mokra.SnapEnabled",snap?1:0);
             PlayerPrefs.SetFloat("Mokra.SnapDegrees",snapDegrees);
-            PlayerPrefs.SetInt("Mokra.Haptics",haptics?1:0);PlayerPrefs.Save();
+            PlayerPrefs.SetInt("Mokra.Haptics",haptics?1:0);PlayerPrefs.Save();ApplyExtras();
         }
         void LateUpdate(){
+            if(aylyn){
+                bool left=aylyn.wasLeftHandTouching,right=aylyn.wasRightHandTouching;
+                if(contactFeedback){if(left&&!lastL)MokraHaptics.Pulse(true,.12f,.035f);if(right&&!lastR)MokraHaptics.Pulse(false,.12f,.035f);}
+                lastL=left;lastR=right;return;
+            }
             var loco=player.Locomotion;
             if(!player.TrackingReady||!loco){armed=false;lastL=lastR=false;return;}
             var device=InputDevices.GetDeviceAtXRNode(turnHand==0?XRNode.LeftHand:XRNode.RightHand);

@@ -7,6 +7,7 @@ namespace Prism.Locomotion.AYLYN
     using System.Collections;
     using Prism.Framework.Inputs;
     using UnityEngine;
+    using Input = Prism.Locomotion.AYLYN.AylynInput;
     using Prism.Locomotion.AYLYN.Components;
 
     public class AYLYN : MonoBehaviour
@@ -61,7 +62,8 @@ namespace Prism.Locomotion.AYLYN
         public float minStrokeSpeed = 1f;
         public float maxSpeed = 10f;
 
-        float snapAngle => turnSpeed * 10f;
+        [Range(0,90)] public float snapDegreesOverride;
+        float snapAngle => snapDegreesOverride>0?snapDegreesOverride:turnSpeed * 10f;
         float smoothSpeed => turnSpeed * 40f;
 
         Rigidbody rb;
@@ -85,6 +87,7 @@ namespace Prism.Locomotion.AYLYN
         Vector3 lastRawLHandPos, lastRawRHandPos;
         Vector3 pcEextVel;
 
+        public bool desktopInputBlocked;
         bool pcActive;
         float pcYaw, pcPitch;
         void Awake()
@@ -102,6 +105,7 @@ namespace Prism.Locomotion.AYLYN
                 origUseGrav = rb.useGravity;
                 cachedGravity = true;
             }
+            velocityHistorySize = Mathf.Clamp(velocityHistorySize, 2, 64);
             velHistory = new Vector3[velocityHistorySize];
             lastLHandPos = leftHandFollower.position;
             lastRHandPos = rightHandFollower.position;
@@ -112,11 +116,15 @@ namespace Prism.Locomotion.AYLYN
             lastPos = transform.position;
         }
 
+        public void SynchronizeTrackingState(){InitializeValues();pcYaw=transform.eulerAngles.y;pcPitch=NormalizePitch(headCollider.transform.localEulerAngles.x);}
+        void Start(){if(!UnityEngine.XR.XRSettings.isDeviceActive)SetPCActive(true);}
         void Update()
         {
             CheckSwimming();
 
-            if (Input.GetKeyDown(KeyCode.Escape)) SetPCActive(!pcActive);
+            bool desktop=!UnityEngine.XR.XRSettings.isDeviceActive;
+            if(desktop!=pcActive)SetPCActive(desktop);
+            if(desktop){bool menu=desktopInputBlocked;Cursor.lockState=menu?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=menu;}
 
             if (pcActive) PCLocomotion();
             else
@@ -500,11 +508,13 @@ namespace Prism.Locomotion.AYLYN
 
         void PCLocomotion()
         {
+            if(!Application.isFocused||desktopInputBlocked){if(rb)rb.velocity=new Vector3(0,rb.velocity.y,0);return;}
             pcYaw += Input.GetAxis("Mouse X") * pcMouseSensitivity;
             pcPitch = Mathf.Clamp(pcPitch - Input.GetAxis("Mouse Y") * pcMouseSensitivity, -80f, 80f);
 
             if (headCollider.transform) headCollider.transform.localEulerAngles = new Vector3(pcPitch, 0f, 0f);
             transform.eulerAngles = new Vector3(0f, pcYaw, 0f);
+            if(bodyCollider)bodyCollider.transform.SetPositionAndRotation(headCollider.transform.position-Vector3.up*bodyCollider.height*.5f,Quaternion.Euler(0,pcYaw,0));
 
             if (Input.GetMouseButtonDown(0))
                 Interact();
@@ -653,3 +663,7 @@ This license applies to all Prism scripts unless stated otherwise.
 ────────────────────────────────────────────────────
 
 */
+
+
+
+

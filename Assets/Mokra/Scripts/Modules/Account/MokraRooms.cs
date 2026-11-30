@@ -7,6 +7,7 @@ using Photon.Pun;
 
 namespace Mokra {
 #if PHOTON_UNITY_NETWORKING
+    [DefaultExecutionOrder(-450),DisallowMultipleComponent]
     public sealed partial class MokraRooms : MonoBehaviourPunCallbacks, Photon.Realtime.IOnEventCallback {
 #else
     public sealed partial class MokraRooms : MonoBehaviour {
@@ -14,6 +15,7 @@ namespace Mokra {
         public MokraPlayer player;
         public MokraLoadout loadout;
         public MokraRemoteRig remoteRig;
+        public MokraFacialAnimation localFace;
         public MokraServices services;
         public event Action Changed;
         static readonly Regex Code = new Regex("^[A-Z0-9]{3,12}$");
@@ -31,30 +33,41 @@ namespace Mokra {
         public bool IsOpen { get; private set; }
         public bool InRoom { get; private set; }
         public bool Busy { get; private set; }
+        public bool PlayFabNetworkAuthenticated {get;private set;}
+        public string IdentityStatus => PlayFabNetworkAuthenticated ? "Verified connection identity" : "Unverified connection identity";
 
         public sealed class Participant {
             public string id, name;
+            public bool verified;
         }
 
+        public sealed class ServerListing {public string id,name,mode;public int players,capacity;}
+        public ServerListing[] Servers {get;private set;} = Array.Empty<ServerListing>();
+        public void Browse()=>Request(Operation.Browse, "");
+        public void JoinServer(string room){if(Array.Exists(Servers,server=>server.id==room))Request(Operation.Exact,room);}
         public Participant[] Participants { get; private set; } = Array.Empty<Participant>();
 
         public bool Available {
             get {
 #if PHOTON_UNITY_NETWORKING
                 return Guid.TryParse(AppId, out var app) && app != Guid.Empty && loadout && loadout.account && loadout.account.IsReady &&
-                    (!services || !services.Restricted);
+                    services && !services.Restricted && MokraData.Current.photonAuthentication != MokraPhotonAuthentication.Unconfigured;
 #else
                 return false;
 #endif
             }
         }
 
-        enum Operation { None, QuickJoin, Join, Create, Exact, Connect }
+        enum Operation { None, QuickJoin, Join, Create, Exact, Connect, Browse }
         Operation pending;
         string requestedCode, requestedName, requestedMode;
-        bool requestedPrivate;
+        bool requestedPrivate;float requestDeadline;
 
+        static MokraRooms active;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetActive()=>active=null;
         void Awake() {
+            if(active&&active!=this){gameObject.SetActive(false);Destroy(gameObject);return;}active=this;
             if (!player) player = FindObjectOfType<MokraPlayer>();
             if (!loadout) loadout = FindObjectOfType<MokraLoadout>();
             Status = IdleStatus();
@@ -85,7 +98,8 @@ namespace Mokra {
         }
 
         void Request(Operation operation, string code) {
-            if (!Available || Busy || InRoom) { Report(IdleStatus()); return; }
+            if (Busy || InRoom) return;
+            if (!Available) { Report(IdleStatus()); return; }
             code = (code ?? "").Trim();
             if (operation == Operation.Join || operation == Operation.Create) {
                 code = code.ToUpperInvariant();
@@ -93,7 +107,7 @@ namespace Mokra {
             }
             requestedCode = code;
             pending = operation;
-            Busy = true;
+            Busy = true;requestDeadline=Time.unscaledTime+35;
             Report("Connecting to room service.");
             BeginPhoton();
         }
@@ -128,6 +142,7 @@ namespace Mokra {
 
         string IdleStatus() {
 #if PHOTON_UNITY_NETWORKING
+            if (MokraData.Current.photonAuthentication == MokraPhotonAuthentication.Unconfigured) return "Choose an explicit Photon authentication mode in Mokra Data.";
             if (services && services.Restricted) return services.Bulletin ?? "Room access is restricted.";
             if (!Guid.TryParse(AppId, out var app) || app == Guid.Empty) return "Photon App ID has not been configured.";
             return loadout && loadout.account && loadout.account.IsReady

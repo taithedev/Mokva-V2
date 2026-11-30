@@ -1,6 +1,6 @@
 # Mokra V2 project structure
 
-Open the project in Unity 2022.3.62f1. The enabled scene is `Assets/Mokra/Generated/TestMap.unity`.
+Open the project in Unity 2022.3.62f1. The active production scene is `Assets/Mokra/Generated/Main.unity`. The earlier TestMap remains available.
 
 | Location | Contents |
 | --- | --- |
@@ -8,6 +8,7 @@ Open the project in Unity 2022.3.62f1. The enabled scene is `Assets/Mokra/Genera
 | `Assets/Mokra/Mokra Wardrobe` | Shared loadout, display rig, equipment catalog, wardrobe station, and ten cosmetic prefabs |
 | `Assets/Mokra/Maps` | The Intake & Relay wing prefab |
 | `Assets/Mokra/Prefabs` | Network avatar prefab using the original Mokra FBX |
+| `Assets/Mokra/Environment/Props` | 58 atlas-based industrial prefabs, meshes, sources and materials |
 | `Assets/Mokra/Materials` and `Assets/Mokra/Textures` | Shared materials and tiled environment textures |
 | `Assets/Mokra/Scripts/Modules` | Locomotion, room transport, world interaction, account, and gameplay functions |
 | `Assets/Mokra/Settings` | XR loader settings for PCVR and Android |

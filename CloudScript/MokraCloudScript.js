@@ -1,341 +1,480 @@
-"use strict";
 
-function mokraError(e) {
-    var info = e && e.apiErrorInfo && e.apiErrorInfo.apiError;
-    return {
-        ok: false,
-        error: info && info.error ? info.error : "CloudScriptError",
-        errorCode: info && info.errorCode ? info.errorCode : 0
-    };
+var MOKRA = {
+    GameName: "Mokra V2",
+    CloudScriptVersion: 6,
+    GameVersion: "2.0.0",
+    PhotonVersion: "MokraFacility-2",
+    PhotonRegion: "us",
+    PlayFabTitleId: "183FAE",
+    RefreshSeconds: 60,
+    CatalogVersion: "DLC",
+    MotdKey: "MOTD",
+
+    MaintenanceMode: false,
+    BetaOnly: false,
+    Announcement: "Welcome to Mokra V2!",
+
+    OwnerMasterIds: [],
+    AdminMasterIds: [],
+    ModeratorMasterIds: [],
+    BetaTesterMasterIds: [],
+    DeveloperMasterIds: [],
+
+    CreditsCurrency: "CR",
+    EnableCreditGrants: false,
+    MaxCreditGrant: 10000,
+
+    AdminMaxBanHours: 168,
+    ModeratorMaxBanHours: 24,
+    OwnerMaxBanHours: 8760,
+
+    EnablePlayerColors: true,
+    DefaultColor: { R: 15, G: 15, B: 15 }
+};
+
+function hasId(ids, id) {
+    return typeof id === "string" &&
+        id.length > 0 &&
+        ids.indexOf(id) !== -1;
 }
 
-handlers.GetMokraInventory = function () {
-    if (!currentPlayerId) return { ok: false, error: "NotAuthenticated", errorCode: 0 };
-    try {
-        var result = server.GetUserInventory({ PlayFabId: currentPlayerId });
-        return { ok: true, data: {
-            Inventory: result.Inventory || [],
-            VirtualCurrency: result.VirtualCurrency || {}
-        }};
-    } catch (e) {
-        return mokraError(e);
-    }
-};
+function roles(id) {
+    var owner = hasId(MOKRA.OwnerMasterIds, id);
+    var admin = hasId(MOKRA.AdminMasterIds, id);
+    var moderator = hasId(MOKRA.ModeratorMasterIds, id);
+    var developer = hasId(MOKRA.DeveloperMasterIds, id);
+    var beta = hasId(MOKRA.BetaTesterMasterIds, id);
 
-handlers.GetMokraCatalog = function (args) {
-    if (!currentPlayerId) return { ok: false, error: "NotAuthenticated", errorCode: 0 };
-    var version = args && args.CatalogVersion;
-    if (version != null && (typeof version !== "string" || version.length > 100))
-        return { ok: false, error: "InvalidParams", errorCode: 0 };
-    try {
-        var result = server.GetCatalogItems(version ? { CatalogVersion: version } : {});
-        return { ok: true, data: { Catalog: result.Catalog || [] }};
-    } catch (e) {
-        return mokraError(e);
-    }
-};
+    var rank = owner ? 3 : admin ? 2 : moderator ? 1 : 0;
 
-handlers.GetMokraProfile = function () {
-    var inventory = handlers.GetMokraInventory();
     return {
-        ok: inventory.ok,
-        playFabId: currentPlayerId,
-        inventory: inventory.ok ? inventory.data.Inventory : null,
-        currencies: inventory.ok ? inventory.data.VirtualCurrency : null,
-        error: inventory.error || null,
-        errorCode: inventory.errorCode || 0
-    };
-};
+        Role: owner ? "Owner" :
+            admin ? "Admin" :
+            moderator ? "Moderator" :
+            developer ? "Developer" :
+            beta ? "BetaTester" : "Player",
 
-handlers.ValidateCosmetic = function (args) {
-    if (!args || typeof args.itemId !== "string" || !args.itemId || args.itemId.length > 100)
-        return { ok: false, error: "InvalidParams", owned: false };
-    var result = handlers.GetMokraInventory();
-    if (!result.ok) return result;
-    var items = result.data.Inventory;
-    for (var i = 0; i < items.length; i++) {
-        var item = items[i];
-        if (item.ItemId === args.itemId &&
-            (!args.catalogVersion || item.CatalogVersion === args.catalogVersion) &&
-            (item.RemainingUses == null || item.RemainingUses > 0) &&
-            (!item.Expiration || Date.parse(item.Expiration) > Date.now()))
-            return { ok: true, owned: true };
-    }
-    return { ok: true, owned: false };
-};
+        Rank: rank,
+        IsOwner: owner,
+        IsAdmin: admin,
+        IsModerator: moderator,
+        IsDeveloper: developer,
+        IsBetaTester: beta,
 
-handlers.GetMokraStatus = function () {
-    return { ok: true, economy: "Legacy", serverTime: new Date().toISOString() };
-};
-
-var OwnerIDs = [];
-var ModeratorIDs = [];
-var BetaTesterIDs = [];
-
-
-function reject(code) {
-    throw { mokraCode: code };
-}
-
-function guarded(action) {
-    return function (args) {
-        if (!currentPlayerId) return { ok: false, error: "NotAuthenticated" };
-        try {
-            return { ok: true, data: action(args || {}, currentPlayerId) };
-        } catch (e) {
-            if (e && e.mokraCode) return { ok: false, error: e.mokraCode };
-            return mokraError(e);
+        Permissions: {
+            OwnerMenu: owner,
+            AdminMenu: rank >= 2,
+            ModeratorMenu: rank >= 1,
+            DeveloperMenu: owner || developer,
+            BetaAccess: rank > 0 || developer || beta,
+            BypassMaintenance: owner || admin || developer,
+            BanPlayers: rank >= 1,
+            UnbanPlayers: owner,
+            GrantCredits: owner && MOKRA.EnableCreditGrants,
+            MaxBanHours: owner ? MOKRA.OwnerMaxBanHours :
+                admin ? MOKRA.AdminMaxBanHours :
+                moderator ? MOKRA.ModeratorMaxBanHours : 0
         }
     };
 }
 
-function parse(value, fallback) {
-    return value ? JSON.parse(value) : fallback;
-}
+function caller() {
+    if (typeof currentPlayerId !== "string" || !currentPlayerId)
+        throw "Authentication required";
 
-function userInternal(id, keys) {
-    return server.GetUserInternalData({ PlayFabId: id, Keys: keys }).Data || {};
-}
-
-function internalValue(data, key) {
-    return data[key] ? data[key].Value : null;
-}
-
-function updateInternal(id, key, value) {
-    var data = {};
-    data[key] = JSON.stringify(value);
-    server.UpdateUserInternalData({ PlayFabId: id, Data: data });
-}
-
-function configuration() {
-    var raw = server.GetTitleInternalData({ Keys: ["MokraPolicy"] }).Data || {};
-    var config = parse(raw.MokraPolicy, {});
-    config.OwnerIDs = config.OwnerIDs || OwnerIDs;
-    config.ModeratorIDs = config.ModeratorIDs || ModeratorIDs;
-    config.BetaTesterIDs = config.BetaTesterIDs || BetaTesterIDs;
-    config.Currency = config.Currency || "CR";
-    config.StandardIssueIDs = config.StandardIssueIDs || [];
-    return config;
-}
-
-function role(id, config, data) {
-    if (config.OwnerIDs.indexOf(id) !== -1) return "owner";
-    var override = parse(internalValue(data || userInternal(id, ["MokraModerator"]), "MokraModerator"), null);
-    if (override === true || (override === null && config.ModeratorIDs.indexOf(id) !== -1)) return "moderator";
-    if (config.BetaTesterIDs.indexOf(id) !== -1) return "beta";
-    return "player";
-}
-
-function idValue(value) {
-    if (typeof value !== "string" || !/^[A-Fa-f0-9]{1,32}$/.test(value)) reject("InvalidPlayerId");
-    return value.toUpperCase();
-}
-
-function textValue(value, min, max) {
-    if (typeof value !== "string" || value.length > max || /[\x00-\x1F\x7F]/.test(value))
-        reject("InvalidText");
-    value = value.trim();
-    if (value.length < min) reject("InvalidText");
-    return value;
+    return currentPlayerId;
 }
 
 function integer(value, min, max) {
-    if (typeof value !== "number" || Math.floor(value) !== value || value < min || value > max)
-        reject("InvalidNumber");
-    return value;
+    return typeof value === "number" &&
+        isFinite(value) &&
+        Math.floor(value) === value &&
+        value >= min &&
+        value <= max;
 }
 
-function gateway(config, path, payload) {
-    if (typeof config.GatewayUrl !== "string" || !/^https:\/\/[^\s]+$/.test(config.GatewayUrl) ||
-        typeof config.GatewayKey !== "string" || config.GatewayKey.length < 32)
-        reject("GatewayNotConfigured");
-    var result = JSON.parse(http.request(config.GatewayUrl.replace(/\/$/, "") + "/cloud/" + path,
-        "post", JSON.stringify(payload), "application/json", { "X-Mokra-Key": config.GatewayKey }, false));
-    if (!result || !result.ok) reject(result && result.error || "GatewayUnavailable");
-    return result.data;
+function targetId(args) {
+    var id = args && args.TargetPlayFabId;
+
+    if (typeof id !== "string" ||
+        !/^[A-Za-z0-9]{1,64}$/.test(id))
+        throw "Invalid target PlayFab ID";
+
+    return id;
 }
 
-function catalogMember(config, itemId) {
-    var catalog = server.GetCatalogItems(config.CatalogVersion ? { CatalogVersion: config.CatalogVersion } : {}).Catalog || [];
-    for (var i = 0; i < catalog.length; i++) {
-        if (catalog[i].ItemId === itemId) return catalog[i];
+function moderationTarget(args, actor) {
+    var id = targetId(args);
+    var actorProfile = roles(actor);
+    var targetProfile = roles(id);
+
+    if (id === actor ||
+        targetProfile.Rank >= actorProfile.Rank ||
+        (targetProfile.IsDeveloper && !actorProfile.IsOwner))
+        throw "Target is protected";
+
+    return id;
+}
+
+function access(profile, args) {
+    if (MOKRA.MaintenanceMode &&
+        !profile.Permissions.BypassMaintenance)
+        return "Maintenance";
+
+    if (MOKRA.BetaOnly &&
+        !profile.Permissions.BetaAccess)
+        return "BetaOnly";
+
+    if (!args ||
+        args.GameVersion !== MOKRA.GameVersion ||
+        args.PhotonVersion !== MOKRA.PhotonVersion)
+        return "VersionMismatch";
+
+    return "Allowed";
+}
+
+function getMotd() {
+    var result = server.GetTitleData({
+        Keys: [MOKRA.MotdKey]
+    });
+
+    var value = result &&
+        result.Data &&
+        result.Data[MOKRA.MotdKey];
+
+    return typeof value === "string" && value.length
+        ? value
+        : MOKRA.Announcement;
+}
+
+function playerColor(id) {
+    var result = server.GetUserReadOnlyData({
+        PlayFabId: id,
+        Keys: ["MokraPlayerColor"]
+    });
+
+    var entry = result.Data &&
+        result.Data.MokraPlayerColor;
+
+    if (entry) {
+        try {
+            var color = JSON.parse(entry.Value);
+
+            if (color &&
+                integer(color.R, 0, 15) &&
+                integer(color.G, 0, 15) &&
+                integer(color.B, 0, 15))
+                return color;
+        } catch (e) { }
     }
-    reject("CatalogItemNotFound");
+
+    return MOKRA.DefaultColor;
 }
 
-function owned(inventory, id, configuredCatalog) {
-    return inventory.some(function (item) {
-        return item.ItemId === id && (!configuredCatalog || item.CatalogVersion === configuredCatalog) &&
-            (item.RemainingUses == null || item.RemainingUses > 0) &&
-            (!item.Expiration || Date.parse(item.Expiration) > Date.now());
+handlers.GetMokraConfig = function(args, context) {
+    var id = caller();
+    var profile = roles(id);
+    var status = access(profile, args);
+
+    return {
+        Success: true,
+        PlayFabId: id,
+
+        GameName: MOKRA.GameName,
+        CloudScriptVersion: MOKRA.CloudScriptVersion,
+        PlayFabTitleId: MOKRA.PlayFabTitleId,
+        RefreshSeconds: MOKRA.RefreshSeconds,
+
+        GameVersion: MOKRA.GameVersion,
+        PhotonVersion: MOKRA.PhotonVersion,
+        PhotonRegion: MOKRA.PhotonRegion,
+        CatalogVersion: MOKRA.CatalogVersion,
+        MotdKey: MOKRA.MotdKey,
+
+        MaintenanceMode: MOKRA.MaintenanceMode,
+        BetaOnly: MOKRA.BetaOnly,
+        Announcement: MOKRA.Announcement,
+        MOTD: getMotd(),
+
+        CanPlay: status === "Allowed",
+        AccessStatus: status,
+
+        Role: profile.Role,
+        IsOwner: profile.IsOwner,
+        IsAdmin: profile.IsAdmin,
+        IsModerator: profile.IsModerator,
+        IsDeveloper: profile.IsDeveloper,
+        IsBetaTester: profile.IsBetaTester,
+
+        Permissions: profile.Permissions,
+        CreditsCurrency: MOKRA.CreditsCurrency,
+        EnablePlayerColors: MOKRA.EnablePlayerColors
+    };
+};
+
+handlers.GetPlayerColor = function(args, context) {
+    return {
+        Success: true,
+        Color: playerColor(caller())
+    };
+};
+
+handlers.SavePlayerColor = function(args, context) {
+    var id = caller();
+
+    if (!MOKRA.EnablePlayerColors)
+        throw "Player colors disabled";
+
+    if (!args ||
+        !integer(args.R, 0, 15) ||
+        !integer(args.G, 0, 15) ||
+        !integer(args.B, 0, 15))
+        throw "RGB values must be integers from 0 to 15";
+
+    var color = {
+        R: args.R,
+        G: args.G,
+        B: args.B
+    };
+
+    server.UpdateUserReadOnlyData({
+        PlayFabId: id,
+        Data: {
+            MokraPlayerColor: JSON.stringify(color)
+        },
+        Permission: "Private"
     });
-}
 
-function outfitList(value, items, config) {
-    if (!Array.isArray(value) || value.length !== 5) reject("InvalidOutfit");
-    return value.map(function (id) {
-        if (id === "") return "";
-        id = textValue(id, 1, 100);
-        if (config.StandardIssueIDs.indexOf(id) !== -1 || owned(items, id, config.CatalogVersion)) return id;
-        return "";
+    return {
+        Success: true,
+        Color: color
+    };
+};
+
+handlers.ResetPlayerColor = function(args, context) {
+    var id = caller();
+
+    if (!MOKRA.EnablePlayerColors)
+        throw "Player colors disabled";
+
+    server.UpdateUserReadOnlyData({
+        PlayFabId: id,
+        KeysToRemove: ["MokraPlayerColor"]
     });
-}
 
-function mutate(config, actor, action, args, operation) {
-    var request = textValue(args.requestId, 32, 32);
-    if (!/^[a-f0-9]{32}$/.test(request)) reject("InvalidRequestId");
-    gateway(config, "claim", { actor: actor, action: action, request: request, target: args.target ? idValue(args.target) : "", reason: args.reason || "" });
-    try {
-        var result = operation();
-        try {
-            gateway(config, "complete", { actor: actor, request: request, state: "applied" });
-        } catch (auditError) {
-            log.error("Mokra applied action needs audit reconciliation", { request: request });
-        }
-        return result;
-    } catch (e) {
-        try {
-            gateway(config, "complete", { actor: actor, request: request, state: "needs_review" });
-        } catch (auditError) {
-            log.error("Mokra action needs audit reconciliation", { request: request });
-        }
+    return {
+        Success: true,
+        Color: MOKRA.DefaultColor
+    };
+};
+
+handlers.BanPlayer = function(args, context) {
+    var actor = caller();
+    var permission = roles(actor).Permissions;
+
+    if (!permission.BanPlayers)
+        throw "Permission denied";
+
+    var target = moderationTarget(args, actor);
+
+    var reason = typeof args.Reason === "string"
+        ? args.Reason.replace(/^\s+|\s+$/g, "")
+        : "";
+
+    if (!reason || reason.length > 140)
+        throw "Provide a reason of 1 to 140 characters";
+
+    if (!integer(
+        args.DurationInHours,
+        1,
+        permission.MaxBanHours))
+        throw "Invalid ban duration";
+
+    var result = server.BanUsers({
+        Bans: [{
+            PlayFabId: target,
+            Reason: reason,
+            DurationInHours: args.DurationInHours
+        }]
+    });
+
+    log.info("Mokra ban", {
+        Actor: actor,
+        Target: target,
+        Hours: args.DurationInHours
+    });
+
+    return {
+        Success: true,
+        Bans: result.BanData
+    };
+};
+
+handlers.UnbanPlayer = function(args, context) {
+    var actor = caller();
+
+    if (!roles(actor).Permissions.UnbanPlayers)
+        throw "Permission denied";
+
+    var target = moderationTarget(args, actor);
+
+    var bans = server.GetUserBans({
+        PlayFabId: target
+    }).BanData || [];
+
+    var ids = [];
+
+    for (var i = 0; i < bans.length; i++) {
+        if (bans[i].Active && bans[i].BanId)
+            ids.push(bans[i].BanId);
+    }
+
+    if (ids.length > 0) {
+        server.RevokeBans({
+            BanIds: ids
+        });
+    }
+
+    log.info("Mokra unban", {
+        Actor: actor,
+        Target: target,
+        Revoked: ids.length
+    });
+
+    return {
+        Success: true,
+        Revoked: ids.length
+    };
+};
+
+handlers.GetCredits = function(args, context) {
+    var inventory = server.GetUserInventory({
+        PlayFabId: caller()
+    });
+
+    var balances = inventory.VirtualCurrency || {};
+
+    return {
+        Success: true,
+        Currency: MOKRA.CreditsCurrency,
+        Balance: balances[MOKRA.CreditsCurrency] || 0
+    };
+};
+
+handlers.GrantCredits = function(args, context) {
+    var actor = caller();
+
+    if (!roles(actor).Permissions.GrantCredits)
+        throw "Permission denied or credit grants disabled";
+
+    var target = targetId(args);
+
+    if (!integer(args.Amount, 1, MOKRA.MaxCreditGrant))
+        throw "Invalid credit amount";
+
+    var result = server.AddUserVirtualCurrency({
+        PlayFabId: target,
+        VirtualCurrency: MOKRA.CreditsCurrency,
+        Amount: args.Amount
+    });
+
+    log.info("Mokra credits granted", {
+        Actor: actor,
+        Target: target,
+        Amount: args.Amount
+    });
+
+    return {
+        Success: true,
+        Currency: MOKRA.CreditsCurrency,
+        Balance: result.Balance
+    };
+};
+
+handlers.GetMokraRole = function(args, context) {
+    var id = caller();
+    var profile = roles(id);
+
+    profile.Success = true;
+    profile.PlayFabId = id;
+
+    return profile;
+};
+
+handlers.GetMOTD = function(args, context) {
+    caller();
+
+    return {
+        Success: true,
+        MOTD: getMotd()
+    };
+};
+
+handlers.CheckVersion = function(args, context) {
+    var status = access(roles(caller()), args);
+
+    return {
+        Success: true,
+        CanPlay: status === "Allowed",
+        AccessStatus: status,
+        GameVersion: MOKRA.GameVersion,
+        PhotonVersion: MOKRA.PhotonVersion
+    };
+};
+
+var MOKRA_BASE = {Config:handlers.GetMokraConfig,Version:handlers.CheckVersion,Ban:handlers.BanPlayer,Unban:handlers.UnbanPlayer,Credits:handlers.GrantCredits};
+function controlConfig(){var result=server.GetTitleInternalData({Keys:["MokraControl"]});var text=result.Data&&result.Data.MokraControl;if(!text)return null;var c=JSON.parse(text);if(!c||!/^https:\/\//.test(c.Url)||typeof c.Secret!=="string"||c.Secret.length<32)throw "Control service unavailable";return c;}
+function controlCall(payload){var config=controlConfig();if(!config)throw "Control service is not configured";var raw=http.request(config.Url.replace(/\/$/,"")+"/cloud/control","post",JSON.stringify(payload),"application/json",{"X-Mokra-Key":config.Secret},false);var result=JSON.parse(raw);if(!result||result.ok!==true)throw result&&result.error||"Control service unavailable";return result.data;}
+function controlActor(){var id=caller(),profile=roles(id),info=server.GetUserAccountInfo({PlayFabId:id}).UserInfo;return {actor:id,name:info&&info.TitleInfo&&info.TitleInfo.DisplayName||"",role:profile.Role,profile:profile};}
+function controlPayload(actor,args,operation){var c=controlConfig();return {operation:operation,actor:actor.actor,name:actor.name,role:actor.role,developer:actor.profile.IsDeveloper===true,baselineMaintenance:MOKRA.MaintenanceMode===true,baselineBeta:MOKRA.BetaOnly===true,room:args&&args.Room||"",registry:c.Registry||[],upcoming:c.UpcomingFeatures||"",testingRooms:c.TestingRooms||[],request:args&&args.RequestId||"",action:args&&args.Action||"",reason:args&&args.Reason||"",target:args&&args.TargetPlayFabId||""};}
+function controlTarget(args,actor,protect){var id=targetId(args);var info=server.GetUserAccountInfo({PlayFabId:id}).UserInfo;var name=info&&info.TitleInfo&&info.TitleInfo.DisplayName||"";if(typeof args.ExpectedName!=="string"||args.ExpectedName.toLowerCase()!==name.toLowerCase())throw "Username verification failed";if(protect)moderationTarget(args,actor.actor);return id;}
+function controlPermissions(profile){var p=profile.Permissions;p.TestingMenu=profile.IsBetaTester||profile.IsDeveloper||profile.Rank>0;p.SpawnObjects=profile.IsOwner||profile.IsDeveloper;p.Announcements=p.SpawnObjects;p.ViewReports=profile.Rank>0;p.ReviewReports=profile.Rank>0;p.ViewHistory=profile.Rank>0;p.PermanentBans=profile.IsOwner;p.GrantCosmetics=profile.IsOwner;p.PolicyManagement=profile.IsOwner;p.RoomAdministration=profile.Rank>=2;p.ShutdownRooms=profile.IsOwner;return p;}
+handlers.GetMokraConfig=function(args,context){var result=MOKRA_BASE.Config(args,context);result.ControlVersion=0;try{if(controlConfig()){var a=controlActor(),state=controlCall(controlPayload(a,args,"session"));result.ControlVersion=6;result.Permissions=controlPermissions(a.profile);if(state.policy.maintenance&&!a.profile.Permissions.BypassMaintenance){result.CanPlay=false;result.AccessStatus="Maintenance";}if(state.policy.beta&&!a.profile.Permissions.BetaAccess){result.CanPlay=false;result.AccessStatus="BetaOnly";}}}catch(e){result.CanPlay=false;result.AccessStatus="ConfigurationUnavailable";}return result;};
+handlers.CheckVersion=function(args,context){var c=handlers.GetMokraConfig(args,context);return {Success:true,CanPlay:c.CanPlay,AccessStatus:c.AccessStatus,GameVersion:MOKRA.GameVersion,PhotonVersion:MOKRA.PhotonVersion};};
+handlers.GetMokraControlSession=function(args){var a=controlActor();return {Success:true,State:controlCall(controlPayload(a,args,"session")),Permissions:controlPermissions(a.profile)};};
+handlers.GetMokraControlPanel=function(args){var a=controlActor();if(!controlPermissions(a.profile).TestingMenu)throw "Not authorized";return {Success:true,Panel:controlCall(controlPayload(a,args,"panel"))};};
+handlers.MokraControlAction=function(args){
+    if(!args||typeof args.Action!=="string"||typeof args.RequestId!=="string"||!/^[a-f0-9]{32}$/.test(args.RequestId))throw "Invalid request";
+    var a=controlActor(),p=controlPermissions(a.profile),kind=args.Action;
+    var permission={ban:p.BanPlayers,unban:p.UnbanPlayers,credits:p.GrantCredits,permanent:p.PermanentBans,grant:p.GrantCosmetics,revoke:p.GrantCosmetics,kick:a.profile.Rank>0,shutdown:p.ShutdownRooms,"room.lock":p.RoomAdministration,spawn:p.SpawnObjects,move:p.SpawnObjects,remove:p.SpawnObjects,cleanup:p.SpawnObjects,announce:p.Announcements,maintenance:p.PolicyManagement,beta:p.PolicyManagement,bug:p.TestingMenu,"reports.submit":true,"reports.review":p.ReviewReports};
+    if(permission[kind]!==true)throw "Not authorized";
+    var payload=controlPayload(a,args,"action");
+    if(["ban","unban","credits","permanent","grant","revoke","kick"].indexOf(kind)!==-1)payload.target=controlTarget(args,a,kind!=="credits"&&kind!=="grant");
+    if(kind==="announce"&&args.Notice&&args.Notice.scope==="player")payload.target=controlTarget(args,a,false);
+    if(kind==="reports.submit"){payload.target=controlTarget(args,a,false);payload.targetName=args.ExpectedName;}
+    payload.notice=args.Notice;payload.pose=args.Pose;payload.object=args.ObjectId;payload.prefab=args.PrefabId;payload.enabled=args.Enabled===true;payload.report=args.ReportId;
+    if(["ban","unban","credits","permanent","grant","revoke"].indexOf(kind)===-1)return {Success:true,Result:controlCall(payload)};
+    if(typeof args.Reason!=="string"||args.Reason.trim().length<4||args.Reason.length>240)throw "A moderation reason is required";
+    if(kind==="ban"&&!integer(args.DurationInHours,1,p.MaxBanHours))throw "Invalid ban duration";
+    if(kind==="credits"&&!integer(args.Amount,1,MOKRA.MaxCreditGrant))throw "Invalid credit amount";
+    if(kind==="grant"||kind==="revoke"){
+        var catalog=server.GetCatalogItems({CatalogVersion:MOKRA.CatalogVersion}).Catalog||[];
+        if(!catalog.some(function(item){return item.ItemId===args.ItemId;}))throw "Unknown cosmetic";
+    }
+    payload.operation="reserve";controlCall(payload);
+    try{
+        if(kind==="ban")MOKRA_BASE.Ban(args);
+        else if(kind==="unban")MOKRA_BASE.Unban(args);
+        else if(kind==="credits")MOKRA_BASE.Credits(args);
+        else if(kind==="permanent")server.BanUsers({Bans:[{PlayFabId:payload.target,Reason:args.Reason}]});
+        else if(kind==="grant")server.GrantItemsToUser({PlayFabId:payload.target,CatalogVersion:MOKRA.CatalogVersion,ItemIds:[args.ItemId],Annotation:args.Reason});
+        else {var inventory=server.GetUserInventory({PlayFabId:payload.target}).Inventory||[];inventory.filter(function(item){return item.ItemId===args.ItemId&&item.CatalogVersion===MOKRA.CatalogVersion;}).forEach(function(item){server.RevokeInventoryItem({PlayFabId:payload.target,ItemInstanceId:item.ItemInstanceId});});}
+        payload.operation="complete";payload.result="applied";controlCall(payload);return {Success:true};
+    }catch(e){payload.operation="complete";payload.result="needs_review";try{controlCall(payload);}catch(ignored){}throw "ActionNeedsReview";}
+};
+
+var MOKRA_ROLE_BASE=handlers.GetMokraRole;
+handlers.GetMokraRole=function(){var profile=MOKRA_ROLE_BASE();profile.Permissions=controlPermissions(profile);return profile;};
+handlers.BanPlayer=function(args){if(!controlConfig())return MOKRA_BASE.Ban(args);args=args||{};args.Action="ban";return handlers.MokraControlAction(args);};
+handlers.UnbanPlayer=function(args){if(!controlConfig())return MOKRA_BASE.Unban(args);args=args||{};args.Action="unban";return handlers.MokraControlAction(args);};
+handlers.GrantCredits=function(args){if(!controlConfig())return MOKRA_BASE.Credits(args);args=args||{};args.Action="credits";return handlers.MokraControlAction(args);};
+
+var MOKRA_CONTROL_ACTION=handlers.MokraControlAction;
+handlers.MokraControlAction=function(args){
+    try{return MOKRA_CONTROL_ACTION(args);}
+    catch(e){
+        log.info("Mokra control request rejected",{Actor:caller(),Action:args&&args.Action||"invalid"});
+        if(args&&typeof args.RequestId==="string"&&/^[a-f0-9]{32}$/.test(args.RequestId))try{var payload=controlPayload(controlActor(),args,"reject");payload.reason="Request rejected before completion";controlCall(payload);}catch(ignored){}
         throw e;
     }
-}
-
-handlers.MokraSession = guarded(function (args, actor) {
-    var config = configuration();
-    var data = userInternal(actor, ["MokraModerator", "MokraVerified", "MokraSocial"]);
-    var access = role(actor, config, data);
-    var session = { role: access, verified: parse(internalValue(data, "MokraVerified"), false),
-        social: parse(internalValue(data, "MokraSocial"), { muted: [], blocked: [] }),
-        gatewayAvailable: false };
-    if (config.GatewayUrl && config.GatewayKey) {
-        var live = gateway(config, "poll", { actor: actor, role: access, room: textValue(args.room || "", 0, 64) });
-        session.gatewayAvailable = true;
-        session.live = live;
-    }
-    return session;
-});
-
-handlers.MokraReadOutfit = guarded(function (args, actor) {
-    var target = args.target ? idValue(args.target) : actor;
-    var data = server.GetUserReadOnlyData({ PlayFabId: target, Keys: ["MokraOutfit"] }).Data || {};
-    return { stored: !!data.MokraOutfit, outfit: parse(internalValue(data, "MokraOutfit"), ["", "", "", "", ""]) };
-});
-
-handlers.MokraSaveOutfit = guarded(function (args, actor) {
-    var config = configuration();
-    return mutate(config, actor, "outfit", args, function () {
-        var items = server.GetUserInventory({ PlayFabId: actor }).Inventory || [];
-        var outfit = outfitList(args.outfit, items, config);
-        server.UpdateUserReadOnlyData({ PlayFabId: actor, Data: { MokraOutfit: JSON.stringify(outfit) }, Permission: "Public" });
-        return { outfit: outfit };
-    });
-});
-
-handlers.MokraSafety = guarded(function (args, actor) {
-    var target = idValue(args.target);
-    if (target === actor) reject("InvalidPlayerId");
-    var config = configuration();
-    if (args.action === "report") {
-        var kind = textValue(args.kind, 3, 24);
-        if (["harassment", "cheating", "abuse", "other"].indexOf(kind) === -1) reject("InvalidReportCategory");
-        return mutate(config, actor, "report", args, function () {
-            return gateway(config, "report", { actor: actor, target: target, kind: kind, reason: textValue(args.reason, 0, 240) });
-        });
-    }
-    if (args.action !== "muted" && args.action !== "blocked") reject("InvalidAction");
-    if (typeof args.enabled !== "boolean") reject("InvalidParams");
-    return mutate(config, actor, "social", args, function () {
-        var data = userInternal(actor, ["MokraSocial"]);
-        var state = parse(internalValue(data, "MokraSocial"), { muted: [], blocked: [] });
-        var list = state[args.action].filter(function (id) { return id !== target; });
-        if (args.enabled) {
-            if (list.length >= 64) reject("SafetyListFull");
-            list.push(target);
-        }
-        state[args.action] = list;
-        updateInternal(actor, "MokraSocial", state);
-        return { social: state };
-    });
-});
-
-handlers.MokraStaff = guarded(function (args, actor) {
-    var config = configuration();
-    var access = role(actor, config);
-    if (access !== "owner" && access !== "moderator") reject("Forbidden");
-
-    var action = textValue(args.action, 2, 25);
-    var owners = ["credits", "grant", "verify", "moderator", "maintenance", "restart", "gameRestriction"];
-    if (owners.indexOf(action) !== -1 && access !== "owner") reject("Forbidden");
-    var targetRequired = ["profile", "history", "ban", "credits", "grant", "verify", "moderator", "kick", "roomRestriction", "gameRestriction"];
-    var target = targetRequired.indexOf(action) !== -1 ? idValue(args.target) : "";
-    if (action === "status" || action === "reports" || action === "history") {
-        return gateway(config, "staff", { actor: actor, role: access, action: action, target: target });
-    }
-    if (action === "profile") {
-        var account = server.GetUserAccountInfo({ PlayFabId: target }).UserInfo;
-        if (!account) reject("PlayerNotFound");
-        var user = userInternal(target, ["MokraModerator", "MokraVerified"]);
-        return { player: target, name: account.TitleInfo ? account.TitleInfo.DisplayName : "",
-            role: role(target, config, user), verified: parse(internalValue(user, "MokraVerified"), false) };
-    }
-
-    if (target) {
-        if (target === actor) reject("InvalidTarget");
-        var targetRole = role(target, config);
-        if (targetRole === "owner" || access === "moderator" && targetRole === "moderator")
-            reject("ProtectedStaff");
-    }
-
-    var reason = textValue(args.reason || "", 3, 140);
-    if (action === "ban") {
-        var permanent = args.permanent === true;
-        if (permanent && access !== "owner") reject("Forbidden");
-        var ban = { PlayFabId: target, Reason: reason };
-        if (!permanent) ban.DurationInHours = integer(args.hours, 1, access === "moderator" ? 24 : 8760);
-        return mutate(config, actor, action, args, function () {
-            return server.BanUsers({ Bans: [ban] });
-        });
-    }
-    if (action === "credits") {
-        var amount = integer(args.amount, -10000, 10000);
-        if (amount === 0) reject("InvalidNumber");
-        return mutate(config, actor, action, args, function () {
-            var request = { PlayFabId: target, VirtualCurrency: config.Currency, Amount: Math.abs(amount) };
-            if (amount > 0) return server.AddUserVirtualCurrency(request);
-            var balances = server.GetUserInventory({ PlayFabId: target }).VirtualCurrency || {};
-            if ((balances[config.Currency] || 0) < request.Amount) reject("InsufficientCredits");
-            return server.SubtractUserVirtualCurrency(request);
-        });
-    }
-    if (action === "grant") {
-        var item = textValue(args.itemId, 1, 100);
-        return mutate(config, actor, action, args, function () {
-            catalogMember(config, item);
-            var request = { PlayFabId: target, ItemIds: [item], Annotation: reason };
-            if (config.CatalogVersion) request.CatalogVersion = config.CatalogVersion;
-            return server.GrantItemsToUser(request);
-        });
-    }
-    if (action === "verify" || action === "moderator") {
-        if (typeof args.enabled !== "boolean") reject("InvalidParams");
-        return mutate(config, actor, action, args, function () {
-            updateInternal(target, action === "verify" ? "MokraVerified" : "MokraModerator", args.enabled);
-            return { player: target, enabled: args.enabled };
-        });
-    }
-    if (["kick", "roomRestriction", "gameRestriction", "announce", "maintenance", "restart", "resolve"].indexOf(action) === -1)
-        reject("InvalidAction");
-
-    var room = textValue(args.room || "", 0, 64);
-    var minutes = action === "kick" ? 1 : 0;
-    if (action === "roomRestriction" || action === "gameRestriction" || action === "maintenance")
-        minutes = integer(args.minutes, 1, access === "moderator" ? 60 : 10080);
-    if ((action === "roomRestriction" || action === "kick") && !room) reject("RoomRequired");
-    return mutate(config, actor, action, args, function () {
-        return gateway(config, "manage", { actor: actor, role: access, action: action,
-            target: target, room: room, minutes: minutes, reason: reason, report: args.report || 0 });
-    });
-});
+};

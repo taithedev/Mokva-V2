@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using UnityEditor;
 using UnityEngine;
 
@@ -78,3 +79,5 @@ public class MazeGeneratorEditor : Editor
         return innerWalls + outerWalls;
     }
 }
+
+#endif

@@ -2,6 +2,10 @@
 
 Unity 2022.3 LTS VR horror game prototype (2022.3.62f1). Uses OpenXR packages and standard Unity physics.
 
+## Current Main integration
+
+Open `Assets/Mokra/Generated/Main.unity`. The official blend-shape player is attached to the installed PRISM Aylyn rig; Escape opens Mokra OS. Both Photon App IDs are preserved. The current deployed Legacy script remains authoritative; local revision 6 and the authenticated control service are prepared for manual deployment. See [upgrade delivery and validation](MOKRA-UPGRADE.md). See [service setup and current external requirements](CloudScript/SETUP.md) and [Mokra OS](Assets/Mokra/Mokra%20OS/README.md). Historical update notes below describe earlier map versions and do not supersede this setup.
+
 ## Play the facility
 
 The current scene includes the Pressure District and standless OS panels. Press Esc for the desktop overlay or the OpenXR menu button for the VR panel. See the [multiplayer setup](CloudScript/SETUP.md) for the PlayFab, Photon and gateway release steps.

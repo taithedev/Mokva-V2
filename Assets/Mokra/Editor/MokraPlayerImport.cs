@@ -12,9 +12,9 @@ namespace Mokra {
             var mi = (ModelImporter)assetImporter;
             mi.animationType = ModelImporterAnimationType.Generic;
             mi.importAnimation = false;
-            mi.importBlendShapes = true;
+            mi.importBlendShapes = true; mi.importCameras=false; mi.importLights=false;
             mi.importBlendShapeNormals = ModelImporterNormals.Import;
-            mi.importTangents = ModelImporterTangents.Import;
+            mi.importTangents = ModelImporterTangents.CalculateMikk;
             var map = mi.GetExternalObjectMap();
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { Folder + "Materials" })) {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
