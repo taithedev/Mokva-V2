@@ -6,7 +6,7 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Mokra/Generated/TestMap.unity
+    path: Assets/Mokra/Generated/Main.unity
     guid: e02e390736fd3498aa9241ac293828fb
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 4a2e87dde2a1d0047b512dd7aec31f02, type: 2}
