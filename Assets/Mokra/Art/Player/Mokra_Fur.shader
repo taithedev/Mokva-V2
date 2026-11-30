@@ -1,17 +1,30 @@
-// Mokra player body (URP). Albedo alpha is the fur mask: 1 = fur (tinted by _Color, which
-// MokraAvatarColor drives per player), 0 = skin (face, chest, palms, ears keep their colour).
-// Roughness map (R) is baked per texel: fur strands, glossier nose/lips, dry palms.
-// Passes reuse the vertex/fragment code from URP Lit; only the surface inputs below are ours.
+// Mokra player body (URP). Passes reuse the vertex/fragment code from URP Lit; only the surface inputs are ours.
+// _MainTex   neutral grayscale detail (ear / mouth / bandage keep their own colour)
+// _MaskMap   R = fur (tinted by _Color, driven per player by MokraAvatarColor)  G = skin (tinted by _SkinColor)
+//            B = eye sockets, nostrils, mouth: never tinted, never damaged       A = smoothness
+// _DamageMap R = head bruises  G = body bruises  B = scratches  A = scuffs, each scaled by its own 0-1 slider
 Shader "Mokra/Fur"
 {
     Properties
     {
         _Color ("Fur Tint", Color) = (0.36, 0.62, 0.24, 1)
-        _MainTex ("Albedo (RGB) Fur Mask (A)", 2D) = "white" {}
+        _MainTex ("Detail (grayscale)", 2D) = "white" {}
         [Normal] _BumpMap ("Normal Map", 2D) = "bump" {}
         _BumpScale ("Normal Strength", Float) = 1
-        _RoughMap ("Roughness (R)", 2D) = "white" {}
+        [NoScaleOffset] _MaskMap ("Mask: Fur (R) Skin (G) Features (B) Smoothness (A)", 2D) = "red" {}
         _SmoothnessScale ("Smoothness Scale", Range(0, 2)) = 1
+        _SkinColor ("Skin Tint", Color) = (0.985, 0.981, 1, 1)
+
+        [Header(Damage)]
+        [NoScaleOffset] _DamageMap ("Damage: Head (R) Body (G) Scratches (B) Scuffs (A)", 2D) = "black" {}
+        _BruiseHead ("Head Bruises", Range(0, 1)) = 0
+        _BruiseBody ("Body Bruises", Range(0, 1)) = 0
+        _Scratches ("Scratches", Range(0, 1)) = 0
+        _Scuffs ("Scuffs", Range(0, 1)) = 0
+        _BruiseCore ("Bruise Core", Color) = (0.42, 0.25, 0.55, 1)
+        _BruiseEdge ("Bruise Edge", Color) = (0.62, 0.55, 0.35, 1)
+        _ScratchColor ("Scratch", Color) = (0.86, 0.72, 0.66, 1)
+        _ScuffColor ("Scuff", Color) = (0.28, 0.24, 0.2, 1)
     }
     SubShader
     {
@@ -25,13 +38,14 @@ Shader "Mokra/Fur"
 
         CBUFFER_START(UnityPerMaterial)
             float4 _MainTex_ST;
-            half4 _Color;
-            half _BumpScale;
-            half _SmoothnessScale;
+            half4 _Color, _SkinColor, _BruiseCore, _BruiseEdge, _ScratchColor, _ScuffColor;
+            half _BumpScale, _SmoothnessScale;
+            half _BruiseHead, _BruiseBody, _Scratches, _Scuffs;
         CBUFFER_END
 
-        TEXTURE2D(_MainTex);  SAMPLER(sampler_MainTex);
-        TEXTURE2D(_RoughMap); SAMPLER(sampler_RoughMap);
+        TEXTURE2D(_MainTex);   SAMPLER(sampler_MainTex);
+        TEXTURE2D(_MaskMap);   SAMPLER(sampler_MaskMap);
+        TEXTURE2D(_DamageMap); SAMPLER(sampler_DamageMap);
 
         // Names LitForwardPass.hlsl expects.
         #define _BaseMap_ST _MainTex_ST
@@ -40,10 +54,20 @@ Shader "Mokra/Fur"
         void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData s)
         {
             s = (SurfaceData)0;
-            half4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
-            s.albedo = lerp(c.rgb, c.rgb * _Color.rgb, c.a);
+            half3 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv).rgb;
+            half4 m = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv);
+            s.albedo = c * lerp(lerp(half3(1, 1, 1), _SkinColor.rgb, m.g), _Color.rgb, m.r);
+            s.smoothness = saturate(m.a * _SmoothnessScale);
+
+            half4 amount = half4(_BruiseHead, _BruiseBody, _Scratches, _Scuffs);
+            half4 d = SAMPLE_TEXTURE2D(_DamageMap, sampler_DamageMap, uv) * amount * (1 - m.b);
+            half bruise = max(d.r, d.g);
+            s.albedo = lerp(s.albedo, c * lerp(_BruiseEdge.rgb, _BruiseCore.rgb, smoothstep(0.3, 0.8, bruise)), bruise * 0.8);
+            s.albedo = lerp(s.albedo, _ScuffColor.rgb * c, d.a * 0.7);
+            s.albedo = lerp(s.albedo, _ScratchColor.rgb, d.b);
+            s.smoothness *= 1 - 0.5 * max(d.a, d.b);
+
             s.normalTS = SampleNormal(uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
-            s.smoothness = saturate((1 - SAMPLE_TEXTURE2D(_RoughMap, sampler_RoughMap, uv).r) * _SmoothnessScale);
             s.occlusion = 1;
             s.alpha = 1;
         }
