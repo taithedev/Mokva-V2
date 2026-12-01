@@ -84,6 +84,7 @@ namespace Mokra {
             if (panel) panel.gameObject.SetActive(false);
         }
 
+        public void OpenPage(MokraOS.Screen page){Open();if(panel)panel.OpenScreen(page);}
         public void Open() {
             if (!view || !template) return;
             if (!panel && portableScreen) {

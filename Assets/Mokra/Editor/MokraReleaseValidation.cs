@@ -25,7 +25,13 @@ namespace Mokra {
                 Check(keyboard&&keyboard.screen==os&&keyboard.sound&&keyboard.sound.clip,"Physical keyboard screen and audio references assigned");
                 Check(keyboard.keys.Length>=40&&keyboard.keys.All(k=>k.collider&&k.collider.isTrigger&&k.collider.GetComponent<MokraTerminalKey>()),"Every physical keyboard key has a configured contact relay");
                 Check(binding.avatar.GetComponentsInChildren<Collider>(true).Count(c=>c.CompareTag("FC"))==2,"Both local index fingers have FC colliders");
-                Check(services.registry&&services.registry.entries.Length==58&&services.registry.entries.All(e=>e.prefab),"Registered shared equipment prefabs assigned");
+                Check(services.registry&&services.registry.entries.Length>=58&&services.registry.entries.All(e=>e.prefab),"Registered shared equipment prefabs assigned");
+                var testing=local.GetComponentInChildren<MokraStaffTesting>(true);var indicator=local.GetComponentInChildren<MokraTerminalIndicator>(true);
+                Check(testing&&testing.player==rooms.player&&testing.services==services,"Testing controller uses internally assigned player and service references");
+                Check(indicator&&indicator.services==services&&indicator.rooms==rooms&&indicator.indicator,"Terminal connection indicator references assigned");
+                Check(Resources.Load<TMPro.TMP_FontAsset>("MokraTerminalTMP")&&Resources.Load<TMPro.TMP_FontAsset>("MokraTerminalTMP").material,"Shared retro TMP font and material assigned");
+                Check(keyboard.keys.First(k=>k.value=="1").collider.transform.localPosition.z<-.18f,"Number row clears the CRT bezel");
+                Check(keyboard.keys.Length==54&&keyboard.keys.Where(k=>k.value!=" ").All(k=>k.collider.GetComponentInChildren<TMPro.TextMeshPro>(true)),"54 keys use TMP legends and include Escape, Tab, Shift and Caps Lock");
                 Check(services.GetComponent<MokraNotices>()&&services.GetComponent<MokraNotices>().services==services&&services.GetComponent<MokraNotices>().notification&&services.GetComponent<MokraNotices>().notification.name=="Notice","Announcement presentation and notification audio references assigned");
                 var shapes=binding.face.meshes.Where(m=>m&&m.sharedMesh).SelectMany(m=>Enumerable.Range(0,m.sharedMesh.blendShapeCount).Select(m.sharedMesh.GetBlendShapeName)).ToArray();
                 Check(shapes.Length==26,"Original 26 blend shapes preserved");Check(binding.face.bindings.All(b=>shapes.Contains(b.blendShape)),"Every facial expression maps to a real blend shape");

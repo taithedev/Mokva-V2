@@ -50,10 +50,10 @@ test('duplicates do not repeat mutations and limits include invalid attempts',as
 });
 test('object per-actor and per-room limits persist across requests',async()=>{
  const {control}=setup();let now=1000000;
- for(let i=0;i<15;i++){await control(args('Developer',{action:'spawn',prefab:'p',registry:['p'],pose}),now);now+=60001;}
- await assert.rejects(control(args('Developer',{action:'spawn',prefab:'p',registry:['p'],pose}),now),/ObjectLimit/);
- for(const actor of ['B2','C3'])for(let i=0;i<(actor==='B2'?15:10);i++){await control(args('Developer',{actor,action:'spawn',prefab:'p',registry:['p'],pose}),now);now+=60001;}
- await assert.rejects(control(args('Owner',{actor:'D4',action:'spawn',prefab:'p',registry:['p'],pose}),now),/ObjectLimit/);
+ for(let i=0;i<15;i++){await control(args('Developer',{action:'spawn',prefab:'p',registry:['p'],pose,definition:{triangles:1000}}),now);now+=60001;}
+ await assert.rejects(control(args('Developer',{action:'spawn',prefab:'p',registry:['p'],pose,definition:{triangles:1000}}),now),/ObjectLimit/);
+ for(const actor of ['B2','C3'])for(let i=0;i<(actor==='B2'?15:10);i++){await control(args('Developer',{actor,action:'spawn',prefab:'p',registry:['p'],pose,definition:{triangles:1000}}),now);now+=60001;}
+ await assert.rejects(control(args('Owner',{actor:'D4',action:'spawn',prefab:'p',registry:['p'],pose,definition:{triangles:1000}}),now),/ObjectLimit/);
 });
 test('secure kick and shutdown fail closed without an authoritative endpoint',async()=>{
  const {control}=setup();const old=process.env.MOKRA_VERIFIED_MEMBERSHIP;delete process.env.MOKRA_VERIFIED_MEMBERSHIP;
@@ -66,7 +66,7 @@ test('reports, staff list, readable audit, policies and durable receipts',async(
  await control(args('Player',{actor:'C3',action:'reports.submit',target:'D4',targetName:'ReportedPlayer',reason:'Reported displayed username: harassment'}));
  const panel=await control(args('Moderator',{operation:'panel'}));assert.equal(panel.reports.length,2);assert.equal(panel.staff[0].name,'TestOwner');assert.ok(panel.history.length>0);
  await assert.rejects(control(args('BetaTester',{actor:'B2',action:'reports.review',report:panel.reports[0].id})),/Forbidden/);
- await control(args('Moderator',{action:'reports.review',report:panel.reports[0].id}));
+ await control(args('Admin',{action:'reports.review',report:panel.reports[0].id}));
  const a=args('Owner',{operation:'reserve',action:'credits'});await control(a);await control({...a,operation:'complete',result:'needs_review'});
  assert.equal(db.prepare('SELECT result FROM control_audit WHERE request=?').get(a.request).result,'needs_review');
  assert.equal((await control(args('Player',{operation:'session'}))).policy.maintenance,1);

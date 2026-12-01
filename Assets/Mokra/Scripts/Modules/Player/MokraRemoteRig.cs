@@ -9,6 +9,9 @@ namespace Mokra {
         readonly Quaternion[] rotations = new Quaternion[3];
         readonly Transform[] targets = new Transform[3];
         [Range(4,30)] public float smoothing=18;
+        [Range(.04f,.16f)]public float interpolationDelay=.075f;
+        [Range(0,.1f)]public float maximumExtrapolation=.04f;
+        readonly Vector3[,] historyPositions=new Vector3[8,3];readonly Quaternion[,] historyRotations=new Quaternion[8,3];readonly float[] historyTimes=new float[8];int historyCount,historyNewest=-1;
         bool received; readonly float[] networkFingers=new float[6];
         public bool HasTrackedPose => received;
 
@@ -21,6 +24,7 @@ namespace Mokra {
             if (outfit) outfit.Apply(ids);
         }
 
+        #region Buffered Tracking
         public void Receive(float[] values) {
             if (values == null || (values.Length != 21 && values.Length != 27)) return;
             foreach (float value in values)
@@ -33,6 +37,7 @@ namespace Mokra {
                 if (i > 0 && Vector3.SqrMagnitude(position - new Vector3(values[0], values[1], values[2])) > 6.25f) return;
             }
             if(values.Length==27){var driver=avatar.GetComponent<MokraAvatar>();if(driver){for(int f=0;f<6;f++)networkFingers[f]=Mathf.Clamp01(values[21+f]);driver.SetFingerCurls(networkFingers);}}
+            bool teleport=received&&Vector3.SqrMagnitude(positions[0]-new Vector3(values[0],values[1],values[2]))>16;if(teleport)historyCount=0;
             for (int i = 0; i < targets.Length; i++) {
                 int start = i * 7;
                 positions[i] = new Vector3(values[start], values[start + 1], values[start + 2]);
@@ -40,16 +45,24 @@ namespace Mokra {
                 if (!received || Vector3.SqrMagnitude(targets[i].position - positions[i]) > 16)
                     targets[i].SetPositionAndRotation(positions[i], rotations[i]);
             }
+            historyNewest=(historyNewest+1)%8;historyCount=Mathf.Min(8,historyCount+1);historyTimes[historyNewest]=Time.unscaledTime;for(int i=0;i<3;i++){historyPositions[historyNewest,i]=positions[i];historyRotations[historyNewest,i]=rotations[i];}
             if (!received && avatar) avatar.SetActive(true);
             received = true;
         }
 
         void Update() {
             if (!received) return;
-            float t = 1f - Mathf.Exp(-smoothing * Time.deltaTime);
-            for (int i = 0; i < targets.Length; i++)
-                targets[i].SetPositionAndRotation(Vector3.Lerp(targets[i].position, positions[i], t), Quaternion.Slerp(targets[i].rotation, rotations[i], t));
+            float renderTime=Time.unscaledTime-interpolationDelay;int first=(historyNewest-historyCount+1+8)%8,from=first,to=first;
+            for(int step=1;step<historyCount;step++){int next=(first+step)%8;if(historyTimes[next]>=renderTime){to=next;break;}from=to=next;}
+            float span=historyTimes[to]-historyTimes[from],blend=span>.0001f?Mathf.Clamp01((renderTime-historyTimes[from])/span):1;
+            for(int i=0;i<targets.Length;i++){
+                Vector3 position=Vector3.Lerp(historyPositions[from,i],historyPositions[to,i],blend);Quaternion rotation=Quaternion.Slerp(historyRotations[from,i],historyRotations[to,i],blend);
+                if(from==to&&to==historyNewest&&historyCount>1){int previous=(historyNewest+7)%8;float interval=historyTimes[historyNewest]-historyTimes[previous];if(interval>.001f){Vector3 velocity=Vector3.ClampMagnitude((historyPositions[to,i]-historyPositions[previous,i])/interval,i==0?8:15);position+=velocity*Mathf.Clamp(renderTime-historyTimes[to],0,maximumExtrapolation);}}
+                if(i>0)position=targets[0].position+Vector3.ClampMagnitude(position-targets[0].position,2.5f);
+                targets[i].SetPositionAndRotation(position,rotation);
+            }
         }
+        #endregion
     }
 }
 

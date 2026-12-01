@@ -73,7 +73,10 @@ namespace Mokra {
                 loadout.account=account;loadout.player=player;loadout.services=service;rooms.player=player;rooms.loadout=loadout;rooms.services=service;rooms.localFace=tracking.face;service.account=account;service.rooms=rooms;
                 tracking.loadout=loadout;tracking.avatar.GetComponent<MokraAvatarColor>().services=service;
                 os.player=player;os.rooms=rooms;os.loadout=loadout;os.services=service;os.viewCamera=player.head.GetComponent<Camera>();os.canvas.worldCamera=os.viewCamera;os.round=null;if(screen.GetComponent<MokraSpawnScreenAnchor>())screen.GetComponent<MokraSpawnScreenAnchor>().player=player;
+                foreach(var indicator in screen.GetComponentsInChildren<MokraTerminalIndicator>(true)){indicator.services=service;indicator.rooms=rooms;}
+                var testing=rig.GetComponentInChildren<MokraStaffTesting>(true);if(testing){testing.services=service;testing.locomotion=tracking.locomotion;testing.player=player;}
                 var menu=player.GetComponent<MokraOSMenu>();menu.player=player;menu.services=service;menu.template=os;menu.portableScreen=null;
+                foreach(var mod in systems.GetComponents<ModMenus.MokraModMenu>()){mod.services=service;mod.player=player;mod.rig=player.transform;mod.head=player.head;mod.leftHand=player.leftHand;mod.rightHand=player.rightHand;mod.body=player.GetComponent<Rigidbody>();mod.menu=menu;}
                 root.SetActive(true);if(!PrefabUtility.SaveAsPrefabAsset(root,"Assets/Mokra/Prefabs/Mokra Local Player.prefab"))throw new InvalidOperationException("Configured local player prefab could not be saved");
             }finally{UnityEngine.Object.DestroyImmediate(root);}
         }

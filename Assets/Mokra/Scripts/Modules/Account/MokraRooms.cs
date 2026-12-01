@@ -92,6 +92,7 @@ namespace Mokra {
             Request(Operation.Create, code);
         }
 
+        public void JoinSharedRoom(string room){if(!string.IsNullOrEmpty(room)&&room.Length<=64&&Available)Request(Operation.Exact,room);}
         public void JoinExact(string room) {
             if (string.IsNullOrEmpty(room) || room.Length > 64 || !services || !services.IsStaff) return;
             Request(Operation.Exact, room);

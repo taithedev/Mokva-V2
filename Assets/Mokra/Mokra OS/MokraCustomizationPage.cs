@@ -2,27 +2,33 @@ using UnityEngine;
 
 namespace Mokra {
     public sealed partial class MokraWardrobe {
-        int draftR=15,draftG=15,draftB=15;bool resetColorPending;
-        void ReadDraftColor(){int tint=services?services.PackedColor:4095;draftR=tint>>8;draftG=(tint>>4)&15;draftB=tint&15;Invalidate();}
+        int draftR=9,draftG=9,draftB=9,colorChannel;
+        bool resetColorPending;
+        void ReadDraftColor(){int code=services?services.ColorCodes:0x999;draftR=(code>>8)&15;draftG=(code>>4)&15;draftB=code&15;Invalidate();}
         #region Customization and Announcements
-        void CustomizationPage(){
-            Title("Player color","RGB 0-15 / 4,096 combinations. Apply saves your choice to your account.");
-            void Slider(int row,string label,int value,System.Action<int> set)=>ui.Slider(new Rect(48,248+row*72,700,54),label,value,next=>{set(next);Invalidate();});
-            Slider(0,"RED",draftR,value=>draftR=value);Slider(1,"GREEN",draftG,value=>draftG=value);Slider(2,"BLUE",draftB,value=>draftB=value);
-            int[] presets={0xFFF,0x888,0x753,0x369,0x396};string[] names={"WHITE","GRAY","EARTH","BLUE","GREEN"};
-            for(int i=0;i<presets.Length;i++){int color=presets[i];ui.Button(new Rect(48+i*143,478,133,52),names[i],()=>{draftR=color>>8;draftG=(color>>4)&15;draftB=color&15;Invalidate();});}
-            bool ready=services&&services.ConfigLoaded&&services.ColorsEnabled&&!services.Busy&&Account&&Account.IsReady;
-            ui.Button(new Rect(48,556,220,60),"APPLY",()=>services.SaveColor(draftR,draftG,draftB),enabled:ready);
-            ui.Button(new Rect(289,556,220,60),"RESET",()=>{resetColorPending=true;services.ResetColor();},enabled:ready);
-            ui.Button(new Rect(530,556,220,60),"REVERT",ReadDraftColor);
-            DrawPortrait(new Rect(810,241,335,335));
-            ui.Label(new Rect(48,627,1100,38),services?(services.Busy?"Saving…":services.Feedback.Length>0?services.Feedback:services.ColorStatus):"Services unavailable",20,color:MokraPanel.Muted);
+        bool EditingColor=>screen==MokraOS.Screen.Customization||screen==MokraOS.Screen.Wardrobe&&wardrobeColors;
+        void ColorDigit(int value){
+            if(value<0||value>9||!services||!services.Verified||!services.ColorsEnabled||!services.ColorLoaded)return;
+            if(colorChannel==0)draftR=value;else if(colorChannel==1)draftG=value;else draftB=value;
+            services.SaveColor(draftR,draftG,draftB);Invalidate();
         }
+        void CustomizationPage(){
+            Title("COLOR CODES","Select R, G or B. Type a digit from 0 to 9.");
+            string[] names={"R","G","B"};int[] values={draftR,draftG,draftB};Color[] ink={new Color(1,.4f,.25f),new Color(.35f,1,.4f),new Color(.4f,.65f,1)};
+            for(int i=0;i<3;i++){int channel=i;ui.Button(new Rect(105,262+i*82,480,67),(colorChannel==i?"> ":"  ")+names[i]+":  "+values[i],()=>{colorChannel=channel;Invalidate();},colorChannel==i);}
+            DrawPortrait(new Rect(790,242,340,340));
+            if(portable){for(int digit=0;digit<10;digit++){int value=digit;ui.Button(new Rect(80+(digit%5)*126,520+(digit/5)*59,112,50),digit.ToString(),()=>ColorDigit(value));}}
+            ui.Label(new Rect(80,portable?650:548,650,portable?40:70),"[OPTION 1/2/3] channel\n[0-9] set value   [ENTER] next channel",23,color:MokraPanel.Orange);
+            ui.Label(new Rect(80,portable?698:624,1010,35),services?services.ColorStatus:"Account unavailable",22,color:MokraPanel.Green);
+        }
+        int bulletinPage;
         void AnnouncementsPage(){
-            Title("Announcements",services?services.AccessStatus:"Connecting");
-            ui.Label(new Rect(48,249,1090,100),services?services.Announcement:"",32,TextAnchor.UpperLeft,true);
-            ui.Label(new Rect(48,362,1090,205),services?services.Bulletin:Account?Account.Motd:"",27,TextAnchor.UpperLeft);
-            ui.Button(new Rect(48,577,340,60),"REFRESH",()=>services.Refresh(),enabled:services&&Account&&Account.IsReady);
+            Title("ANNOUNCEMENTS",services?services.AccessStatus:"Connecting");
+            string message=(services?services.Announcement:"")+"\n\n"+(services?services.Bulletin:Account?Account.Motd:"");int pages=Mathf.Max(1,(message.Length+359)/360);bulletinPage=Mathf.Clamp(bulletinPage,0,pages-1);int start=bulletinPage*360;
+            ui.Label(new Rect(48,255,1090,330),message.Substring(start,Mathf.Min(360,message.Length-start)),24,TextAnchor.UpperLeft);
+            ui.Button(new Rect(48,600,340,50),"PREVIOUS",()=>{bulletinPage--;Invalidate();},enabled:bulletinPage>0);
+            ui.Button(new Rect(426,600,340,50),"NEXT",()=>{bulletinPage++;Invalidate();},enabled:bulletinPage+1<pages);
+            ui.Button(new Rect(803,600,340,50),"REFRESH",()=>services.Refresh(),enabled:services&&Account&&Account.IsReady);
         }
         #endregion
     }

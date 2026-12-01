@@ -14,6 +14,12 @@ namespace Mokra {
             if(!File.Exists(request)||EditorApplication.isCompiling||EditorApplication.isUpdating)return;
             string command;try{command=File.ReadAllText(request).Trim();File.Delete(request);}catch(IOException){return;}
             try {
+                if(command=="typeface"){MokraRetroAssets.Typeface();MokraRetroAssets.NormalizeKeyLegends();AssetDatabase.SaveAssets();}
+                if(command=="terminalaudit"){var terminal=UnityEngine.Object.FindObjectsOfType<MokraWardrobe>().First(t=>!t.portable);File.WriteAllText("Logs/MokraTerminalAudit.json",Newtonsoft.Json.JsonConvert.SerializeObject(terminal.GetComponentsInChildren<Renderer>(true).Select(r=>new{name=r.name,parent=r.transform.parent.name,layer=r.gameObject.layer,active=r.gameObject.activeInHierarchy,r.enabled,r.forceRenderingOff,avatar=r.GetComponentInParent<MokraAvatar>()?.name,material=r.sharedMaterial?r.sharedMaterial.name:"missing"}),Newtonsoft.Json.Formatting.Indented));}
+                if(command=="enablecustom"){var proof=Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText("Logs/MokraCustomAuthProbe.json"));if(proof.Count!=2||proof.Any(p=>(bool?)p["connected"]!=true||(bool?)p["identityMatched"]!=true))throw new InvalidOperationException("Both apps must verify before activation");MokraData.Current.photonAuthentication=MokraPhotonAuthentication.PlayFabCustom;EditorUtility.SetDirty(MokraData.Current);AssetDatabase.SaveAssets();}
+                if(command=="authprobe")MokraCustomAuthProbe.Begin();
+                if(command=="compact")MokraCompactTerminal.Install();
+                if(command=="tmp")MokraTMPUpgrade.Install();
                 if(command=="control")MokraControlSetup.Install();
                 if(command=="terminal")MokraIndustrialTerminal.Install();
                 if(command=="offline"){SessionState.SetBool("MokraSmokeOffline",true);MokraSceneSmoke.Begin();}

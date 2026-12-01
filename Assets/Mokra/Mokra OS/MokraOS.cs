@@ -6,7 +6,7 @@ namespace Mokra {
 
     public static class MokraOS {
 
-        public enum Screen { Home, Wardrobe, Account, Settings, Rooms, CodeEntry, NameEntry, RoomSetup, Staff, Safety, TextEntry, Customization, Announcements }
+        public enum Screen { Home, Wardrobe, Account, Settings, Rooms, CodeEntry, NameEntry, RoomSetup, Staff, Safety, TextEntry, Customization, Announcements, Party, Applications, Mods }
 
 
 
@@ -22,23 +22,17 @@ namespace Mokra {
 
                 Header(ui, "Facility console", account && account.IsReady ? "Signed in as " + Name(account) : "Connecting account");
 
-                ui.Button(new Rect(48, 285, 344, 139), "SERVERS", () => terminal.OpenScreen(Screen.Rooms));
-
-                ui.Button(new Rect(428, 285, 344, 139), "WARDROBE", () => terminal.OpenScreen(Screen.Wardrobe));
-
-                ui.Button(new Rect(808, 285, 344, 139), "PLAYER PROFILE", () => terminal.OpenScreen(Screen.Account));
-
-                ui.Button(new Rect(48,446,344,60),"CUSTOMIZE PLAYER",()=>terminal.OpenScreen(Screen.Wardrobe));
-
-                ui.Button(new Rect(428,446,344,60),"ANNOUNCEMENTS",()=>terminal.OpenScreen(Screen.Announcements));
-
+                var pages=new[]{Screen.Rooms,Screen.Wardrobe,Screen.Account,Screen.Party,Screen.Announcements};
+                string[] labels={"ROOM CONNECTION","WARDROBE / COLOR CODES","PLAYER PROFILE","PARTY","FACILITY ANNOUNCEMENTS"};
+                for(int i=0;i<pages.Length;i++){var page=pages[i];ui.Button(new Rect(80,260+i*66,1010,54),labels[i],()=>terminal.OpenScreen(page));}
                 var grid = MokraSectorGrid.Active;
 
-                if (grid) ui.Label(new Rect(48, 620, 1104, 42), "Facility grid: " + grid.Location + "  |  100 sectors", 21, color: MokraPanel.Muted);
+                if (grid) ui.Label(new Rect(80,665,1010,30), "Facility grid: " + grid.Location + "  |  100 sectors", 21, color: MokraPanel.Muted);
 
                 string bulletin = terminal.services && !string.IsNullOrEmpty(terminal.services.Bulletin) ? terminal.services.Bulletin : account && !string.IsNullOrEmpty(account.Motd) ? account.Motd : "Use a controller trigger or touch the screen.";
 
-                ui.Label(new Rect(48, 520, 1104, 103), bulletin, 24, color: MokraPanel.Muted);
+                if(bulletin.Length>80)bulletin=bulletin.Substring(0,77)+"...";
+                ui.Label(new Rect(80,601,1010,64), bulletin, 24, color: MokraPanel.Muted);
 
             } else if (screen == Screen.Account) {
 
@@ -77,7 +71,8 @@ namespace Mokra {
 
                     enabled: ready && !account.IsRefreshing);
 
-                ui.Button(new Rect(808, 540, 344, 74), "SIGN OUT", () => account.SignOut());
+                ui.Button(new Rect(808,540,344,74),"SIGN OUT",()=>terminal.AskConfirmation("SIGN OUT OF THIS SESSION?",account.SignOut));
+                terminal.DrawAccountStatistics();terminal.DrawConsentRequests();
             } else {
 
                 Header(ui, "Settings", "Comfort, audio, controls and display are saved on this device.");

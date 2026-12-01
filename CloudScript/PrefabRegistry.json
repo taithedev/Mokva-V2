@@ -2,291 +2,545 @@
   {
     "id": "a17671e913c09c541ac13f0f7a60c3d8",
     "label": "BeaconLight Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/BeaconLight Facility.prefab",
+    "triangles": 356,
+    "testingOnly": false
   },
   {
     "id": "372333780bfbc8e4f87470d351a00095",
     "label": "BeaconLight Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/BeaconLight Oxide.prefab",
+    "triangles": 356,
+    "testingOnly": false
   },
   {
     "id": "e7d571c6273e51d4dbbb75228c771a50",
     "label": "CableBundle Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/CableBundle Facility.prefab",
+    "triangles": 1092,
+    "testingOnly": false
   },
   {
     "id": "10e480c7d2a7548478f80801010f3b6b",
     "label": "CableBundle Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/CableBundle Oxide.prefab",
+    "triangles": 1092,
+    "testingOnly": false
   },
   {
     "id": "cb405167cdd75654b994a2c34cf3ec20",
     "label": "CableTray Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/CableTray Facility.prefab",
+    "triangles": 852,
+    "testingOnly": false
   },
   {
     "id": "39f8d1f5a08476e40ade2b05d245d2df",
     "label": "CableTray Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/CableTray Oxide.prefab",
+    "triangles": 852,
+    "testingOnly": false
   },
   {
     "id": "3d6c0b0a5b20a9c43ab05bfd63b5bd23",
     "label": "CeilingLight Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/CeilingLight Facility.prefab",
+    "triangles": 360,
+    "testingOnly": false
   },
   {
     "id": "f6fa1cb263c84d84a9ea03d53b967c4c",
     "label": "CeilingLight Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/CeilingLight Oxide.prefab",
+    "triangles": 360,
+    "testingOnly": false
   },
   {
     "id": "8886441bf0658204c9441f43ff656ae2",
     "label": "ControlDesk Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ControlDesk Facility.prefab",
+    "triangles": 700,
+    "testingOnly": false
   },
   {
     "id": "64d876bad1591f0409e71a2ed5f8b3d7",
     "label": "ControlDesk Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ControlDesk Oxide.prefab",
+    "triangles": 700,
+    "testingOnly": false
   },
   {
     "id": "79e632ce124d78b40b46fb67b589e44a",
     "label": "CoolantTank Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/CoolantTank Facility.prefab",
+    "triangles": 988,
+    "testingOnly": false
   },
   {
     "id": "1d4e63f8bb75ded428c238d733588df3",
     "label": "CoolantTank Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/CoolantTank Oxide.prefab",
+    "triangles": 988,
+    "testingOnly": false
   },
   {
     "id": "62e84a2a656d92d459e416b04e132de0",
     "label": "ElectricalCabinet Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ElectricalCabinet Facility.prefab",
+    "triangles": 960,
+    "testingOnly": false
   },
   {
     "id": "c7c9deb2963bb36489d322d2a980ca80",
     "label": "ElectricalCabinet Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ElectricalCabinet Oxide.prefab",
+    "triangles": 960,
+    "testingOnly": false
   },
   {
     "id": "94559bf6d7acaf245a473fdde013a9fb",
     "label": "Generator Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Generator Facility.prefab",
+    "triangles": 1544,
+    "testingOnly": false
   },
   {
     "id": "cdf3d8d41f5ca7b4f9bc8296bbc01a9d",
     "label": "Generator Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Generator Oxide.prefab",
+    "triangles": 1544,
+    "testingOnly": false
   },
   {
     "id": "683133b4b148d834e8e36df1dc9b14b2",
     "label": "JunctionBox Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/JunctionBox Facility.prefab",
+    "triangles": 236,
+    "testingOnly": false
   },
   {
     "id": "e973207627a48c541861cf5af3709718",
     "label": "JunctionBox Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/JunctionBox Oxide.prefab",
+    "triangles": 236,
+    "testingOnly": false
+  },
+  {
+    "id": "2c8b24a36b032124e986c9d7ef38c5e6",
+    "label": "Mokra Testing Platform",
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Testing/Mokra Testing Platform.prefab",
+    "triangles": 12,
+    "testingOnly": true
   },
   {
     "id": "1fda3926bbf242f4f90a29920ba06189",
     "label": "OilDrum Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/OilDrum Facility.prefab",
+    "triangles": 416,
+    "testingOnly": false
   },
   {
     "id": "58a157493ad2b42478e4bd3865fa5ed8",
     "label": "OilDrum Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/OilDrum Oxide.prefab",
+    "triangles": 416,
+    "testingOnly": false
   },
   {
     "id": "13391a5752d108a4fa87c7c9c85fc697",
     "label": "Pump Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Pump Facility.prefab",
+    "triangles": 988,
+    "testingOnly": false
   },
   {
     "id": "4288f38a0de384942a47e2a30e5b8036",
     "label": "Pump Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Pump Oxide.prefab",
+    "triangles": 988,
+    "testingOnly": false
   },
   {
     "id": "5de70ba6dd9ed7f428fd80c9d7624985",
     "label": "Recycler Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Recycler Facility.prefab",
+    "triangles": 1080,
+    "testingOnly": false
   },
   {
     "id": "033f43147fc7a8848b6e2365857d1157",
     "label": "Recycler Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Recycler Oxide.prefab",
+    "triangles": 1080,
+    "testingOnly": false
   },
   {
     "id": "81a8c6c8a52fdda4ca764be9fcb4aea3",
     "label": "RelayRack Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/RelayRack Facility.prefab",
+    "triangles": 1860,
+    "testingOnly": false
   },
   {
     "id": "d06cfb8f102c30443af4a3ec00cea47c",
     "label": "RelayRack Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/RelayRack Oxide.prefab",
+    "triangles": 1860,
+    "testingOnly": false
   },
   {
     "id": "ead7cb82ff7ddea45a81e1e28a69db36",
     "label": "ShippingCase Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ShippingCase Facility.prefab",
+    "triangles": 524,
+    "testingOnly": false
   },
   {
     "id": "3a546c36bfe914c4c89eca08be9c6eb0",
     "label": "ShippingCase Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ShippingCase Oxide.prefab",
+    "triangles": 524,
+    "testingOnly": false
   },
   {
     "id": "adef85ba3614d894ba267e9682a499a3",
     "label": "StorageLocker Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/StorageLocker Facility.prefab",
+    "triangles": 720,
+    "testingOnly": false
   },
   {
     "id": "327c39abec1354a47904e629f48b5b70",
     "label": "StorageLocker Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/StorageLocker Oxide.prefab",
+    "triangles": 720,
+    "testingOnly": false
   },
   {
     "id": "0dfabfe80e8e24641a3f7b8faefe634b",
     "label": "ToolCart Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ToolCart Facility.prefab",
+    "triangles": 656,
+    "testingOnly": false
   },
   {
     "id": "f71557b3f956b8840bbe1adf35731c35",
     "label": "ToolCart Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ToolCart Oxide.prefab",
+    "triangles": 656,
+    "testingOnly": false
   },
   {
     "id": "2d3043f7de8f157409977a007063b19f",
     "label": "Turbine Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Turbine Facility.prefab",
+    "triangles": 1488,
+    "testingOnly": false
   },
   {
     "id": "5081c5fae21c79547bd0077e359efa38",
     "label": "Turbine Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Turbine Oxide.prefab",
+    "triangles": 1488,
+    "testingOnly": false
   },
   {
     "id": "ecf90130dce76f848af215462ce11edc",
     "label": "WallConduit Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/WallConduit Facility.prefab",
+    "triangles": 200,
+    "testingOnly": false
   },
   {
     "id": "474de45bc0f1aa3488bd2571e870ee50",
     "label": "WallConduit Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/WallConduit Oxide.prefab",
+    "triangles": 200,
+    "testingOnly": false
   },
   {
     "id": "0e59eb1fd8143554eab2f01a1a0f2f5a",
     "label": "WallVent Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/WallVent Facility.prefab",
+    "triangles": 840,
+    "testingOnly": false
   },
   {
     "id": "92740b37722a58842949f13228a7b200",
     "label": "WallVent Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/WallVent Oxide.prefab",
+    "triangles": 840,
+    "testingOnly": false
   },
   {
     "id": "f1a031f353d207648a0dc893d94c41cc",
     "label": "Workbench Facility",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Workbench Facility.prefab",
+    "triangles": 480,
+    "testingOnly": false
   },
   {
     "id": "612bfce92c28cce4b86f86ee1c6717ba",
     "label": "Workbench Oxide",
-    "category": "Equipment"
+    "category": "EQUIPMENT",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Workbench Oxide.prefab",
+    "triangles": 480,
+    "testingOnly": false
   },
   {
     "id": "5ff733bfd23aa3d4f87242a8b9f79286",
     "label": "Pallet Facility",
-    "category": "Storage"
+    "category": "STORAGE",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Pallet Facility.prefab",
+    "triangles": 1020,
+    "testingOnly": false
   },
   {
     "id": "0e9392e98ba774e49b89673ba0cb6a6d",
     "label": "Pallet Oxide",
-    "category": "Storage"
+    "category": "STORAGE",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/Pallet Oxide.prefab",
+    "triangles": 1020,
+    "testingOnly": false
   },
   {
     "id": "b01d60cc655a9dc4682a67d283448f1d",
     "label": "StorageShelf Facility",
-    "category": "Storage"
+    "category": "STORAGE",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/StorageShelf Facility.prefab",
+    "triangles": 720,
+    "testingOnly": false
   },
   {
     "id": "087354f872e44744ab8c7dcab5296897",
     "label": "StorageShelf Oxide",
-    "category": "Storage"
+    "category": "STORAGE",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/StorageShelf Oxide.prefab",
+    "triangles": 720,
+    "testingOnly": false
   },
   {
     "id": "3ed0abdd84bfa5d429152fde5712c0fe",
     "label": "SupplyCrate Facility",
-    "category": "Storage"
+    "category": "STORAGE",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/SupplyCrate Facility.prefab",
+    "triangles": 720,
+    "testingOnly": false
   },
   {
     "id": "ae0ba768bc66fa94ebd2f2cd2b6fcfe3",
     "label": "SupplyCrate Oxide",
-    "category": "Storage"
+    "category": "STORAGE",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/SupplyCrate Oxide.prefab",
+    "triangles": 720,
+    "testingOnly": false
   },
   {
     "id": "fff6549b559e14c4bb6a18042dc254aa",
     "label": "DuctElbow Facility",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/DuctElbow Facility.prefab",
+    "triangles": 160,
+    "testingOnly": false
   },
   {
     "id": "a0e1d8cfd58e03c4086acd00d7833af9",
     "label": "DuctElbow Oxide",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/DuctElbow Oxide.prefab",
+    "triangles": 160,
+    "testingOnly": false
   },
   {
     "id": "512b8da9c6e24294fbd835c6b11a42e5",
     "label": "DuctStraight Facility",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/DuctStraight Facility.prefab",
+    "triangles": 48,
+    "testingOnly": false
   },
   {
     "id": "cc09d46dac29ad645a82dec8773c0bbd",
     "label": "DuctStraight Oxide",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/DuctStraight Oxide.prefab",
+    "triangles": 48,
+    "testingOnly": false
   },
   {
     "id": "7c12a35b8d8e7264e89e0c5ca10f8a35",
     "label": "ElbowPipe Facility",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ElbowPipe Facility.prefab",
+    "triangles": 832,
+    "testingOnly": false
   },
   {
     "id": "d606d324f6f39124e80617af2791e88b",
     "label": "ElbowPipe Oxide",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ElbowPipe Oxide.prefab",
+    "triangles": 832,
+    "testingOnly": false
   },
   {
     "id": "f517ebbb7515dfc48bfa48ba4670d63b",
     "label": "StraightPipe Facility",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/StraightPipe Facility.prefab",
+    "triangles": 352,
+    "testingOnly": false
   },
   {
     "id": "920cd7ae8390285429be95d5e4c03458",
     "label": "StraightPipe Oxide",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/StraightPipe Oxide.prefab",
+    "triangles": 352,
+    "testingOnly": false
   },
   {
     "id": "fa204afa7e626774e997012bcdc2e59b",
     "label": "TeePipe Facility",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/TeePipe Facility.prefab",
+    "triangles": 748,
+    "testingOnly": false
   },
   {
     "id": "324e9415525905646a962738ca052a0f",
     "label": "TeePipe Oxide",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/TeePipe Oxide.prefab",
+    "triangles": 748,
+    "testingOnly": false
   },
   {
     "id": "64d828a4c71ac3f43a060747bbe6bb7c",
     "label": "ValveAssembly Facility",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ValveAssembly Facility.prefab",
+    "triangles": 776,
+    "testingOnly": false
   },
   {
     "id": "0309e67c986ffd74a95850f1412b027b",
     "label": "ValveAssembly Oxide",
-    "category": "Utilities"
+    "category": "UTILITIES",
+    "path": "Assets/Mokra/Environment/Props/Prefabs/ValveAssembly Oxide.prefab",
+    "triangles": 776,
+    "testingOnly": false
+  },
+  {
+    "id": "a19008e5207ed2b4c801986e8ee6a4e7",
+    "label": "Corner1",
+    "category": "EQUIPMENT",
+    "path": "Assets/EzBackRoomsGenerator/Prefabs/Corner1.prefab",
+    "triangles": 24,
+    "testingOnly": false
+  },
+  {
+    "id": "9f389363a01f3934886aff3bcc9a4030",
+    "label": "Corner2",
+    "category": "EQUIPMENT",
+    "path": "Assets/EzBackRoomsGenerator/Prefabs/Corner2.prefab",
+    "triangles": 24,
+    "testingOnly": false
+  },
+  {
+    "id": "c5cd6970bc4b9a843a5914c248bab4f1",
+    "label": "Ground",
+    "category": "EQUIPMENT",
+    "path": "Assets/EzBackRoomsGenerator/Prefabs/Ground.prefab",
+    "triangles": 200,
+    "testingOnly": false
+  },
+  {
+    "id": "09d1e11b9819d744ab82ccec82c4dfe4",
+    "label": "Pillar",
+    "category": "EQUIPMENT",
+    "path": "Assets/EzBackRoomsGenerator/Prefabs/Pillar.prefab",
+    "triangles": 12,
+    "testingOnly": false
+  },
+  {
+    "id": "a97608558885a064bb855f6fc51ea316",
+    "label": "Roof",
+    "category": "EQUIPMENT",
+    "path": "Assets/EzBackRoomsGenerator/Prefabs/Roof.prefab",
+    "triangles": 200,
+    "testingOnly": false
+  },
+  {
+    "id": "71aa2fb4bae983a48b01bbd52633abf7",
+    "label": "Wall",
+    "category": "EQUIPMENT",
+    "path": "Assets/EzBackRoomsGenerator/Prefabs/Wall.prefab",
+    "triangles": 12,
+    "testingOnly": false
+  },
+  {
+    "id": "927198381be32cd4db1ff569bdaecfa0",
+    "label": "Wall2",
+    "category": "EQUIPMENT",
+    "path": "Assets/EzBackRoomsGenerator/Prefabs/Wall2.prefab",
+    "triangles": 12,
+    "testingOnly": false
+  },
+  {
+    "id": "61b03400989bd414592c2b9bc165de28",
+    "label": "Wall3",
+    "category": "EQUIPMENT",
+    "path": "Assets/EzBackRoomsGenerator/Prefabs/Wall3.prefab",
+    "triangles": 12,
+    "testingOnly": false
+  },
+  {
+    "id": "f688bf282fc00c5479cddf94eb5b3c48",
+    "label": "Wall4",
+    "category": "EQUIPMENT",
+    "path": "Assets/EzBackRoomsGenerator/Prefabs/Wall4.prefab",
+    "triangles": 12,
+    "testingOnly": false
   }
 ]

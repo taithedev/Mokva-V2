@@ -25,7 +25,7 @@ namespace Mokra {
         }
         void OnEnable(){if(!followLocalPreferences)return;if(!services)services=FindObjectOfType<MokraServices>();if(services){services.Changed+=Refresh;Refresh();}}
         void OnDisable(){if(services)services.Changed-=Refresh;}
-        void Refresh(){if(services)ApplyPacked(services.PackedColor);}
+        void Refresh(){if(services)Apply(services.PlayerColor);}
         #endregion
         #region Color
         public void Select(int index){if(colors==null||colors.Length==0)return;selected=Mathf.Clamp(index,0,colors.Length-1);Apply(colors[selected]);}

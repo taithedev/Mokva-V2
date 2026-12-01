@@ -1,30 +1,41 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 namespace Mokra {
     internal sealed class MokraPanel {
         public const int Layer = 5;
-        public const int W = 1200, H = 680;
+        public const int W = 1200, H = 900;
         public static readonly Color Ink = new Color(.013f,.014f,.015f);
         public static readonly Color Paper = new Color(.95f,.95f,.95f);
         public static readonly Color Muted = new Color(.66f,.66f,.68f);
+        public static readonly Color Green=new Color(.35f,1,.4f);public static Color Orange=>PlayerPrefs.GetInt("Mokra.OS.Accent",0) switch{1=>new Color(.35f,1,.4f),2=>Color.white,3=>new Color(.5f,.8f,1),_=>new Color(1,.66f,.18f)};
+        bool contentLayout;int focused=-1;
+        public void ContentLayout(bool enabled)=>contentLayout=enabled;
+        Rect Layout(Rect r)=>contentLayout?new Rect(300+r.x*.71f,140+(r.y-100)*.86f+scrollOffset,r.width*.71f,r.height*.86f):r;
+        public void ModalBarrier(){targets.Clear();samples.Clear();hovered=-1;focused=-1;}
+        float scrollOffset;public void ScrollOffset(float value)=>scrollOffset=value;
+        public void ResetFocus(){focused=-1;}
+        public void MoveFocus(int delta){if(targets.Count==0)return;focused=(focused+delta+targets.Count)%targets.Count;Hover(focused);}
+        public void ActivateFocus(){if(focused<0&&targets.Count>0)focused=0;Press(focused);}
         static readonly Color Surface = new Color(.10f,.10f,.11f);
 
         readonly RectTransform root;
-        readonly Font font;
+        readonly TMP_FontAsset font;
         readonly List<(Rect area, Image image, Action action, bool selected, Action<float> slide)> targets = new();
         readonly List<float> samples = new();
         readonly List<Image> fills = new();
-        readonly List<Text> labels = new();
+        readonly List<TextMeshProUGUI> labels = new();
         readonly List<RawImage> pictures = new();
         int usedFills, usedLabels, usedPictures;
         int hovered = -1;
 
         public MokraPanel(RectTransform root) {
             this.root = root;
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font=Resources.Load<TMP_FontAsset>("MokraTerminalTMP")??TMP_Settings.defaultFontAsset;
         }
 
         public void Clear() {
@@ -37,6 +48,7 @@ namespace Mokra {
             for (int i = usedFills; i < fills.Count; i++) fills[i].gameObject.SetActive(false);
             for (int i = usedPictures; i < pictures.Count; i++) pictures[i].gameObject.SetActive(false);
             for (int i = usedLabels; i < labels.Count; i++) labels[i].gameObject.SetActive(false);
+            for(int i=0;i<usedLabels;i++)labels[i].SetAllDirty();
         }
 
         T Element<T>(List<T> pool, ref int index, string name, Rect rect) where T : Graphic {
@@ -48,6 +60,7 @@ namespace Mokra {
                 graphic.raycastTarget = false;
                 pool.Add(graphic);
             }
+            rect=Layout(rect);
             var item = pool[index++];
             item.gameObject.SetActive(true);
             var element = item.rectTransform;
@@ -75,23 +88,24 @@ namespace Mokra {
         public void Label(Rect rect, string value, int size = 24, TextAnchor align = TextAnchor.MiddleLeft,
             bool bold = false, Color? color = null) {
             var label = Element(labels, ref usedLabels, "Label", rect);
-            label.font = font;label.resizeTextForBestFit=false;
-            label.fontSize = size;
-            label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
-            label.text = MokraPlayerMessages.Display(value);
+            label.font = font;label.enableAutoSizing=false;
+            label.fontSize = contentLayout?Mathf.RoundToInt(size*.88f):size;
+            label.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
+            label.text=MokraPlayerMessages.Display(value)?.Replace("…","...").Replace("–","-").Replace("’","'").Replace("°","").Replace("·","/").Replace("→",">");
+
             label.color = color ?? Paper;
-            label.alignment = align;
-            label.supportRichText = false;
-            label.raycastTarget = false;
+            label.alignment = align switch{TextAnchor.UpperLeft=>TextAlignmentOptions.TopLeft,TextAnchor.UpperCenter=>TextAlignmentOptions.Top,TextAnchor.UpperRight=>TextAlignmentOptions.TopRight,TextAnchor.MiddleCenter=>TextAlignmentOptions.Center,TextAnchor.MiddleRight=>TextAlignmentOptions.MidlineRight,TextAnchor.LowerLeft=>TextAlignmentOptions.BottomLeft,TextAnchor.LowerCenter=>TextAlignmentOptions.Bottom,TextAnchor.LowerRight=>TextAlignmentOptions.BottomRight,_=>TextAlignmentOptions.MidlineLeft};
+            label.richText = false;label.enableWordWrapping=true;label.overflowMode=TextOverflowModes.Ellipsis;
+            label.raycastTarget = false;label.SetAllDirty();
         }
 
         public void Button(Rect rect, string label, Action action, bool selected = false, bool enabled = true) {
             Fill(rect, enabled ? new Color(.82f,.82f,.84f) : Surface);
-            var image = Image(new Rect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4), selected ? Paper : Surface);
+            var image = Image(new Rect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4), selected ? new Color(.19f,.19f,.19f) : Surface);
             Label(new Rect(rect.x + 5, rect.y + 3, rect.width - 10, rect.height - 6), label,
-                rect.width < 85 ? 21 : 23, TextAnchor.MiddleCenter, true, !enabled ? Muted * .65f : selected ? Ink : Paper);
-            var text=labels[usedLabels-1];text.resizeTextForBestFit=true;text.resizeTextMinSize=15;text.resizeTextMaxSize=text.fontSize;
-            if (enabled){ targets.Add((rect, image, action, selected, null)); samples.Add(0); }
+                rect.width < 85 ? 21 : 23, TextAnchor.MiddleCenter, true, !enabled ? Muted * .65f : selected ? Orange : Paper);
+            var text=labels[usedLabels-1];text.enableAutoSizing=true;text.fontSizeMin=12;text.fontSizeMax=text.fontSize;text.SetAllDirty();
+            if (enabled){ targets.Add((Layout(rect), image, action, selected, null)); samples.Add(0); }
         }
 
         public void Slider(Rect rect,string label,int value,Action<int> change){
@@ -100,7 +114,7 @@ namespace Mokra {
             Fill(new Rect(area.x,area.center.y-2,area.width,4),Muted);
             Fill(new Rect(area.x+Mathf.Clamp(value,0,15)/15f*(area.width-14),area.y+5,14,area.height-10),Paper);
             Label(new Rect(rect.xMax-65,rect.y,65,rect.height),value.ToString(),24,TextAnchor.MiddleRight);
-            targets.Add((area,image,null,false,f=>change(Mathf.RoundToInt(f*15))));samples.Add(value/15f);
+            targets.Add((Layout(area),image,null,false,f=>change(Mathf.RoundToInt(f*15))));samples.Add(value/15f);
         }
         public bool Drag(int index){if(index<0||index>=targets.Count||targets[index].slide==null)return false;targets[index].slide(samples[index]);return true;}
 
@@ -134,7 +148,7 @@ namespace Mokra {
 
         public void Hover(int index) {
             if (hovered == index) return;
-            if (hovered >= 0) targets[hovered].image.color = targets[hovered].selected ? Paper : Surface;
+            if (hovered >= 0) targets[hovered].image.color = targets[hovered].selected ? new Color(.19f,.19f,.19f) : Surface;
             if (index >= 0) targets[index].image.color = targets[index].selected
                 ? new Color(.77f,.77f,.8f) : new Color(.23f,.23f,.25f);
             hovered = index;

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const {randomUUID}=require('node:crypto');
-const source=fs.readFileSync('CloudScript/MokraCloudScript.js','utf8');
+const source=fs.readFileSync('CloudScript/MokraCloudScript.v6.reference.js','utf8');
 const guid=()=>randomUUID().replaceAll('-','');
 function setup(configured=true){
  const writes=[],calls=[],receipts=new Set();

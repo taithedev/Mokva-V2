@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { createControl } from './control.mjs';
+import {createOSApplications} from './os-applications.mjs';
 import { timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -33,7 +34,7 @@ CREATE TABLE IF NOT EXISTS notices(id INTEGER PRIMARY KEY, room TEXT, message TE
 CREATE TABLE IF NOT EXISTS maintenance(id INTEGER PRIMARY KEY CHECK(id=1), expires INTEGER, message TEXT, revision INTEGER);
 `);
 
-const control=createControl(db);
+const control=createControl(db);const osApplications=createOSApplications(db);
 
 const AUTH = /^[A-F0-9]{1,32}$/;
 const staff = role => role === 'owner' || role === 'moderator';
@@ -160,6 +161,7 @@ function manage(a, now) {
 
 function cloud(path, a, now) {
     if (!validId(a.actor)) deny('InvalidActor');
+    if (path === 'os') return osApplications(a,now);
     if (path === 'control') return control(a,now);
     if (path === 'claim') return claim(a, now);
     if (path === 'complete') {

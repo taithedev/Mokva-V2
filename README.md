@@ -4,11 +4,15 @@ Unity 2022.3 LTS VR horror game prototype (2022.3.62f1). Uses OpenXR packages an
 
 ## Current Main integration
 
-Open `Assets/Mokra/Generated/Main.unity`. The official blend-shape player is attached to the installed PRISM Aylyn rig; Escape opens Mokra OS. Both Photon App IDs are preserved. The current deployed Legacy script remains authoritative; local revision 6 and the authenticated control service are prepared for manual deployment. See [upgrade delivery and validation](MOKRA-UPGRADE.md). See [service setup and current external requirements](CloudScript/SETUP.md) and [Mokra OS](Assets/Mokra/Mokra%20OS/README.md). Historical update notes below describe earlier map versions and do not supersede this setup.
+Latest: [compact instant terminal and authorized mod-menu repair](MOKRA-COMPACT-MODS.md).
+
+The latest terminal changes are documented in [TMP and application upgrade](MOKRA-OS-APPLICATIONS.md), including the 54-key keyboard, data-driven applications and remaining server activation requirements.
+
+Open `Assets/Mokra/Generated/Main.unity`. The official blend-shape player is attached to the installed PRISM Aylyn rig; Escape opens Mokra OS. Both Photon App IDs are preserved. The current deployed Legacy script remains authoritative; local revision 7 and the authenticated control service are prepared for manual deployment. See [upgrade delivery and validation](MOKRA-UPGRADE.md). See [service setup and current external requirements](CloudScript/SETUP.md) and [Mokra OS](Assets/Mokra/Mokra%20OS/README.md). Historical update notes below describe earlier map versions and do not supersede this setup.
 
 ## Play the facility
 
-The current scene includes the Pressure District and standless OS panels. Press Esc for the desktop overlay or the OpenXR menu button for the VR panel. See the [multiplayer setup](CloudScript/SETUP.md) for the PlayFab, Photon and gateway release steps.
+The current Main scene has the saved industrial CRT spawn terminal and portable Mokra OS menu. The historical TestMap sections below describe earlier layouts. Press Esc for the desktop overlay or the OpenXR menu button for the VR panel. See the [multiplayer setup](CloudScript/SETUP.md) for the PlayFab, Photon and gateway release steps.
 
 Open the existing TestMap scene in Unity 2022.3.62f1 and press Play. Mokra OS is directly in front of spawn. Use the terminal for rooms, wardrobe, profiles and comfort settings. The Intake Junction is south of the spawn hall near (0, 0, -34). Follow the west tunnel to the maintenance climb. The east tunnel opens from the sluice lever. In VR, bring a controller to the lever and press primary. On desktop, press T near it. Use WASD and Space to move and jump, and hold right mouse or use arrow keys to look around.
 

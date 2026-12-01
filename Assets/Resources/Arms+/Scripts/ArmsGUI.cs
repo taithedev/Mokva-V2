@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using UnityEngine;
 using UnityEditor;
 
@@ -87,7 +87,7 @@ namespace ArmPlus.Editor
             serializedObject.ApplyModifiedProperties();
         }
 
-        void DrawHeader()
+        new void DrawHeader()
         {
             EditorGUILayout.BeginVertical(boxStyle);
 

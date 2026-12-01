@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using UnityEngine.Rendering;
 using Item = Mokra.MokraCosmeticCatalog.Item;
 
@@ -96,6 +97,14 @@ namespace Mokra {
             var meshes=avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true);int at=0;string name="";
             foreach(var mesh in meshes)if(mesh.sharedMesh)for(int i=0;i<mesh.sharedMesh.blendShapeCount;i++){bool selected=at++==index;mesh.SetBlendShapeWeight(i,selected&&active?100:0);if(selected)name=mesh.sharedMesh.GetBlendShapeName(i);}
             dirty=true;return name;
+        }
+        readonly Dictionary<Renderer,Material[]> originalSurfaces=new Dictionary<Renderer,Material[]>();
+        public void TestSurface(Material material){
+            foreach(var renderer in avatar.GetComponentsInChildren<Renderer>(true)){
+                if(!originalSurfaces.TryGetValue(renderer,out var original)){original=renderer.sharedMaterials;originalSurfaces[renderer]=original;}
+                var surfaces=(Material[])original.Clone();for(int i=0;i<surfaces.Length;i++)if(material&&original[i]&&original[i].name.Contains("Fur"))surfaces[i]=material;renderer.sharedMaterials=surfaces;
+            }
+            dirty=true;
         }
         public void Tint(Color tint){color.Apply(tint);}
 
