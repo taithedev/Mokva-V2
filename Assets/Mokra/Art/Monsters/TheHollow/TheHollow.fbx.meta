@@ -7,8 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: M_TheHollow
-    second: {fileID: 2100000, guid: c26995c6bc0cc0b458aa0279450ee41d, type: 2}
+      name: M_TheHollow_LowPoly
+    second: {fileID: 2100000, guid: d1e20d89732940e429554c477c02379b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -75,12 +75,12 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
+    normalSmoothAngle: 0
     normalImportMode: 0
-    tangentImportMode: 3
+    tangentImportMode: 2
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
-    blendShapeNormalImportMode: 0
+    blendShapeNormalImportMode: 1
     normalSmoothingSource: 0
   referencedClips: []
   importAnimation: 0
