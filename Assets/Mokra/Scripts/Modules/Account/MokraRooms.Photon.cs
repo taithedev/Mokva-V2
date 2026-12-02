@@ -232,9 +232,11 @@ namespace Mokra {
             if (!PhotonNetwork.InRoom || !loadout) return;
             UpdateNickname();
             var ids = loadout.Snapshot();
-            int codes=services?services.ColorCodes:0x999;if(!(PhotonNetwork.LocalPlayer.CustomProperties["mokra-rgb9"] is int priorCodes)||priorCodes!=codes)PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable{["mokra-rgb9"]=codes});
+            int codes=services?services.ColorCodes:0x999;
             int color=services?services.PackedColor:4095;
-            if(!(PhotonNetwork.LocalPlayer.CustomProperties["mokra-color"] is int oldColor)||oldColor!=color)PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable{["mokra-color"]=color});
+            if(!(PhotonNetwork.LocalPlayer.CustomProperties["mokra-color"] is int oldColor)||oldColor!=color||
+               !(PhotonNetwork.LocalPlayer.CustomProperties["mokra-rgb9"] is int priorCodes)||priorCodes!=codes)
+                PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable{["mokra-color"]=color,["mokra-rgb9"]=codes});
             if (published == null || !published.SequenceEqual(ids)) {
                 if (PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable { [OutfitKey] = ids })) published = ids;
             }
@@ -267,7 +269,12 @@ namespace Mokra {
                 remote = Instantiate(remoteRig);
                 peers.Add(peer.ActorNumber, remote);
             }
-            if(peer.CustomProperties["mokra-color"] is int tint && tint>=0 && tint<=4095){var color=remote.avatar.GetComponent<MokraAvatarColor>();if(color){if(peer.CustomProperties["mokra-rgb9"] is int digits&&((digits>>8)&15)<=9&&((digits>>4)&15)<=9&&(digits&15)<=9&&digits>=0&&digits<=0x999)color.Apply(MokraServices.DecodeDigits(digits));else color.ApplyPacked(tint);}}
+            var avatarColor=remote.avatar?remote.avatar.GetComponent<MokraAvatarColor>():null;
+            if(avatarColor){
+                if(peer.CustomProperties["mokra-rgb9"] is int digits&&digits>=0&&digits<=0x999&&((digits>>8)&15)<=9&&((digits>>4)&15)<=9&&(digits&15)<=9)
+                    avatarColor.Apply(MokraServices.DecodeDigits(digits));
+                else if(peer.CustomProperties["mokra-color"] is int tint&&tint>=0&&tint<=4095)avatarColor.ApplyPacked(tint);
+            }
             var id = peer.UserId;
             remote.gameObject.SetActive(!services || !services.IsBlocked(id));
             var ids = peer.CustomProperties[OutfitKey] as string[];

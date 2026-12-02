@@ -45,6 +45,8 @@ MonoBehaviour:
   - RespawnSpaceship
   - MoveObject
   - SetIsAtPosition1
+  - RPC_RequestDoor
+  - RPC_RequestRejected
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 0

@@ -271,6 +271,8 @@ MonoBehaviour:
   avatar: {fileID: 3682739170930974903}
   outfit: {fileID: 1971527980053494307}
   smoothing: 18
+  interpolationDelay: 0.075
+  maximumExtrapolation: 0.04
 --- !u!1 &8558089556890606238
 GameObject:
   m_ObjectHideFlags: 0
@@ -381,6 +383,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -4721736303769745803, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
+      propertyPath: m_ProbeAnchor
+      value: 
+      objectReference: {fileID: 4616072320143364615}
     - target: {fileID: 919132149155446097, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
       propertyPath: m_Name
       value: MokraV2_Playerblendshapes

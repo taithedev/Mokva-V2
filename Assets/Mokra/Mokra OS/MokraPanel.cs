@@ -33,9 +33,14 @@ namespace Mokra {
         int usedFills, usedLabels, usedPictures;
         int hovered = -1;
 
-        public MokraPanel(RectTransform root) {
+        public MokraPanel(RectTransform root, bool reuseElements = false) {
             this.root = root;
             font=Resources.Load<TMP_FontAsset>("MokraTerminalTMP")??TMP_Settings.defaultFontAsset;
+            if(reuseElements) {
+                fills.AddRange(root.GetComponentsInChildren<Image>(true));
+                labels.AddRange(root.GetComponentsInChildren<TextMeshProUGUI>(true));
+                pictures.AddRange(root.GetComponentsInChildren<RawImage>(true));
+            }
         }
 
         public void Clear() {
@@ -129,7 +134,7 @@ namespace Mokra {
 
         public int Touch(Vector3 point) {
             var local = root.InverseTransformPoint(point);
-            if (local.z * root.lossyScale.z is < -.10f or > .035f) return -1;
+            if (local.z * root.lossyScale.z is < -.025f or > .015f) return -1;
             return Hit(point);
         }
 

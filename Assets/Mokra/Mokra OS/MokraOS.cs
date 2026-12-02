@@ -20,10 +20,10 @@ namespace Mokra {
 
             if (screen == Screen.Home) {
 
-                Header(ui, "Facility console", account && account.IsReady ? "Signed in as " + Name(account) : "Connecting account");
+                Header(ui, "HOME", account && account.IsReady ? "Signed in as " + Name(account) : "Sign in to use online features.");
 
                 var pages=new[]{Screen.Rooms,Screen.Wardrobe,Screen.Account,Screen.Party,Screen.Announcements};
-                string[] labels={"ROOM CONNECTION","WARDROBE / COLOR CODES","PLAYER PROFILE","PARTY","FACILITY ANNOUNCEMENTS"};
+                string[] labels={"ROOM","WARDROBE / COLOR","PROFILE","PARTY","NEWS"};
                 for(int i=0;i<pages.Length;i++){var page=pages[i];ui.Button(new Rect(80,260+i*66,1010,54),labels[i],()=>terminal.OpenScreen(page));}
                 var grid = MokraSectorGrid.Active;
 

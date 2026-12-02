@@ -5,7 +5,7 @@ var MOKRA = {
     GameVersion: "2.0.0",
     PhotonVersion: "MokraFacility-2",
     PhotonRegion: "us",
-    PlayFabTitleId: "183FAE",
+    PlayFabTitleId: "177F54",
     RefreshSeconds: 60,
     CatalogVersion: "DLC",
     MotdKey: "MOTD",
@@ -493,4 +493,31 @@ handlers.MokraOSApplicationAction=function(args){
  else throw "Unknown action";
  var result=mokraOSCall(payload);if(result.friend){try{server.AddFriend({PlayFabId:actor,FriendPlayFabId:result.friend});server.AddFriend({PlayFabId:result.friend,FriendPlayFabId:actor});}catch(error){throw "Friend acceptance needs review";}}
  return {Success:true};
+};
+
+// M.O.S staff report: fixed temporary ban, server role and rank checks, no gateway.
+handlers.MokraStaffReport = function(args) {
+ args=args||{};var actor=caller();if(roles(actor).Rank<2)throw 'Permission denied';
+ var target=moderationTarget(args,actor);
+ if(typeof args.Reason!=='string'||!args.Reason.trim()||args.Reason.trim().length>140)throw 'A report reason is required';
+ return MOKRA_BASE.Ban({TargetPlayFabId:target,Reason:'Staff report: '+args.Reason.trim().slice(0,125),DurationInHours:24});
+};
+
+// Read-only board data. Levels are server statistics, never Photon properties.
+handlers.GetMOSBoard=function(args){
+ var actor=caller();args=args||{};var offset=integer(args.Offset,0,10000)?args.Offset:0;var source=[];
+ if(args.Page==='Friends'){source=(server.GetFriendsList({PlayFabId:actor}).Friends||[]).map(function(f){return {id:f.FriendPlayFabId,name:f.TitleDisplayName};});}
+ else if(args.Page==='Lobby'){
+  if(!Array.isArray(args.Players)||args.Players.length>10)throw 'Invalid lobby roster';
+  args.Players.forEach(function(id){if(typeof id!=='string'||!/^[A-Za-z0-9]{1,64}$/.test(id))throw 'Invalid player ID';if(!source.some(function(p){return p.id===id;}))source.push({id:id});});
+ }else throw 'Invalid board page';
+ return {Success:true,Total:source.length,Players:source.slice(offset,offset+5).map(function(p){
+  var info=p.name?null:server.GetUserAccountInfo({PlayFabId:p.id}).UserInfo;
+  var stats=server.GetPlayerStatistics({PlayFabId:p.id,StatisticNames:['Level']}).Statistics||[];
+  var level=stats.filter(function(s){return s.StatisticName==='Level';})[0];
+  var color=playerColor(p.id);var raw=server.GetUserReadOnlyData({PlayFabId:p.id,Keys:['MokraPlayerColorVersion']});
+  var version=raw.Data&&raw.Data.MokraPlayerColorVersion;var factor=version&&version.Value==='2'?1:0.6;
+  function digit(v){return Math.max(0,Math.min(9,Math.round(v*factor)));}
+  return {Id:p.id,Name:p.name||info&&info.TitleInfo&&info.TitleInfo.DisplayName||'Player',Level:level&&integer(level.Value,1,1000000)?level.Value:1,RGB:(digit(color.R)<<8)|(digit(color.G)<<4)|digit(color.B)};
+ })};
 };

@@ -32,8 +32,8 @@ namespace Mokra {
         }
 
         static void SceneReady(Scene scene, LoadSceneMode mode) {
-            if (scene.name != "TestMap" || FindObjectOfType<MokraOSMenu>()) return;
-            var source = FindObjectOfType<MokraWardrobe>();
+            if (FindObjectOfType<MokraOSMenu>()) return;
+            var source = System.Array.Find(FindObjectsOfType<MokraWardrobe>(),s=>!s.portable);
             var player = FindObjectOfType<MokraPlayer>();
             var account = FindObjectOfType<MokraPlayFab>();
             var rooms = FindObjectOfType<MokraRooms>();
@@ -55,7 +55,7 @@ namespace Mokra {
         void Start() {
             if (!player) player = GetComponent<MokraPlayer>();
             if (!services) services = FindObjectOfType<MokraServices>();
-            if (!template) template = FindObjectOfType<MokraWardrobe>();
+            if (!template) template = System.Array.Find(FindObjectsOfType<MokraWardrobe>(),s=>!s.portable);
             if (!player || !player.head || !template) { enabled = false; return; }
             view = player.head.GetComponent<Camera>();
             if (!view) { enabled = false; return; }
@@ -104,7 +104,7 @@ namespace Mokra {
                 panel.loadout = template.loadout;
                 panel.services = services;
                 panel.viewCamera = view;
-                panel.display = template.display;
+                // The portable panel owns its preview; never share the desk's scene display.
                 panel.obstruction = 0;
                 panel.reach = 3f;
                 var canvas = new GameObject("Screen", typeof(RectTransform), typeof(Canvas));
@@ -121,9 +121,9 @@ namespace Mokra {
             var forward = vr ? Vector3.ProjectOnPlane(view.transform.forward, Vector3.up).normalized : view.transform.forward;
             if (forward.sqrMagnitude < .01f) forward = player.transform.forward;
             panel.transform.SetParent(player.transform, false);
-            panel.transform.SetPositionAndRotation(view.transform.position + forward * (vr ? .91f : 1.15f) - Vector3.up * .045f,
+            panel.transform.SetPositionAndRotation(view.transform.position + forward * (vr ? .65f : 1.15f) - Vector3.up * .045f,
                 Quaternion.LookRotation(forward, Vector3.up));
-            panel.canvas.transform.localScale = Vector3.one * (vr ? .00068f : .0011f);
+            panel.canvas.transform.localScale = Vector3.one * (vr ? .00050f : .0011f);
             panel.gameObject.SetActive(true);
             panel.OpenScreen(MokraOS.Screen.Home);
         }

@@ -17,7 +17,7 @@ namespace Mokra {
         public bool ConfigLoaded {get;private set;}
         public bool CanPlay {get;private set;}
         public bool Restricted=>!ConfigLoaded||!CanPlay;
-        public bool IsStaff=>Verified&&ConfigLoaded&&(Permission("StaffMenu")||Permission("ModeratorMenu")||Permission("AdminMenu")||Permission("OwnerMenu")||Permission("DeveloperMenu")||Permission("TestingMenu"));
+        public bool IsStaff=>Verified&&ConfigLoaded&&Rank>=2&&(Permission("StaffMenu")||Permission("ModeratorMenu")||Permission("AdminMenu")||Permission("OwnerMenu")||Permission("DeveloperMenu"));
         public string Bulletin {get;private set;}="Loading server configuration";
         public string Announcement {get;private set;}="";
         public string AccessStatus {get;private set;}="Loading";

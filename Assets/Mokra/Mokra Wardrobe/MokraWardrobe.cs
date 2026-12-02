@@ -26,7 +26,7 @@ namespace Mokra {
         public Camera viewCamera;
         public LayerMask obstruction = 1;
         [Min(.25f)] public float reach = 4f;
-        public MokraOS.Screen startScreen = MokraOS.Screen.Home;
+        public MokraOS.Screen startScreen = MokraOS.Screen.Rooms;
 
         public static Vector2 ScreenPixels => new Vector2(MokraPanel.W, MokraPanel.H);
         const int PageSize = 5;
@@ -164,10 +164,11 @@ namespace Mokra {
         void Invalidate() => dirty = true;
 
         public void OpenScreen(MokraOS.Screen next) {
+            if(next!=MokraOS.Screen.Rooms&&next!=MokraOS.Screen.Customization&&next!=MokraOS.Screen.Settings&&next!=MokraOS.Screen.Staff&&next!=MokraOS.Screen.TextEntry&&next!=MokraOS.Screen.CodeEntry)next=MokraOS.Screen.Rooms;
             EndEntry();ui?.ResetFocus();
             if(next==MokraOS.Screen.Account)LoadProfileStatistics();
             if(next==MokraOS.Screen.Applications&&screen!=next)LoadApplication();
-            if (next == MokraOS.Screen.Staff && (!services || !services.IsStaff)) next = MokraOS.Screen.Home;
+            if (next == MokraOS.Screen.Staff && (!services || !services.IsStaff)) next = MokraOS.Screen.Rooms;
             transitionAlpha=1;
             screen = next;
             if(next==MokraOS.Screen.Customization){int tint=services?services.ColorCodes:0x999;draftR=tint>>8;draftG=(tint>>4)&15;draftB=tint&15;}
@@ -210,6 +211,7 @@ namespace Mokra {
             screen == MokraOS.Screen.CodeEntry ? MokraOS.Screen.Rooms : MokraOS.Screen.Home);
 
         void Update() {
+            TickMosFriends();
             if (ui == null) return;
             RecordRoomHistory();
             transitionAlpha=1;if(transition)transition.alpha=transitionAlpha*Mathf.Clamp(PlayerPrefs.GetFloat("Mokra.OS.Brightness",1),.4f,1);
@@ -257,7 +259,12 @@ namespace Mokra {
             }
         }
 
-        Vector3 Tip(Transform hand) => hand.position + hand.forward * .075f;
+        MokraLocalFinger[] localFingers;
+        Vector3 Tip(Transform hand, bool left) {
+            if(localFingers==null)localFingers=FindObjectsOfType<MokraLocalFinger>();
+            foreach(var finger in localFingers)if(finger&&finger.left==left&&finger.IsLocal&&finger.owner.proxy==player&&finger.name=="FC Index")return finger.GetComponent<Collider>().bounds.center;
+            return hand.position+hand.forward*.075f;
+        }
 
         int Hand(XRNode node, Transform hand, bool allowed, ref bool wasDown, ref bool wasTouching) {
             if (!allowed || !hand) { wasDown = wasTouching = false; return -1; }
@@ -269,8 +276,11 @@ namespace Mokra {
             bool down = device.TryGetFeatureValue(CommonUsages.triggerButton, out var pressed) && pressed;
             var ray = new Ray(hand.position, hand.forward);
             int aim = ui.Point(ray, reach, obstruction);
-            var tip = Tip(hand);
-            int touch = ui.Touch(tip);
+            var tip = Tip(hand,node==XRNode.LeftHand);
+            int touch = -1;
+            foreach(var finger in localFingers)if(finger&&finger.left==(node==XRNode.LeftHand)&&finger.owner&&finger.owner.proxy==player&&MokraLocalFinger.Accept(finger.GetComponent<Collider>(),out _)){
+                int hit=ui.Touch(finger.GetComponent<Collider>().bounds.center);if(hit>=0){touch=hit;break;}
+            }
             bool home = NearKey(homeKey, tip), back = NearKey(backKey, tip);
             bool touching = touch >= 0 || home || back;
             bool activated = false;
@@ -303,39 +313,7 @@ namespace Mokra {
             if(keys.leftArrowKey.wasPressedThisFrame)PhysicalCommand("LEFT");if(keys.rightArrowKey.wasPressedThisFrame)PhysicalCommand("RIGHT");
             if(!EditingColor&&keys.enterKey.wasPressedThisFrame)PhysicalEnter();
         }
-        void Draw() {
-            ui.Clear();
-            ui.ContentLayout(false);
-            ui.Fill(new Rect(0,0,MokraPanel.W,MokraPanel.H),Color.black);
-            ui.Label(new Rect(285,45,850,65),"MokraOS",52,TextAnchor.MiddleCenter,true);
-            ui.Label(new Rect(290,118,840,30),Account&&Account.IsReady?Account.DisplayName:"CONNECTING"+new string('.',1+(int)(Time.unscaledTime*2)%3),23,TextAnchor.MiddleCenter,color:MokraPanel.Green);
-            var visibleTabs=Tabs.Concat(services&&services.IsStaff?new[]{MokraOS.Screen.Staff}:Array.Empty<MokraOS.Screen>()).ToArray();
-            for(int i=0;i<visibleTabs.Length;i++){
-                var tab=visibleTabs[i];bool selectedTab=screen==tab||tab==MokraOS.Screen.Wardrobe&&screen==MokraOS.Screen.Customization||tab==MokraOS.Screen.Rooms&&(screen==MokraOS.Screen.CodeEntry||screen==MokraOS.Screen.RoomSetup);
-                string label=tab==MokraOS.Screen.Account?"PROFILE":tab.ToString().ToUpperInvariant();
-                ui.Button(new Rect(42,230+i*58,225,45),(selectedTab?">":" ")+label,()=>OpenScreen(tab),selectedTab);
-            }
-            ui.Fill(new Rect(282,225,2,474),MokraPanel.Muted*.55f);
-            if(portable)ui.Button(new Rect(1101,40,60,45),"X",MokraOSMenu.Dismiss);
-            string roomState=rooms&&rooms.InRoom?"ROOM: "+(rooms.CurrentCode.Length>0?rooms.CurrentCode:rooms.RoomName)+" / "+rooms.Participants.Length+" OTHER PLAYERS":"ROOM: NOT CONNECTED";
-            ui.Label(new Rect(315,737,820,35),roomState,22,TextAnchor.MiddleCenter,color:MokraPanel.Green);
-            ui.Label(new Rect(315,776,820,54),"[ARROWS] SELECT   [ENTER] ACTIVATE\nTOUCH KEYS OR USE CONTROLLER TRIGGER",21,TextAnchor.MiddleCenter,color:MokraPanel.Orange);
-            ui.Label(new Rect(315,845,820,30),"MOKRA FACILITY / "+MokraData.Current.gameVersion,19,TextAnchor.MiddleCenter,color:MokraPanel.Muted);
-            ui.ContentLayout(true);
-            if (screen == MokraOS.Screen.Wardrobe) DrawWardrobe();
-            else if(screen == MokraOS.Screen.Customization) CustomizationPage();
-            else if(screen == MokraOS.Screen.Mods)DrawMods();
-            else if(screen == MokraOS.Screen.Party)PartyPage();
-            else if(screen == MokraOS.Screen.Applications)ApplicationsPage();
-            else if(screen == MokraOS.Screen.Announcements) AnnouncementsPage();
-            else if (screen == MokraOS.Screen.Rooms) RoomsPage();
-            else if (screen == MokraOS.Screen.RoomSetup) RoomSetupPage();
-            else if (screen == MokraOS.Screen.Staff) StaffPage();
-            else if (screen == MokraOS.Screen.Safety) SafetyPage();
-            else if (screen == MokraOS.Screen.NameEntry || screen == MokraOS.Screen.CodeEntry || screen == MokraOS.Screen.TextEntry) DrawKeyboard();
-            else MokraOS.Draw(ui, this, screen);
-            DrawConfirmation();ui.ContentLayout(false);ui.Finish();
-        }
+        void Draw() => DrawMos();
 
         void DrawWardrobe() {
             ui.Button(new Rect(805,125,162,50),"EQUIPMENT",()=>{wardrobeColors=false;Invalidate();},!wardrobeColors);

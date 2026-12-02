@@ -14,7 +14,7 @@ namespace Mokra {
         Recorder recorder;float nextRecorderCheck; bool desktopConfigured; Vector3 originalBodyPosition; float originalBodyHeight,originalBodyRadius;
         [Range(1,2)] public float desktopEyeHeight=1.6f;
         #region Lifecycle
-        void Awake(){if(locomotion&&locomotion.bodyCollider){originalBodyPosition=locomotion.bodyCollider.transform.localPosition;originalBodyHeight=locomotion.bodyCollider.height;originalBodyRadius=locomotion.bodyCollider.radius;}if(proxy)proxy.enabled=true; if(avatar&&proxy){avatar.head=proxy.head;avatar.leftHand=leftTarget?leftTarget:proxy.leftHand;avatar.rightHand=rightTarget?rightTarget:proxy.rightHand;avatar.useLocalFingerInput=true;}}
+        void Awake(){MokraLocalFinger.BindExisting(this);if(locomotion&&locomotion.bodyCollider){originalBodyPosition=locomotion.bodyCollider.transform.localPosition;originalBodyHeight=locomotion.bodyCollider.height;originalBodyRadius=locomotion.bodyCollider.radius;}if(proxy)proxy.enabled=true; if(avatar&&proxy){avatar.head=proxy.head;avatar.leftHand=leftTarget?leftTarget:proxy.leftHand;avatar.rightHand=rightTarget?rightTarget:proxy.rightHand;avatar.useLocalFingerInput=true;}}
         void Start(){recorder=FindObjectOfType<Recorder>();ApplyOutfit();}
         void OnEnable(){if(loadout)loadout.Changed+=ApplyOutfit;}
         void OnDisable(){if(loadout)loadout.Changed-=ApplyOutfit;}
