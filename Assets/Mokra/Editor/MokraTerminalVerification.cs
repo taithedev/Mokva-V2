@@ -17,6 +17,12 @@ namespace Mokra {
         public static void CheckKeyboard(MokraWardrobe screen,List<string> checks){
             var keyboard=screen.GetComponentInChildren<MokraTerminalKeyboard>();
             var finger=UnityEngine.Object.FindObjectOfType<MokraTrackedAvatarBinding>().avatar.GetComponentsInChildren<Collider>(true).First(c=>c.CompareTag("FC"));
+            // Desktop fixture simulates local tracking only within this test.
+            var proxy=finger.GetComponent<MokraLocalFinger>().owner.proxy;
+            bool wasExternal=proxy.externalTracking;
+            var tracking=typeof(MokraPlayer).GetField("trackedInternally",Flags);bool wasTracked=(bool)tracking.GetValue(proxy);
+            proxy.externalTracking=false;tracking.SetValue(proxy,true);
+            try{
             int key=Array.FindIndex(keyboard.keys,k=>k.value=="A");
             string entered=null;
             typeof(MokraWardrobe).GetMethod("BeginEntry",Flags).Invoke(screen,new object[]{"Keyboard verification","",60,MokraOS.Screen.Home,(Action<string>)(v=>entered=v)});
@@ -32,9 +38,11 @@ namespace Mokra {
             Require(caps>=0&&shift>=0&&keyboard.keys.Any(k=>k.value=="TAB")&&keyboard.keys.Any(k=>k.value=="ESC"),"All mechanical keyboard modifiers are installed");
             keyboard.Press(caps);Array.Clear((float[])typeof(MokraTerminalKeyboard).GetField("next",Flags).GetValue(keyboard),0,keyboard.keys.Length);keyboard.Press(key);Require(draft()=="A","Caps Lock failed");screen.PhysicalBackspace();keyboard.Press(caps);keyboard.Press(shift);Array.Clear((float[])typeof(MokraTerminalKeyboard).GetField("next",Flags).GetValue(keyboard),0,keyboard.keys.Length);keyboard.Press(key);Require(draft()=="A","Shift failed");screen.PhysicalBackspace();
             checks.Add("Caps Lock and Shift modify physical letter input correctly");
+            tracking.SetValue(proxy,false); // Return to desktop input for the PC text-event check.
             screen.SendMessage("Update");InputSystem.QueueTextEvent(Keyboard.current,'z');InputSystem.Update();Require(draft()=="z","PC text input was not received");
             screen.PhysicalEnter();Require(entered=="z","Physical Enter failed to submit local text entry");
             checks.Add("FC-only key contact, held-input suppression, cooldown, backspace, Enter and PC text event passed without account writes");
+            }finally{proxy.externalTracking=wasExternal;tracking.SetValue(proxy,wasTracked);}
         }
         #endregion
         #region Isolated UI Rendering

@@ -56,15 +56,15 @@ namespace Mokra {
    if(!view||ui==null)return;
    // Desktop tracking proxies also have valid transforms; XR state determines the input path.
    if(XRSettings.isDeviceActive&&player&&player.TrackingReady){Hand(true,ref leftHeld,ref leftTouch);Hand(false,ref rightHeld,ref rightTouch);}
-   else if(Mouse.current!=null){int hit=ui.Point(view.ScreenPointToRay(Mouse.current.position.ReadValue()),6,1);ui.Hover(hit);if(Mouse.current.leftButton.wasPressedThisFrame)ui.Press(hit);}
+   else if(!XRSettings.isDeviceActive&&Mouse.current!=null){int hit=ui.Point(view.ScreenPointToRay(Mouse.current.position.ReadValue()),6,1);ui.Hover(hit);if(Mouse.current.leftButton.wasPressedThisFrame)ui.Press(hit);}
   }
   void Hand(bool left,ref bool held,ref bool touching){
    if(fingers==null||fingers.Length==0)fingers=FindObjectsOfType<MokraLocalFinger>();int hit=-1;
-   foreach(var f in fingers)if(f&&f.left==left&&f.owner&&f.owner.proxy==player&&MokraLocalFinger.Accept(f.GetComponent<Collider>(),out _)){hit=ui.Touch(f.GetComponent<Collider>().bounds.center);if(hit>=0)break;}
+   foreach(var f in fingers)if(f&&f.left==left&&f.owner&&f.owner.proxy==player&&MokraLocalFinger.Accept(f.GetComponent<Collider>(),out _)){hit=f.Touch(ui);if(hit>=0)break;}
    bool touch=hit>=0;var hand=left?player.leftHand:player.rightHand;
    bool down=InputDevices.GetDeviceAtXRNode(left?XRNode.LeftHand:XRNode.RightHand).TryGetFeatureValue(UnityEngine.XR.CommonUsages.triggerButton,out bool pressed)&&pressed;
-   if(!touch&&hand)hit=ui.Point(new Ray(hand.position,hand.forward),6,1);
-   ui.Hover(hit);if((touch&&!touching)||(down&&!held&&!touching))ui.Press(hit);held=down;touching=touch;
+   // No ray or trigger-button activation in VR.
+   ui.Hover(hit);if(touch&&!touching){ui.Press(hit);MokraHaptics.Pulse(left,.2f,.04f);}held=down;touching=touch;
   }
   static bool ValidId(string id)=>!string.IsNullOrEmpty(id)&&id.Length<=64&&id.All(c=>c>='A'&&c<='Z'||c>='a'&&c<='z'||c>='0'&&c<='9');
   void Fetch(){
@@ -124,7 +124,12 @@ namespace Mokra {
     ui.Fill(new Rect(45,y,1110,68),i%2==0?new Color(.075f,.08f,.09f):new Color(.055f,.06f,.07f));
     if(own)ui.Fill(new Rect(45,y,3,68),MokraPanel.Paper);
     ui.Fill(new Rect(68,y+18,32,32),Tint(row["RGB"]??verified?["RGB"]));
-    ui.Label(new Rect(135,y+5,640,58),Name(verified?["Name"]??row["Name"]),31);
+    ui.Label(new Rect(135,y+3,640,34),Name(verified?["Name"]??row["Name"]),28);
+    string connection=own?"YOU":"PLAYER";
+#if PHOTON_UNITY_NETWORKING
+    if(PhotonNetwork.InRoom){var peer=PhotonNetwork.PlayerList.FirstOrDefault(p=>p.UserId==id);if(peer!=null){if(peer.IsMasterClient)connection+=" / HOST";int ping=peer.IsLocal?PhotonNetwork.GetPing():peer.CustomProperties["mokra-ping"] is int value?Mathf.Clamp(value,0,999):0;if(ping>0)connection+=" / "+ping+" MS";}}
+#endif
+    ui.Label(new Rect(135,y+37,640,26),connection,17,color:MokraPanel.Muted);
     if(own)ui.Label(new Rect(795,y+5,95,58),"YOU",19,TextAnchor.MiddleRight,color:MokraPanel.Muted);
     ui.Label(new Rect(930,y+5,210,58),Level(verified?["Level"]??row["Level"]),31,TextAnchor.MiddleRight);
    }

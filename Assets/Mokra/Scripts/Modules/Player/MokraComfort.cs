@@ -59,6 +59,10 @@ namespace Mokra {
             PlayerPrefs.SetInt("Mokra.Sensitivity",sensitivity);
             PlayerPrefs.Save();ApplyExtras();
         }
+        public void ReloadSaved(){
+            volume=Mathf.Clamp(PlayerPrefs.GetInt("Mokra.Volume",100),0,100);turnHand=Mathf.Clamp(PlayerPrefs.GetInt("Mokra.TurnHand",1),0,1);detail=Mathf.Clamp(PlayerPrefs.GetInt("Mokra.Detail",1),0,2);sensitivity=Mathf.Clamp(PlayerPrefs.GetInt("Mokra.Sensitivity",1),0,2);contactFeedback=PlayerPrefs.GetInt("Mokra.ContactFeedback",1)!=0;
+            Configure(PlayerPrefs.GetInt("Mokra.SnapEnabled",1)!=0,PlayerPrefs.GetFloat("Mokra.SnapDegrees",30),PlayerPrefs.GetInt("Mokra.Haptics",1)!=0);SaveExtras();
+        }
         public void Restore(){
             Configure(true,30,true);
             volume=100;turnHand=1;detail=1;sensitivity=1;contactFeedback=true;
@@ -74,7 +78,7 @@ namespace Mokra {
         void LateUpdate(){
             if(aylyn){
                 bool left=aylyn.wasLeftHandTouching,right=aylyn.wasRightHandTouching;
-                if(contactFeedback){if(left&&!lastL)MokraHaptics.Pulse(true,.12f,.035f);if(right&&!lastR)MokraHaptics.Pulse(false,.12f,.035f);}
+                if(contactFeedback&&!GetComponent<MokraHitFeedback>()){if(left&&!lastL)MokraHaptics.Pulse(true,.12f,.035f);if(right&&!lastR)MokraHaptics.Pulse(false,.12f,.035f);}
                 lastL=left;lastR=right;return;
             }
             var loco=player.Locomotion;
@@ -85,7 +89,7 @@ namespace Mokra {
                 if(armed&&Mathf.Abs(axis.x)>.75f&&Mathf.Abs(axis.y)<.55f){armed=false;loco.Turn(Mathf.Sign(axis.x)*snapDegrees);}
             }
             bool l=loco.IsHandTouching(true),r=loco.IsHandTouching(false);
-            if(contactFeedback){if(l&&!lastL)MokraHaptics.Pulse(true,.12f,.035f);if(r&&!lastR)MokraHaptics.Pulse(false,.12f,.035f);}
+            if(contactFeedback&&!GetComponent<MokraHitFeedback>()){if(l&&!lastL)MokraHaptics.Pulse(true,.12f,.035f);if(r&&!lastR)MokraHaptics.Pulse(false,.12f,.035f);}
             lastL=l;lastR=r;
         }
     }

@@ -20,9 +20,9 @@ RenderSettings:
   m_FogDensity: 0.01
   m_LinearFogStart: 3.6
   m_LinearFogEnd: 138.4
-  m_AmbientSkyColor: {r: 0.225, g: 0.245, b: 0.272, a: 1}
-  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
-  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
+  m_AmbientSkyColor: {r: 0.46600214, g: 0.49196038, b: 0.5283019, a: 1}
+  m_AmbientEquatorColor: {r: 0.15659486, g: 0.19110127, b: 0.21698111, a: 1}
+  m_AmbientGroundColor: {r: 0.122641504, g: 0.11280704, b: 0.09313812, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
@@ -201387,6 +201387,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 430285558304221886}
     m_Modifications:
+    - target: {fileID: -8690421748406754661, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -201427,6 +201431,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -4817404552784655826, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: -4721736303769745803, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
       propertyPath: m_ProbeAnchor
       value: 
@@ -201438,6 +201446,14 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
       propertyPath: m_Name
       value: Mokra Local Visual
+      objectReference: {fileID: 0}
+    - target: {fileID: 5168637603410195414, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8294882743272135976, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -481053,6 +481069,9 @@ GameObject:
   - component: {fileID: 133259808}
   - component: {fileID: 133259812}
   - component: {fileID: 133259813}
+  - component: {fileID: 1358625375638673510}
+  - component: {fileID: 1358625375638673509}
+  - component: {fileID: 1358625375638673508}
   m_Layer: 0
   m_Name: AYLYN
   m_TagString: Untagged
@@ -481206,6 +481225,51 @@ MonoBehaviour:
   wasLeftHandTouching: 0
   wasRightHandTouching: 0
   desktopInputBlocked: 0
+--- !u!114 &1358625375638673508
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 430285558059038036}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8d0b6b13f8e9ee448db561183a708f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &1358625375638673509
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 430285558059038036}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee575223b7098c542ac0a7528b43d17c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  reach: 0.22
+  breakDistance: 0.85
+  maximumFollowSpeed: 4
+--- !u!114 &1358625375638673510
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 430285558059038036}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1737f036813db2042aa718f087e03053, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  hardHit: {fileID: 0}
+  metalHit: {fileID: 0}
+  softHit: {fileID: 0}
+  volume: 0.65
+  minimumSpeed: 0.25
+  cooldown: 0.13
 --- !u!135 &1457556188490867457
 SphereCollider:
   m_ObjectHideFlags: 0

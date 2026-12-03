@@ -5,6 +5,10 @@ namespace Mokra {
     public sealed class MokraLocalFinger : MonoBehaviour {
         public MokraTrackedAvatarBinding owner;
         public bool left;
+        Vector3 previous;bool sampled;
+        internal int Touch(MokraPanel panel){var point=GetComponent<Collider>().bounds.center;int hit=panel.Touch(point);return hit>=0?hit:sampled?panel.SweepTouch(previous,point):-1;}
+        void LateUpdate(){var collider=GetComponent<Collider>();sampled=Accept(collider,out _);previous=collider.bounds.center;}
+        void OnDisable(){sampled=false;}
         public bool IsLocal => owner && owner.isActiveAndEnabled && owner.proxy && owner.avatar &&
             transform.IsChildOf(owner.avatar.transform) && owner.avatar.useLocalFingerInput;
         public static void BindExisting(MokraTrackedAvatarBinding binding){

@@ -1,10 +1,33 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace Mokra {
     public sealed class MokraRemoteRig : MonoBehaviour {
         public Transform head, leftHand, rightHand;
         public GameObject avatar;
         public MokraCosmeticDisplay outfit;
+        static readonly List<MokraRemoteRig> active = new List<MokraRemoteRig>();
+        public static IReadOnlyList<MokraRemoteRig> Active => active;
+        public bool AllowGrabbing { get; set; } = true;
+        public bool CanBeGrabbed => isActiveAndEnabled && AllowGrabbing && received && historyNewest>=0 && Time.unscaledTime-historyTimes[historyNewest]<=3;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetActive() => active.Clear();
+        void OnEnable() { if (!active.Contains(this)) active.Add(this); }
+        void OnDisable() => active.Remove(this);
+        public bool TryGrabPoint(Vector3 hand, float reach, out Transform anchor, out Vector3 point) {
+            anchor = null; point = Vector3.zero; if (!CanBeGrabbed) return false;
+            float closest = reach;
+            // Analytic grab volumes do not add solid colliders to network avatars.
+            Consider(head, head ? head.position : transform.position, .17f, hand, ref closest, ref anchor, ref point);
+            Consider(head, head ? head.position - Vector3.up * .38f : transform.position, .27f, hand, ref closest, ref anchor, ref point);
+            Consider(leftHand, leftHand ? leftHand.position : transform.position, .09f, hand, ref closest, ref anchor, ref point);
+            Consider(rightHand, rightHand ? rightHand.position : transform.position, .09f, hand, ref closest, ref anchor, ref point);
+            return anchor;
+        }
+        static void Consider(Transform target, Vector3 center, float radius, Vector3 hand, ref float closest, ref Transform anchor, ref Vector3 point) {
+            if (!target) return; Vector3 offset = hand - center;
+            float distance = Mathf.Max(0, offset.magnitude - radius); if (distance > closest) return;
+            closest = distance; anchor = target; point = center + Vector3.ClampMagnitude(offset, radius);
+        }
         readonly Vector3[] positions = new Vector3[3];
         readonly Quaternion[] rotations = new Quaternion[3];
         readonly Transform[] targets = new Transform[3];

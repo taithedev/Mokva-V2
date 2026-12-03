@@ -322,8 +322,9 @@ namespace Mokra {
         }
 
         void LateUpdate() {
+            if(PhotonNetwork.InRoom)UpdateNickname();
             if(Busy&&pending!=Operation.None&&(Time.unscaledTime>requestDeadline||connectionMode!=MokraData.Current.photonAuthentication)){Cancel();Report("Connection cancelled: timeout or authentication settings changed");return;}
-            if (Time.unscaledTime >= nextStats) { nextStats = Time.unscaledTime + 5f; SetStats(); }
+            if (Time.unscaledTime >= nextStats) { nextStats = Time.unscaledTime + 5f; SetStats();if(PhotonNetwork.InRoom)PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable{["mokra-ping"]=Mathf.Clamp(PhotonNetwork.GetPing(),0,999)}); }
             if (!PhotonNetwork.InRoom || !player || !player.head || !player.leftHand || !player.rightHand || Time.unscaledTime < nextPose) return;
             nextPose = Time.unscaledTime + .0667f;
             var body = posePacket;

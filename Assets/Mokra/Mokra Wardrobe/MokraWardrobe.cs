@@ -250,7 +250,7 @@ namespace Mokra {
             } else {
                 leftDown = rightDown = leftTouch = rightTouch = false;
                 var mouse = Mouse.current;
-                if (mouse == null) return;
+                if (mouse == null || XRSettings.isDeviceActive) return;
                 int hit = desktopOverlay ? ui.ScreenPoint(mouse.position.ReadValue()) :
                     ui.Point(viewCamera.ScreenPointToRay(mouse.position.ReadValue()), reach, obstruction);
                 ui.Hover(hit);
@@ -275,11 +275,11 @@ namespace Mokra {
             }
             bool down = device.TryGetFeatureValue(CommonUsages.triggerButton, out var pressed) && pressed;
             var ray = new Ray(hand.position, hand.forward);
-            int aim = ui.Point(ray, reach, obstruction);
+            int aim = -1; // VR UI requires physical finger contact.
             var tip = Tip(hand,node==XRNode.LeftHand);
             int touch = -1;
             foreach(var finger in localFingers)if(finger&&finger.left==(node==XRNode.LeftHand)&&finger.owner&&finger.owner.proxy==player&&MokraLocalFinger.Accept(finger.GetComponent<Collider>(),out _)){
-                int hit=ui.Touch(finger.GetComponent<Collider>().bounds.center);if(hit>=0){touch=hit;break;}
+                int hit=finger.Touch(ui);if(hit>=0){touch=hit;break;}
             }
             bool home = NearKey(homeKey, tip), back = NearKey(backKey, tip);
             bool touching = touch >= 0 || home || back;
@@ -290,9 +290,8 @@ namespace Mokra {
                 else ui.Press(touch);
                 activated = true;
             }
-            if (!activated && down && !wasDown) activated = ui.Press(aim);
-            else if((down&&wasDown)||(touch>=0&&wasTouching))ui.Drag(touch>=0?touch:aim);
-            if (activated) MokraHaptics.Pulse(node == XRNode.LeftHand, .25f, .055f);
+            if(touch>=0&&wasTouching)ui.Drag(touch);
+            if (activated) {MokraHaptics.Pulse(node == XRNode.LeftHand, .25f, .055f);if(MokraHitFeedback.Local)MokraHitFeedback.Local.Tap(node==XRNode.LeftHand,tip);}
             wasTouching = touching;
             wasDown = down;
             return touch >= 0 ? touch : aim;
@@ -308,6 +307,7 @@ namespace Mokra {
             if(command=="LEFT"||command=="RIGHT"){if(EditingColor){int n=colorChannel==0?draftR:colorChannel==1?draftG:draftB;ColorDigit((n+(command=="LEFT"?9:1))%10);}else ui?.MoveFocus(command=="LEFT"?-1:1);}
         }
         void ReadNavigation(){
+            if(XRSettings.isDeviceActive)return;
             var keys=Keyboard.current;if(keys==null||screen==MokraOS.Screen.TextEntry||screen==MokraOS.Screen.NameEntry||screen==MokraOS.Screen.CodeEntry)return;
             if(keys.upArrowKey.wasPressedThisFrame)PhysicalCommand("UP");if(keys.downArrowKey.wasPressedThisFrame)PhysicalCommand("DOWN");
             if(keys.leftArrowKey.wasPressedThisFrame)PhysicalCommand("LEFT");if(keys.rightArrowKey.wasPressedThisFrame)PhysicalCommand("RIGHT");

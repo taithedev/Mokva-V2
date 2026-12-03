@@ -133,7 +133,7 @@ namespace Prism.Locomotion.AYLYN
                 if (turnMode != TurnMode.None) Turn();
             }
 
-            CheckForButton();
+            if(!UnityEngine.XR.XRSettings.isDeviceActive)CheckForButton();
         }
 
         void FixedUpdate()

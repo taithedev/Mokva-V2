@@ -10,7 +10,8 @@ namespace Mokra {
         public bool scrapClaimed {get;private set;}
         public bool winsClaimed {get;private set;}
         string day;
-        void Awake(){xp=PlayerPrefs.GetInt("Mokra.XP",0);LoadDay();}
+        public void ReloadSaved(){xp=PlayerPrefs.GetInt("Mokra.XP",0);LoadDay();}
+        void Awake()=>ReloadSaved();
         void LoadDay(){
             day=DateTime.UtcNow.ToString("yyyy-MM-dd");
             if(PlayerPrefs.GetString("Mokra.QuestDay")!=day){

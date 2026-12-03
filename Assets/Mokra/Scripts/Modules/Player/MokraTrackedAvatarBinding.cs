@@ -32,8 +32,8 @@ namespace Mokra {
 if(proxy&&!UnityEngine.XR.XRSettings.isDeviceActive&&proxy.head){proxy.leftHand.SetPositionAndRotation(proxy.head.TransformPoint(new Vector3(-.32f,-.4f,.48f)),proxy.head.rotation);proxy.rightHand.SetPositionAndRotation(proxy.head.TransformPoint(new Vector3(.32f,-.4f,.48f)),proxy.head.rotation);}if(!recorder&&Time.unscaledTime>=nextRecorderCheck){nextRecorderCheck=Time.unscaledTime+1;recorder=FindObjectOfType<Recorder>();}if(face)face.Amplitude=recorder&&recorder.IsCurrentlyTransmitting&&recorder.LevelMeter!=null?recorder.LevelMeter.CurrentAvgAmp:0;}
         void LateUpdate(){
             if(!proxy||!locomotion)return;
-            if(leftTarget)leftTarget.SetPositionAndRotation(locomotion.IsPCActive?proxy.leftHand.position:locomotion.leftHandFollower.position,proxy.leftHand.rotation);
-            if(rightTarget)rightTarget.SetPositionAndRotation(locomotion.IsPCActive?proxy.rightHand.position:locomotion.rightHandFollower.position,proxy.rightHand.rotation);
+            if(leftTarget)leftTarget.SetPositionAndRotation(proxy.LeftContact.position,proxy.leftHand.rotation);
+            if(rightTarget)rightTarget.SetPositionAndRotation(proxy.RightContact.position,proxy.rightHand.rotation);
         }
         #endregion
     }

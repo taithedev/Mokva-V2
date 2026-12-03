@@ -32,6 +32,8 @@ namespace Mokra {
         readonly List<RawImage> pictures = new();
         int usedFills, usedLabels, usedPictures;
         int hovered = -1;
+        readonly Dictionary<Image,float> flashes=new();
+        public void Animate(){float t=1-Mathf.Exp(-24*Time.unscaledDeltaTime);for(int i=0;i<targets.Count;i++){var v=targets[i];float f=flashes.TryGetValue(v.image,out float at)?Mathf.Clamp01(1-(Time.unscaledTime-at)/.18f):0;var c=i==hovered?new Color(.23f,.23f,.25f):v.selected?new Color(.19f,.19f,.19f):Surface;v.image.color=Color.Lerp(v.image.color,Color.Lerp(c,Paper,f*.65f),t);v.image.rectTransform.localScale=Vector3.one*(1-f*.018f);}}
 
         public MokraPanel(RectTransform root, bool reuseElements = false) {
             this.root = root;
@@ -73,7 +75,7 @@ namespace Mokra {
             element.anchorMin = element.anchorMax = new Vector2(0, 1);
             element.pivot = new Vector2(0, 1);
             element.anchoredPosition = new Vector2(rect.x, -rect.y);
-            element.sizeDelta = rect.size;
+            element.sizeDelta = rect.size;element.localScale=Vector3.one;
             return item;
         }
 
@@ -96,7 +98,7 @@ namespace Mokra {
             label.font = font;label.enableAutoSizing=false;
             label.fontSize = contentLayout?Mathf.RoundToInt(size*.88f):size;
             label.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
-            label.text=MokraPlayerMessages.Display(value)?.Replace("…","...").Replace("–","-").Replace("’","'").Replace("°","").Replace("·","/").Replace("→",">");
+            label.text=MokraPlayerMessages.Display(value)?.Replace("â€¦","...").Replace("â€“","-").Replace("â€™","'").Replace("Â°","").Replace("Â·","/").Replace("â†’",">");
 
             label.color = color ?? Paper;
             label.alignment = align switch{TextAnchor.UpperLeft=>TextAlignmentOptions.TopLeft,TextAnchor.UpperCenter=>TextAlignmentOptions.Top,TextAnchor.UpperRight=>TextAlignmentOptions.TopRight,TextAnchor.MiddleCenter=>TextAlignmentOptions.Center,TextAnchor.MiddleRight=>TextAlignmentOptions.MidlineRight,TextAnchor.LowerLeft=>TextAlignmentOptions.BottomLeft,TextAnchor.LowerCenter=>TextAlignmentOptions.Bottom,TextAnchor.LowerRight=>TextAlignmentOptions.BottomRight,_=>TextAlignmentOptions.MidlineLeft};
@@ -138,6 +140,11 @@ namespace Mokra {
             return Hit(point);
         }
 
+        public int SweepTouch(Vector3 from,Vector3 to){
+            if((to-from).sqrMagnitude>.16f)return -1;
+            float a=root.InverseTransformPoint(from).z*root.lossyScale.z,b=root.InverseTransformPoint(to).z*root.lossyScale.z;
+            return a<-.012f&&b>=-.012f&&b-a>.00001f?Hit(Vector3.Lerp(from,to,(-.012f-a)/(b-a))):-1;
+        }
         public int ScreenPoint(Vector2 point) {
             return RectTransformUtility.ScreenPointToLocalPointInRectangle(root, point, null, out var local) ? HitLocal(local) : -1;
         }
@@ -152,15 +159,12 @@ namespace Mokra {
         }
 
         public void Hover(int index) {
-            if (hovered == index) return;
-            if (hovered >= 0) targets[hovered].image.color = targets[hovered].selected ? new Color(.19f,.19f,.19f) : Surface;
-            if (index >= 0) targets[index].image.color = targets[index].selected
-                ? new Color(.77f,.77f,.8f) : new Color(.23f,.23f,.25f);
-            hovered = index;
+            hovered = index;Animate();
         }
 
         public bool Press(int index) {
             if (index < 0 || index>=targets.Count) return false;
+            flashes[targets[index].image]=Time.unscaledTime;
             if(!Drag(index))targets[index].action?.Invoke();
             return true;
         }

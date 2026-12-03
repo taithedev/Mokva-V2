@@ -14,6 +14,7 @@ namespace Mokra {
         readonly List<ScrapItem> cleanup=new List<ScrapItem>();
         bool beginning;
         public int ClaimDaily(){if(!progress)return 0;int reward=progress.Claim();if(reward>0){credits+=reward;PlayerPrefs.SetInt("Mokra.LocalCredits",credits);PlayerPrefs.Save();}return reward;}
+        public void ReloadSaved(){credits=PlayerPrefs.GetInt("Mokra.LocalCredits",0);roundsWon=PlayerPrefs.GetInt("Mokra.RoundsWon",0);}
         public int roundsWon {get;private set;}
         public int scoreGoal = 100;
         public int score {get;private set;}
