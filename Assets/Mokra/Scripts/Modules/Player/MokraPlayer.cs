@@ -11,7 +11,7 @@ namespace Mokra {
         public LayerMask handSurfaces=1;
         public float armStrength=1.2f,moveSpeed=3.5f,maxSpeed=7,grabRadius=.18f,desktopJumpSpeed=4.6f;
         public bool isMonster {get;private set;}
-        public bool externalTracking; bool trackedInternally; public bool TrackingReady {get=>externalTracking?XRSettings.isDeviceActive&&Application.isFocused&&Tracked(XRNode.Head)&&Tracked(XRNode.LeftHand)&&Tracked(XRNode.RightHand):trackedInternally;private set=>trackedInternally=value;}
+        MokraXRTracking xrTracking; public bool externalTracking; bool trackedInternally; public bool TrackingReady {get=>externalTracking?xrTracking&&xrTracking.Ready:trackedInternally;private set=>trackedInternally=value;}
         public GorillaLocomotion.Player Locomotion => locomotion;
         public Vector3 SpawnPosition => spawn;
         [Header("VR tracking and locomotion")]
@@ -45,6 +45,7 @@ namespace Mokra {
 
         void Awake() {
             externalLocomotion=GetComponent<Prism.Locomotion.AYLYN.AYLYN>();
+            xrTracking=GetComponent<MokraXRTracking>();
             playerGrab=GetComponent<MokraPlayerGrab>();if(!playerGrab)playerGrab=gameObject.AddComponent<MokraPlayerGrab>();
             if(!GetComponent<MokraHitFeedback>())gameObject.AddComponent<MokraHitFeedback>();
             if(!GetComponent<MokraCloudBackup>())gameObject.AddComponent<MokraCloudBackup>();
@@ -54,6 +55,7 @@ namespace Mokra {
             rb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             rb.solverIterations=Mathf.Max(rb.solverIterations,8);
             rb.solverVelocityIterations=Mathf.Max(rb.solverVelocityIterations,3);
+            if(externalLocomotion){externalTracking=true;}
             if(externalLocomotion)handSurfaces=externalLocomotion.locomotionEnabledLayers;
             else handSurfaces &= ~(1<<gameObject.layer);
         }
@@ -133,6 +135,7 @@ namespace Mokra {
         }
         void ExternalInteraction(){
             bool vr=XRSettings.isDeviceActive;
+            if(vr&&!TrackingReady){SuspendTracking();return;}
             bool leftGrip=vr&&InputDevices.GetDeviceAtXRNode(XRNode.LeftHand).TryGetFeatureValue(CommonUsages.gripButton,out var leftPressed)&&leftPressed;
             bool rightGrip=vr&&InputDevices.GetDeviceAtXRNode(XRNode.RightHand).TryGetFeatureValue(CommonUsages.gripButton,out var rightPressed)&&rightPressed;
             SampleHand(leftHand,true,ref lastL,ref hadL,ref velL);SampleHand(rightHand,true,ref lastR,ref hadR,ref velR);

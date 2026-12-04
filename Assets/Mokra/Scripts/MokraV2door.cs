@@ -1,658 +1,578 @@
+/* MOKRA DOOR V3.1 — SINGLE SCRIPT — Unity 2022.3 / Photon PUN 2 / PlayFab Legacy
+ * Attach MokraDoor to each object and choose Door, Button, or Keycard.
+ * Door: assign moving child, capture closed pose, use scene PhotonView and valid View ID.
+ * Button: assign target Door; Auto Setup adds trigger and Rigidbody as needed. FC is the finger tag.
+ * Keycard: set level; enable Keycard Scanner on the button. Use separate GameObjects for each role.
+ * For protected doors, use Copy PlayFab CloudScript in the door Inspector and append/publish
+ * to existing Legacy CloudScript. Create/grant ModeratorAccess in Legacy Economy.
+ * Configure Photon custom authentication and PublishUserId; no client-supplied identities.
+ * Sniglet-Regular.ttf should be imported into Assets; otherwise uses standard Unity font.
+ * Replace existing MokraDoor.cs in place; keep .meta. Migrate old separate buttons/keycards
+ * to the new component roles and rebind their events before removing old scripts.
+ * PUN master is not a trusted server; shared open doors can be followed through. Keycard
+ * levels are gameplay data, not secure credentials. Protect privileged operations separately.
+ * Embedded server handler returns eligibility for a supplied ID and does not verify room membership.
+ */
 using System;
-using System.Reflection;
-using Photon.Pun;
-using Photon.Realtime;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
-using UnityEngine.Serialization;
-using Hashtable = ExitGames.Client.Photon.Hashtable;
-
+using Photon.Pun;
+using Photon.Realtime;
+using PlayFab;
+using PlayFab.ClientModels;
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
 
 [DisallowMultipleComponent]
+[AddComponentMenu("Mokra/Door")]
 public class MokraDoor : MonoBehaviourPunCallbacks
 {
-    #region Modes
+    public enum ComponentRole { Door, Button, Keycard }
+    [SerializeField] private ComponentRole componentRole = ComponentRole.Door;
+    [SerializeField] private MokraDoor door;
+    [SerializeField] private ActionMode action = ActionMode.OpenOnly;
+    [SerializeField] private string fingerTag = "FC";
+    [SerializeField] private bool requireLocalPhotonView = true;
+    [SerializeField] private bool keycardScanner;
+    [SerializeField, Min(.1f)] private float cooldown = .5f;
+    [SerializeField, Min(0)] private int keycardLevel = 1;
+    private float nextPress;
+    public ComponentRole Role => componentRole;
+    public int KeycardLevel => keycardLevel;
+    public enum AccessMode { Everyone, Keycard, PlayFabItem, StaffRank, ItemOrStaff, ItemAndStaff, ItemAndKeycard }
+    public enum KeycardMode { MinimumLevel, ExactLevel }
+    public enum MotionMode { Slide, Rotate, SlideAndRotate }
+    public enum ActionMode { Toggle, OpenOnly, CloseOnly }
 
-    public enum ComponentMode { Door, Keycard }
-    public enum MovementMode { OpenPoint, CustomTransform }
-    public enum AccessMode { Disabled, MinimumLevel, ExactLevel }
-
-    [SerializeField] private ComponentMode componentMode;
-    [Min(1)] public int KeycardLevel = 1;
-
-    #endregion
-
-    #region Door Settings
-
-    [SerializeField] private Transform door;
-    [SerializeField] private MovementMode movementMode;
-    [SerializeField] private Transform openPoint;
-    [SerializeField] private Vector3 openPosition;
-    [SerializeField] private Vector3 openRotation;
-    [FormerlySerializedAs("openDuration")]
-    [SerializeField, Min(0.01f)] private float moveDuration = 1.5f;
-    [FormerlySerializedAs("closeDuration")]
-    [SerializeField, Min(0f)] private float closeMoveDuration;
-    [SerializeField, Min(0f)] private float cooldown = 2f;
-    [SerializeField] private AnimationCurve movementCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
-    [SerializeField] private bool autoClose;
-    [SerializeField, Min(0f)] private float autoCloseDelay = 5f;
-    [SerializeField] private bool openOnly;
-    [SerializeField] private bool startsOpen;
-
-    #endregion
-
-    #region Access
-
-    [SerializeField] private AccessMode accessMode;
-    [SerializeField, Min(1)] private int requiredKeycardLevel = 1;
+    [SerializeField] private Transform movingPart;
+    [SerializeField] private MotionMode motionMode = MotionMode.Slide;
+    [SerializeField] private Vector3 closedLocalPosition;
+    [SerializeField] private Vector3 closedLocalEuler;
+    [SerializeField] private Vector3 openOffset = new Vector3(0, 2, 0);
+    [SerializeField] private Vector3 openRotation = new Vector3(0, 90, 0);
+    [SerializeField, Min(.05f)] private float openDuration = .65f;
+    [SerializeField, Min(.05f)] private float closeDuration = .65f;
+    [SerializeField] private AnimationCurve motionCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
+    [SerializeField] private bool startOpen;
+    [SerializeField] private bool autoClose = true;
+    [SerializeField, Min(.2f)] private float autoCloseDelay = 4;
     [SerializeField] private bool locked;
-    [SerializeField] private string handTag = "HandTag";
-    [SerializeField] private bool allowButtonUseWhenKeycardEnabled;
-    [SerializeField] private bool requireOwnershipToTrigger;
-    [SerializeField] private bool synchronizeWithPhoton = true;
+    [SerializeField] private Collider obstructionSensor;
+    [SerializeField] private LayerMask obstructionLayers;
 
-    #endregion
+    [SerializeField] private AccessMode accessMode = AccessMode.Everyone;
+    [SerializeField] private string doorId = "mod_vent";
+    [SerializeField] private string requiredItemId = "ModeratorAccess";
+    [SerializeField] private string minimumStaffRank = "Moderator";
+    [SerializeField] private string cloudFunction = "MokraDoor_CheckAccess";
+    [SerializeField] private KeycardMode keycardMode = KeycardMode.MinimumLevel;
+    [SerializeField, Min(0)] private int requiredKeycardLevel = 1;
+    [SerializeField] private bool allowOfflinePublicDoors = true;
+    [SerializeField, Min(.1f)] private float interactionCooldown = .5f;
+    [SerializeField, Min(2)] private float verificationTimeout = 10;
 
-    #region Feedback
-
-    [SerializeField] private Renderer buttonRenderer;
-    [SerializeField] private Material greenMaterial;
-    [SerializeField] private Material redMaterial;
-    [SerializeField, Min(0)] private int materialIndex;
-    [SerializeField, Min(0f)] private float deniedFlashDuration = 0.5f;
     [SerializeField] private AudioSource audioSource;
-    [SerializeField] private AudioClip openSound;
-    [SerializeField] private AudioClip closeSound;
-    [SerializeField] private AudioClip deniedSound;
-    [SerializeField, Range(0f, 1f)] private float openVolume = 1f;
-    [SerializeField, Range(0f, 1f)] private float closeVolume = 1f;
-    [SerializeField, Range(0f, 1f)] private float deniedVolume = 1f;
-    [SerializeField] private UnityEvent onOpened = new UnityEvent();
-    [SerializeField] private UnityEvent onClosed = new UnityEvent();
-    [FormerlySerializedAs("onDenied")]
-    [SerializeField] private UnityEvent onAccessDenied = new UnityEvent();
-    [SerializeField] private UnityEvent onLocked = new UnityEvent();
-    [SerializeField] private UnityEvent onUnlocked = new UnityEvent();
+    [SerializeField] private AudioClip openingSound, closingSound, grantedSound, deniedSound;
+    [SerializeField] private UnityEvent onOpened, onClosed, onAccessGranted, onAccessDenied;
 
-    #endregion
+    private bool initialized, targetOpen, ready, waiting, initialLocked, joined;
+    private float fraction, transitionStart, transitionDuration;
+    private double transitionTime, closeAt, requestExpires;
+    private float nextLocalRequest, nextSyncRequest;
+    private int requestCounter, pendingRequest, authorityEpoch;
+    private readonly Dictionary<int, double> pendingActors = new Dictionary<int, double>();
+    private readonly Dictionary<int, double> lastActorRequest = new Dictionary<int, double>();
+    private bool Networked => PhotonNetwork.InRoom;
+    private bool Authority => !Networked || PhotonNetwork.IsMasterClient;
+    private double Now => Networked ? PhotonNetwork.Time : Time.realtimeSinceStartupAsDouble;
+    public bool IsOpen => targetOpen;
+    public bool IsMoving => Mathf.Abs(fraction - (targetOpen ? 1f : 0f)) > .001f;
+    public bool IsVerifying => waiting;
+    public string LastAccessResult { get; private set; } = "Ready";
+    public bool IsLocked => locked;
 
-    #region Runtime State
+    private void Awake() { if (Role == ComponentRole.Door) Initialize(); }
+    private void Start() { if (Role == ComponentRole.Door && Networked) JoinState(); }
 
-    private struct DoorState
+    private void OnTriggerEnter(Collider other)
     {
-        public bool Open, Locked;
-        public int Start;
-        public float Duration, Cooldown, AutoDelay;
+        if (Role != ComponentRole.Button || !other || Time.unscaledTime < nextPress || !door || door.Role != ComponentRole.Door) return;
+        if (PhotonNetwork.InRoom)
+        {
+            PhotonView view = other.GetComponentInParent<PhotonView>();
+            if ((view && !view.IsMine) || (!view && requireLocalPhotonView)) return;
+        }
+        int level = -1;
+        if (keycardScanner)
+        {
+            MokraDoor card = null;
+            foreach (var candidate in other.GetComponentsInParent<MokraDoor>())
+                if (candidate.Role == ComponentRole.Keycard) { card = candidate; break; }
+            if (!card) return;
+            level = card.KeycardLevel;
+        }
+        else if (other.tag != fingerTag) return;
+        nextPress = Time.unscaledTime + cooldown;
+        door.Request(action, level);
     }
 
-    private DoorState state;
-    private Vector3 closedPosition, openedPosition;
-    private Quaternion closedRotation, openedRotation;
-    private bool initialized, roomReady, pending, completionPending;
-    private float pendingUntil, deniedUntil, nextRoomCheck;
-    private Material displayedMaterial;
-    private PhotonView view;
-
-    [SerializeField, HideInInspector] private bool editorPreviewOpen;
-    [SerializeField, HideInInspector] private Vector3 previewClosedPosition;
-    [SerializeField, HideInInspector] private Quaternion previewClosedRotation;
-
-    public bool IsOpen => initialized && state.Open && Elapsed >= state.Duration;
-    public bool IsBusy => initialized && (pending || Elapsed < state.Duration + state.Cooldown);
-    public bool IsLocked => initialized ? state.Locked : locked;
-    public bool CanInteract => initialized && isActiveAndEnabled && door && !IsBusy && !IsLocked && (!Networked || roomReady);
-    private bool Networked => synchronizeWithPhoton && PhotonNetwork.InRoom;
-    private int Clock => Networked ? PhotonNetwork.ServerTimestamp : unchecked((int)(Time.unscaledTime * 1000f));
-    private float Elapsed => Mathf.Max(0f, unchecked(Clock - state.Start) / 1000f);
-    private string RoomKey => view ? "mokra.door." + view.ViewID : string.Empty;
-    private bool HasSceneView => view && view.ViewID > 0 && view.IsSceneView;
-
-    #endregion
-
-    #region Lifecycle
-
-    private void Awake()
+    public void Press()
     {
-        if (componentMode != ComponentMode.Door) return;
-        if (!ValidSetup())
-        {
-            Debug.LogWarning("Mokra Door: missing or invalid door/open point.", this);
-            ShowMaterial(false);
-            return;
-        }
-        if (editorPreviewOpen)
-        {
-            door.localPosition = previewClosedPosition;
-            door.localRotation = previewClosedRotation;
-            editorPreviewOpen = false;
-        }
-        closedPosition = door.localPosition;
-        closedRotation = door.localRotation;
-        GetOpenPose(out openedPosition, out openedRotation);
-        view = GetComponent<PhotonView>();
+        if (Role == ComponentRole.Door) { Request(ActionMode.Toggle); return; }
+        if (Role != ComponentRole.Button || keycardScanner || !door || door.Role != ComponentRole.Door || Time.unscaledTime < nextPress) return;
+        nextPress = Time.unscaledTime + cooldown;
+        door.Request(action);
+    }
+    private void Initialize()
+    {
+        if (initialized) return;
         initialized = true;
-        ResetState();
-    }
-
-    public override void OnEnable()
-    {
-        base.OnEnable();
-        if (initialized && Networked) { roomReady = false; JoinState(); }
-    }
-
-    public override void OnDisable()
-    {
-        base.OnDisable();
-        pending = false;
-        if (initialized) ShowMaterial(false);
+        initialLocked = locked;
+        targetOpen = startOpen;
+        fraction = transitionStart = startOpen ? 1 : 0;
+        transitionTime = Now;
+        ready = !Networked || PhotonNetwork.IsMasterClient;
+        closeAt = startOpen && autoClose ? Now + autoCloseDelay : 0;
+        ApplyPose(fraction);
     }
 
     private void Update()
     {
-        if (!initialized || !door) return;
-        if (Networked && !roomReady && Time.unscaledTime >= nextRoomCheck)
+        if (Role != ComponentRole.Door || !initialized) return;
+        float previous = fraction;
+        fraction = Evaluate(Now);
+        if (Mathf.Abs(previous - fraction) > .00001f) ApplyPose(fraction);
+        if (Mathf.Abs(previous - fraction) > .00001f)
         {
-            nextRoomCheck = Time.unscaledTime + 1f;
-            JoinState();
+            if (fraction >= 1f) onOpened?.Invoke();
+            else if (fraction <= 0f) onClosed?.Invoke();
         }
-        if (pending && Time.unscaledTime >= pendingUntil) pending = false;
-        ApplyPose();
-        if (completionPending && Elapsed >= state.Duration)
+        if (Networked && !joined) JoinState();
+        if (Networked && !ready && !Authority && Time.unscaledTime >= nextSyncRequest && photonView && photonView.ViewID != 0)
+        { nextSyncRequest = Time.unscaledTime + 2; photonView.RPC(nameof(RpcRequestState), RpcTarget.MasterClient); }
+        if (waiting && Now >= requestExpires) FinishLocal(false, "Verification timed out");
+        if (!ready || !Authority) return;
+        if (targetOpen && autoClose && closeAt > 0 && Now >= closeAt)
         {
-            completionPending = false;
-            if (state.Open) onOpened?.Invoke(); else onClosed?.Invoke();
+            if (IsObstructed()) closeAt = Now + .5;
+            else SetAuthoritativeState(false);
         }
-        if ((!Networked || (roomReady && PhotonNetwork.IsMasterClient)) && !IsBusy && state.Open && state.AutoDelay >= 0f && Elapsed >= state.Duration + state.AutoDelay)
-            AcceptRequest(0, 0, true);
-        ShowMaterial(CanInteract && Time.unscaledTime >= deniedUntil);
+        else if (!targetOpen && IsMoving && IsObstructed()) SetAuthoritativeState(true);
     }
 
-    private void ResetState()
+    private float Evaluate(double time)
     {
-        roomReady = pending = completionPending = false;
-        state = new DoorState { Open = startsOpen, Locked = locked, Start = Clock, AutoDelay = autoClose ? Mathf.Max(0, autoCloseDelay) : -1f };
-        ApplyPose();
+        if (transitionDuration <= 0) return targetOpen ? 1 : 0;
+        float t = Mathf.Clamp01((float)((time - transitionTime) / transitionDuration));
+        if (t >= 1) return targetOpen ? 1 : 0;
+        float eased = motionCurve == null ? t : Mathf.Clamp01(motionCurve.Evaluate(t));
+        return Mathf.Lerp(transitionStart, targetOpen ? 1 : 0, eased);
     }
 
-    #endregion
-
-    #region Interaction
-
-    private void OnTriggerEnter(Collider other)
+    private void ApplyPose(float amount)
     {
-        if (!initialized || !isActiveAndEnabled || IsBusy || !other || (Networked && !roomReady)) return;
-        if (Networked && requireOwnershipToTrigger)
+        if (!movingPart) return;
+        bool slide = motionMode != MotionMode.Rotate;
+        bool rotate = motionMode != MotionMode.Slide;
+        movingPart.localPosition = closedLocalPosition + (slide ? openOffset * amount : Vector3.zero);
+        movingPart.localRotation = Quaternion.Euler(closedLocalEuler) *
+            (rotate ? Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(openRotation), amount) : Quaternion.identity);
+    }
+
+    private bool IsObstructed()
+    {
+        if (!obstructionSensor || !obstructionSensor.enabled || obstructionLayers.value == 0) return false;
+        Bounds b = obstructionSensor.bounds;
+        return Physics.CheckBox(b.center, b.extents, Quaternion.identity, obstructionLayers, QueryTriggerInteraction.Ignore);
+    }
+
+    public void PressButton() => Press();
+    public void Interact() => PressButton();
+    public void ToggleDoor() => PressButton();
+    public void OpenDoor() => Request(ActionMode.OpenOnly, -1);
+    public void CloseDoor() => Request(ActionMode.CloseOnly, -1);
+    public void ScanKeycard(int level) => Request(ActionMode.Toggle, level);
+    public void RequestWithKeycard(int level) => ScanKeycard(level);
+
+    public void Request(ActionMode action, int keycardLevel = -1)
+    {
+        if (Role != ComponentRole.Door) return;
+        Initialize();
+        if (waiting || Time.unscaledTime < nextLocalRequest) return;
+        nextLocalRequest = Time.unscaledTime + interactionCooldown;
+        if (locked || !ready) { FinishLocal(false, locked ? "Door locked" : "Synchronizing"); return; }
+        waiting = true;
+        pendingRequest = ++requestCounter;
+        requestExpires = Now + verificationTimeout + 2;
+        LastAccessResult = "Checking access...";
+        if (Networked)
         {
-            PhotonView owner = other.GetComponentInParent<PhotonView>();
-            if (owner && !owner.IsMine) return;
+            if (!photonView || photonView.ViewID == 0) { FinishLocal(false, "Missing network View ID"); return; }
+            photonView.RPC(nameof(RpcRequest), RpcTarget.MasterClient, (int)action, keycardLevel, pendingRequest);
         }
-        int level = ReadCardLevel(other);
-        if (level > 0) Request(2, level);
-        else if (IsHand(other)) Request(2, 0);
+        else if (allowOfflinePublicDoors && !UsesPlayFab())
+            CheckRequest(null, action, keycardLevel, pendingRequest);
+        else FinishLocal(false, "Join a room to use this door");
     }
 
-    private bool IsHand(Collider other)
+    private bool UsesPlayFab() => accessMode != AccessMode.Everyone && accessMode != AccessMode.Keycard;
+    private bool RequiresKeycard() => accessMode == AccessMode.Keycard || accessMode == AccessMode.ItemAndKeycard;
+    private bool ValidCard(int level) => level >= 0 && (keycardMode == KeycardMode.ExactLevel ? level == requiredKeycardLevel : level >= requiredKeycardLevel);
+
+    [PunRPC]
+    private void RpcRequest(int action, int card, int requestId, PhotonMessageInfo info)
     {
-        if (string.IsNullOrEmpty(handTag)) return false;
-        for (Transform t = other.transform; t; t = t.parent)
-            if (t.gameObject.tag == handTag) return true;
-        return false;
+        if (Role != ComponentRole.Door || !Networked || !PhotonNetwork.IsMasterClient || info.Sender == null || action < 0 || action > 2) return;
+        int actor = info.Sender.ActorNumber;
+        double now = Now;
+        if (pendingActors.TryGetValue(actor, out double expires) && now < expires) { Reply(info.Sender, requestId, false, "Request already pending"); return; }
+        if (lastActorRequest.TryGetValue(actor, out double last) && now - last < interactionCooldown) { Reply(info.Sender, requestId, false, "Please retry"); return; }
+        lastActorRequest[actor] = now;
+        CheckRequest(info.Sender, (ActionMode)action, card, requestId);
     }
 
-    private static int ReadCardLevel(Component item)
+    private void CheckRequest(Player player, ActionMode action, int card, int requestId)
     {
-        if (!item) return 0;
-        foreach (MokraDoor card in item.GetComponentsInParent<MokraDoor>(true))
-            if (card.componentMode == ComponentMode.Keycard) return Mathf.Max(1, card.KeycardLevel);
-        foreach (MonoBehaviour legacy in item.GetComponentsInParent<MonoBehaviour>(true))
+        if (!Authority || !ready || locked) { Reply(player, requestId, false, "Door unavailable"); return; }
+        if (RequiresKeycard() && !ValidCard(card)) { Reply(player, requestId, false, "Keycard rejected"); return; }
+        if (!UsesPlayFab()) { CompleteRequest(player, action, requestId, true, "Access granted"); return; }
+        if (player == null || string.IsNullOrEmpty(player.UserId) || string.IsNullOrWhiteSpace(doorId) || !PlayFabClientAPI.IsClientLoggedIn())
+        { Reply(player, requestId, false, "PlayFab identity or login unavailable"); return; }
+        if (string.IsNullOrWhiteSpace(cloudFunction)) { Reply(player, requestId, false, "Missing CloudScript function"); return; }
+        int actor = player.ActorNumber;
+        double deadline = Now + verificationTimeout;
+        int epoch = authorityEpoch;
+        pendingActors[actor] = deadline;
+        var parameters = new Dictionary<string, object> { { "doorId", doorId }, { "targetPlayerId", player.UserId }, { "mode", accessMode.ToString() }, { "itemId", requiredItemId }, { "minimumRank", minimumStaffRank } };
+        PlayFabClientAPI.ExecuteCloudScript(new ExecuteCloudScriptRequest
         {
-            if (!legacy || legacy.GetType().Name != "MokraKeycard") continue;
-            FieldInfo field = legacy.GetType().GetField("KeycardLevel", BindingFlags.Instance | BindingFlags.Public);
-            if (field != null && field.FieldType == typeof(int)) return Mathf.Max(1, (int)field.GetValue(legacy));
-        }
-        return 0;
+            FunctionName = cloudFunction,
+            FunctionParameter = parameters,
+            GeneratePlayStreamEvent = false
+        }, result =>
+        {
+            if (!AcceptCallback(actor, deadline, epoch)) return;
+            bool allowed = false;
+            if (result.Error == null && result.FunctionResult is IDictionary<string, object> data &&
+                data.TryGetValue("allowed", out object value) && value is bool flag) allowed = flag;
+            CompleteRequest(player, action, requestId, allowed, allowed ? "Access granted" : "PlayFab access denied");
+        }, error =>
+        {
+            if (!AcceptCallback(actor, deadline, epoch)) return;
+            Reply(player, requestId, false, "PlayFab verification failed");
+        });
     }
 
-    private bool AccessGranted(int level)
+    private bool AcceptCallback(int actor, double deadline, int epoch)
     {
-        if (accessMode == AccessMode.Disabled) return true;
-        if (level == 0) return allowButtonUseWhenKeycardEnabled;
-        int required = Mathf.Max(1, requiredKeycardLevel);
-        return accessMode == AccessMode.MinimumLevel ? level >= required : level == required;
+        if (!this || !Networked || !Authority || epoch != authorityEpoch || !pendingActors.TryGetValue(actor, out double current) || current != deadline) return false;
+        pendingActors.Remove(actor);
+        return Now <= deadline && PhotonNetwork.CurrentRoom.GetPlayer(actor) != null;
     }
 
-    public bool HasAccess(Component keycard) => AccessGranted(ReadCardLevel(keycard));
-    public void ToggleDoor() => Request(2, 0);
-    public void OpenDoor() => Request(1, 0);
-    public void CloseDoor() => Request(0, 0);
-    public bool TryToggleDoor(Component keycard) => Request(2, ReadCardLevel(keycard));
-    public bool TryInteract(Component keycard) => TryToggleDoor(keycard);
-    public bool TrySetDoor(bool open, Component keycard) => Request(open ? 1 : 0, ReadCardLevel(keycard));
-    public void LockDoor() => SetLocked(true);
-    public void UnlockDoor() => SetLocked(false);
-
-    public void SetLocked(bool value)
+    private void CompleteRequest(Player player, ActionMode action, int requestId, bool allowed, string reason)
     {
-        if (!initialized || (Networked && (!roomReady || !PhotonNetwork.IsMasterClient))) return;
-        if (state.Locked == value || pending) return;
-        DoorState next = state;
-        next.Locked = value;
-        Commit(next);
+        if (!Authority || locked || !ready) allowed = false;
+        if (!allowed) { Reply(player, requestId, false, locked ? "Door locked" : reason); return; }
+        bool next = action == ActionMode.Toggle ? !targetOpen : action == ActionMode.OpenOnly;
+        if (!next && IsObstructed()) { Reply(player, requestId, false, "Door obstructed"); return; }
+        SetAuthoritativeState(next);
+        Reply(player, requestId, true, reason);
     }
 
-    private bool Request(int action, int level)
+    private void Reply(Player player, int requestId, bool allowed, string reason)
     {
-        if (!initialized || IsBusy || !isActiveAndEnabled || (Networked && !roomReady)) return false;
-        if (IsLocked || !AccessGranted(level)) { Deny(); return false; }
-        if (!Networked || PhotonNetwork.IsMasterClient) return AcceptRequest(action, level, false);
-        pending = true;
-        pendingUntil = Time.unscaledTime + 2f;
-        view.RPC(nameof(RPC_RequestDoor), RpcTarget.MasterClient, action, level);
-        return true;
+        if (player == null || player.IsLocal) { if (waiting && requestId == pendingRequest) FinishLocal(allowed, reason); return; }
+        if (Networked && Authority) photonView.RPC(nameof(RpcReply), player, requestId, allowed, reason);
     }
 
     [PunRPC]
-    private void RPC_RequestDoor(int action, int level, PhotonMessageInfo info)
+    private void RpcReply(int requestId, bool allowed, string reason, PhotonMessageInfo info)
     {
-        if (!Networked || !PhotonNetwork.IsMasterClient || !roomReady || action < 0 || action > 2 || level < 0) return;
-        if (!AcceptRequest(action, level, false) && info.Sender != null)
-            view.RPC(nameof(RPC_RequestRejected), info.Sender);
+        if (!FromMaster(info) || !waiting || requestId != pendingRequest) return;
+        FinishLocal(allowed, reason);
     }
 
-    [PunRPC]
-    private void RPC_RequestRejected(PhotonMessageInfo info)
+    private void FinishLocal(bool allowed, string reason)
     {
-        if (!Networked || info.Sender == null || !info.Sender.IsMasterClient) return;
-        pending = false;
-        Deny();
+        waiting = false;
+        LastAccessResult = reason;
+        PlaySound(allowed ? grantedSound : deniedSound);
+        if (allowed) onAccessGranted?.Invoke(); else onAccessDenied?.Invoke();
     }
 
-    private bool AcceptRequest(int action, int level, bool system)
+    private void SetAuthoritativeState(bool open)
     {
-        if (!initialized || !door || !isActiveAndEnabled || IsBusy) return false;
-        if (!system && (state.Locked || !AccessGranted(level))) return false;
-        bool open = action == 2 ? !state.Open : action == 1;
-        if (open == state.Open || (!system && openOnly && !open)) return false;
-        DoorState next = new DoorState
+        if (!Authority) return;
+        if (targetOpen != open)
         {
-            Open = open,
-            Locked = state.Locked,
-            Start = Clock,
-            Duration = Mathf.Max(0.01f, !open && closeMoveDuration > 0 ? closeMoveDuration : moveDuration),
-            Cooldown = Mathf.Max(0, cooldown),
-            AutoDelay = autoClose ? Mathf.Max(0, autoCloseDelay) : -1f
-        };
-        return Commit(next);
+            float from = Evaluate(Now);
+            float duration = Mathf.Max(.05f, (open ? openDuration : closeDuration) * Mathf.Abs((open ? 1 : 0) - from));
+            SetState(open, from, Now, duration, open && autoClose ? Now + duration + autoCloseDelay : 0, locked, true);
+        }
+        else if (open && autoClose) closeAt = Now + (IsMoving ? Math.Max(0, transitionDuration - (Now - transitionTime)) : 0) + autoCloseDelay;
+        SendState(null);
     }
 
-    #endregion
-
-    #region Photon State
-
-    public override void OnJoinedRoom() { if (initialized && Networked) JoinState(); }
-    public override void OnLeftRoom() { if (initialized) ResetState(); }
-    public override void OnDisconnected(DisconnectCause cause) { if (initialized) ResetState(); }
-    public override void OnMasterClientSwitched(Player newMasterClient)
+    private void SetState(bool open, float from, double started, float duration, double closes, bool isLocked, bool sound)
     {
-        if (!initialized || !Networked) return;
-        pending = false;
-        JoinState();
+        bool changed = targetOpen != open;
+        ready = true;
+        targetOpen = open;
+        transitionStart = Mathf.Clamp01(from);
+        transitionTime = started;
+        transitionDuration = Mathf.Max(0, duration);
+        closeAt = closes;
+        locked = isLocked;
+        fraction = Evaluate(Now);
+        ApplyPose(fraction);
+        if (sound && changed) PlaySound(open ? openingSound : closingSound);
+    }
+
+    private void SendState(Player recipient)
+    {
+        if (!Networked || !Authority || !photonView || photonView.ViewID == 0) return;
+        object[] args = { targetOpen, transitionStart, transitionTime, transitionDuration, closeAt, locked, recipient == null };
+        if (recipient == null) photonView.RPC(nameof(RpcState), RpcTarget.Others, args);
+        else photonView.RPC(nameof(RpcState), recipient, args);
+    }
+
+    private bool FromMaster(PhotonMessageInfo info) => Role == ComponentRole.Door && Networked && info.Sender != null && PhotonNetwork.MasterClient != null && info.Sender.ActorNumber == PhotonNetwork.MasterClient.ActorNumber;
+    [PunRPC]
+    private void RpcState(bool open, float from, double started, float duration, double closes, bool isLocked, bool sound, PhotonMessageInfo info)
+    {
+        if (!FromMaster(info)) return;
+        SetState(open, from, started, duration, closes, isLocked, sound);
+    }
+    [PunRPC]
+    private void RpcRequestState(PhotonMessageInfo info)
+    {
+        if (Role == ComponentRole.Door && Networked && Authority && info.Sender != null) SendState(info.Sender);
     }
 
     private void JoinState()
     {
-        if (!HasSceneView || PhotonNetwork.CurrentRoom == null) return;
-        if (PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(RoomKey, out object raw) && TryDecode(raw, out DoorState next))
-        {
-            bool first = !roomReady;
-            roomReady = true;
-            pending = false;
-            ApplyState(next, first);
-        }
-        else if (PhotonNetwork.IsMasterClient && !pending)
-        {
-            DoorState initial = new DoorState { Open = startsOpen, Locked = locked, Start = Clock, AutoDelay = autoClose ? Mathf.Max(0, autoCloseDelay) : -1f };
-            Commit(initial);
-        }
+        if (Role != ComponentRole.Door || !Networked || joined) return;
+        joined = true;
+        authorityEpoch++;
+        pendingActors.Clear(); lastActorRequest.Clear(); waiting = false;
+        ready = Authority;
+        if (Authority) { SetState(startOpen, startOpen ? 1 : 0, Now, 0, startOpen && autoClose ? Now + autoCloseDelay : 0, initialLocked, false); }
+        else if (photonView && photonView.ViewID != 0) photonView.RPC(nameof(RpcRequestState), RpcTarget.MasterClient);
     }
-
-    public override void OnRoomPropertiesUpdate(Hashtable changed)
+    public override void OnJoinedRoom() { JoinState(); }
+    public override void OnPlayerEnteredRoom(Player newPlayer) { if (Role == ComponentRole.Door && Authority) SendState(newPlayer); }
+    public override void OnPlayerLeftRoom(Player otherPlayer) { if (Role != ComponentRole.Door) return; pendingActors.Remove(otherPlayer.ActorNumber); lastActorRequest.Remove(otherPlayer.ActorNumber); }
+    public override void OnMasterClientSwitched(Player newMasterClient)
     {
-        if (!initialized || !Networked || !HasSceneView || !changed.ContainsKey(RoomKey)) return;
-        if (!TryDecode(changed[RoomKey], out DoorState next)) return;
-        bool first = !roomReady;
-        roomReady = true;
-        pending = false;
-        ApplyState(next, first);
+        if (Role != ComponentRole.Door) return;
+        authorityEpoch++; pendingActors.Clear(); lastActorRequest.Clear();
+        if (waiting) FinishLocal(false, "Host changed; retry");
+        if (Authority) { ready = true; SendState(null); }
+        else if (photonView && photonView.ViewID != 0) photonView.RPC(nameof(RpcRequestState), RpcTarget.MasterClient);
     }
-
-    private bool Commit(DoorState next)
+    public override void OnLeftRoom()
     {
-        if (!Networked) { ApplyState(next, false); return true; }
-        if (!HasSceneView || !PhotonNetwork.IsMasterClient || PhotonNetwork.CurrentRoom == null) return false;
-        object[] packed = { next.Open, next.Locked, next.Start, next.Duration, next.Cooldown, next.AutoDelay };
-        if (!PhotonNetwork.CurrentRoom.SetCustomProperties(new Hashtable { { RoomKey, packed } })) return false;
-        pending = true;
-        pendingUntil = Time.unscaledTime + 2f;
-        return true;
+        if (Role != ComponentRole.Door) return;
+        joined = false;
+        authorityEpoch++; pendingActors.Clear(); lastActorRequest.Clear(); waiting = false; ready = true;
+        SetState(startOpen, startOpen ? 1 : 0, Now, 0, startOpen && autoClose ? Now + autoCloseDelay : 0, initialLocked, false);
     }
 
-    private static bool TryDecode(object raw, out DoorState result)
-    {
-        result = default(DoorState);
-        if (!(raw is object[] p) || p.Length != 6 || !(p[0] is bool open) || !(p[1] is bool lockedValue) || !(p[2] is int start) || !(p[3] is float duration) || !(p[4] is float wait) || !(p[5] is float delay)) return false;
-        if (float.IsNaN(duration) || float.IsInfinity(duration) || duration < 0 || float.IsNaN(wait) || float.IsInfinity(wait) || wait < 0 || float.IsNaN(delay) || float.IsInfinity(delay)) return false;
-        result = new DoorState { Open = open, Locked = lockedValue, Start = start, Duration = duration, Cooldown = wait, AutoDelay = delay };
-        return true;
-    }
-
-    private void ApplyState(DoorState next, bool initial)
-    {
-        bool changed = state.Open != next.Open || state.Start != next.Start || state.Duration != next.Duration;
-        bool lockChanged = state.Locked != next.Locked;
-        state = next;
-        if (initial) completionPending = false;
-        else if (changed)
-        {
-            completionPending = true;
-            if (Elapsed < state.Duration) Play(state.Open ? openSound : closeSound, state.Open ? openVolume : closeVolume);
-        }
-        ApplyPose();
-        if (!initial && lockChanged) { if (state.Locked) onLocked?.Invoke(); else onUnlocked?.Invoke(); }
-    }
-
-    #endregion
-
-    #region Movement And Feedback
-
-    private bool ValidSetup() => door && door != transform && !transform.IsChildOf(door) && (movementMode == MovementMode.CustomTransform || (openPoint && openPoint != door && !openPoint.IsChildOf(door)));
-
-    private void GetOpenPose(out Vector3 position, out Quaternion rotation)
-    {
-        position = openPosition;
-        rotation = Quaternion.Euler(openRotation);
-        if (movementMode != MovementMode.OpenPoint || !openPoint || !door) return;
-        Transform parent = door.parent;
-        position = parent ? parent.InverseTransformPoint(openPoint.position) : openPoint.position;
-        rotation = parent ? Quaternion.Inverse(parent.rotation) * openPoint.rotation : openPoint.rotation;
-    }
-
-    private void ApplyPose()
-    {
-        if (!door) return;
-        float t = state.Duration > 0 ? Mathf.Clamp01(Elapsed / state.Duration) : 1f;
-        float eased = t >= 1 ? 1 : t <= 0 ? 0 : movementCurve != null ? Mathf.Clamp01(movementCurve.Evaluate(t)) : Mathf.SmoothStep(0, 1, t);
-        float blend = state.Open ? eased : 1f - eased;
-        door.localPosition = Vector3.Lerp(closedPosition, openedPosition, blend);
-        door.localRotation = Quaternion.Slerp(closedRotation, openedRotation, blend);
-    }
-
-    private void ShowMaterial(bool ready)
-    {
-        Material next = ready ? greenMaterial : redMaterial;
-        if (!buttonRenderer || !next || next == displayedMaterial) return;
-        Material[] slots = buttonRenderer.sharedMaterials;
-        if (materialIndex < 0 || materialIndex >= slots.Length) return;
-        slots[materialIndex] = next;
-        buttonRenderer.sharedMaterials = slots;
-        displayedMaterial = next;
-    }
-
-    private void Deny()
-    {
-        if (Time.unscaledTime < deniedUntil) return;
-        deniedUntil = Time.unscaledTime + Mathf.Max(0, deniedFlashDuration);
-        Play(deniedSound, deniedVolume);
-        onAccessDenied?.Invoke();
-    }
-
-    private void Play(AudioClip clip, float volume)
-    {
-        if (audioSource && clip) audioSource.PlayOneShot(clip, volume);
-    }
-
-    #endregion
+    private void PlaySound(AudioClip clip) { if (audioSource && clip) audioSource.PlayOneShot(clip); }
 
 #if UNITY_EDITOR
-    #region Editor Tools
-
-    internal bool EditorValid => ValidSetup();
-    internal bool EditorPreview => editorPreviewOpen;
-    internal bool EditorRoomReady => roomReady;
-    internal Transform EditorDoor => door;
-
-    [ContextMenu("Capture Open Transform")]
-    internal void EditorCaptureOpen()
+    public void EditorCaptureClosed() { if (!movingPart) return; closedLocalPosition = movingPart.localPosition; closedLocalEuler = movingPart.localEulerAngles; }
+    public void EditorPreview(bool open) { if (Application.isPlaying) { if (!Networked) SetAuthoritativeState(open); return; } ApplyPose(open ? 1 : 0); }
+    public Transform EditorMovingPart => movingPart;
+    public void EditorAutoSetup()
     {
-        if (!door || Application.isPlaying) return;
-        Undo.RecordObject(this, "Capture Mokra Open Pose");
-        openPosition = door.localPosition;
-        openRotation = door.localEulerAngles;
-        movementMode = MovementMode.CustomTransform;
-        SaveEditorObject(this);
-    }
-
-    internal void EditorTestDoor(bool open)
-    {
-        if (Application.isPlaying)
+        if (Role == ComponentRole.Keycard) return;
+        if (Role == ComponentRole.Button)
         {
-            if (!Networked || (roomReady && PhotonNetwork.IsMasterClient)) AcceptRequest(open ? 1 : 0, 0, true);
+            if (!door)
+                foreach (var candidate in GetComponentsInParent<MokraDoor>())
+                    if (candidate.Role == ComponentRole.Door) { door = candidate; break; }
+            var trigger = GetComponent<Collider>();
+            if (!trigger) trigger = Undo.AddComponent<BoxCollider>(gameObject);
+            Undo.RecordObject(trigger, "Set up button trigger");
+            trigger.isTrigger = true;
+            if (!GetComponentInParent<Rigidbody>())
+            {
+                var body = Undo.AddComponent<Rigidbody>(gameObject);
+                body.isKinematic = true;
+                body.useGravity = false;
+            }
             return;
         }
-        if (!door || EditorUtility.IsPersistent(door) || (open && !ValidSetup())) return;
-        Undo.RecordObjects(new UnityEngine.Object[] { this, door }, "Preview Mokra Door");
-        if (open)
+        if (!GetComponent<PhotonView>()) Undo.AddComponent<PhotonView>(gameObject);
+        if (!movingPart)
         {
-            if (!editorPreviewOpen) { previewClosedPosition = door.localPosition; previewClosedRotation = door.localRotation; }
-            editorPreviewOpen = true;
-            GetOpenPose(out Vector3 p, out Quaternion r);
-            door.localPosition = p; door.localRotation = r;
+            movingPart = transform.Find("DoorPanel");
+            if (!movingPart) movingPart = transform.Find("Door");
         }
-        else if (editorPreviewOpen)
-        {
-            door.localPosition = previewClosedPosition; door.localRotation = previewClosedRotation;
-            editorPreviewOpen = false;
-        }
-        SaveEditorObject(this); SaveEditorObject(door); SceneView.RepaintAll();
+        if (!audioSource) audioSource = GetComponent<AudioSource>();
+        if (!audioSource) { audioSource = Undo.AddComponent<AudioSource>(gameObject); audioSource.playOnAwake = false; audioSource.spatialBlend = 1; }
     }
-
-    internal void EditorAutoSetup()
-    {
-        if (Application.isPlaying || EditorUtility.IsPersistent(this) || componentMode != ComponentMode.Door) return;
-        Undo.RecordObject(this, "Auto Setup Mokra Door");
-        if (!door)
-        {
-            Transform candidate = transform.parent ? transform.parent.Find("Door") : transform.Find("Door");
-            if (candidate && candidate != transform && !transform.IsChildOf(candidate)) door = candidate;
-        }
-        if (!buttonRenderer) buttonRenderer = GetComponent<Renderer>();
-        if (!buttonRenderer) buttonRenderer = GetComponentInChildren<Renderer>(true);
-        bool hasTrigger = false;
-        foreach (Collider existing in GetComponents<Collider>())
-            if (existing.isTrigger) hasTrigger = true;
-        if (!hasTrigger)
-        {
-            BoxCollider c = Undo.AddComponent<BoxCollider>(gameObject);
-            c.isTrigger = true;
-        }
-        if (!GetComponentInParent<Rigidbody>())
-        {
-            Rigidbody rb = Undo.AddComponent<Rigidbody>(gameObject);
-            rb.isKinematic = true; rb.useGravity = false;
-        }
-        if (!audioSource)
-        {
-            audioSource = GetComponent<AudioSource>();
-            if (!audioSource) audioSource = Undo.AddComponent<AudioSource>(gameObject);
-            Undo.RecordObject(audioSource, "Configure Mokra Audio");
-            audioSource.playOnAwake = false; audioSource.spatialBlend = 1;
-            SaveEditorObject(audioSource);
-        }
-        if (synchronizeWithPhoton)
-        {
-            PhotonView pv = GetComponent<PhotonView>();
-            if (!pv) pv = Undo.AddComponent<PhotonView>(gameObject);
-            if (pv.ObservedComponents != null && pv.ObservedComponents.Contains(this))
-            {
-                Undo.RecordObject(pv, "Remove Legacy Door Observation");
-                pv.ObservedComponents.Remove(this);
-                SaveEditorObject(pv);
-            }
-        }
-        SaveEditorObject(this);
-    }
-
-    internal void EditorCreateOpenPoint()
-    {
-        if (!door || openPoint || Application.isPlaying || EditorUtility.IsPersistent(this)) return;
-        Undo.RecordObject(this, "Create Mokra Open Point");
-        GameObject point = new GameObject(door.name + " Open Point");
-        Undo.RegisterCreatedObjectUndo(point, "Create Mokra Open Point");
-        Undo.SetTransformParent(point.transform, door.parent, "Parent Open Point");
-        point.transform.localPosition = door.localPosition + Vector3.up * 1.5f;
-        point.transform.localRotation = door.localRotation;
-        openPoint = point.transform;
-        movementMode = MovementMode.OpenPoint;
-        SaveEditorObject(this);
-    }
-
-    private static void SaveEditorObject(UnityEngine.Object obj)
-    {
-        if (!obj) return;
-        EditorUtility.SetDirty(obj);
-        PrefabUtility.RecordPrefabInstancePropertyModifications(obj);
-    }
-
-    #endregion
 #endif
 }
 
 #if UNITY_EDITOR
 [CustomEditor(typeof(MokraDoor))]
-public class MokraDoorEditor : Editor
+public class MokraDoorInspector : Editor
 {
-    #region Inspector
-
-    private bool movement = true, access = true, visuals = true, audio, events, tools = true;
-    private static readonly Color Accent = new Color(0.27f, 0.82f, 0.63f);
-
+    private bool motion = true, access = true, safety = false, audio = false, events = false;
+    private Font sniglet;
+    private const string CloudScript = @"// Append this to your existing PlayFab Legacy CloudScript revision. Do not replace other handlers.
+// Server configuration is the authority; client arguments never choose the permission rule.
+var mokraDoorRules = {
+    mod_vent: { mode: ""PlayFabItem"", itemId: ""ModeratorAccess"" },
+    staff_vent: { mode: ""StaffRank"", minimumRank: ""Moderator"" },
+    staff_or_item: { mode: ""ItemOrStaff"", itemId: ""ModeratorAccess"", minimumRank: ""Moderator"" },
+    staff_and_item: { mode: ""ItemAndStaff"", itemId: ""ModeratorAccess"", minimumRank: ""Moderator"" },
+    card_and_item: { mode: ""ItemAndKeycard"", itemId: ""ModeratorAccess"" }
+};
+var mokraDoorRanks = { Moderator: 1, Admin: 2, Developer: 3, Owner: 4 };
+function mokraDoorHasOwn(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+handlers.MokraDoor_CheckAccess = function(args, context) {
+    var deny = { allowed: false };
+    if (!args || typeof args.doorId !== ""string"" || !mokraDoorHasOwn(mokraDoorRules, args.doorId)) return deny;
+    var rule = mokraDoorRules[args.doorId];
+    var player = args.targetPlayerId;
+    if (typeof player !== ""string"" || !/^[A-Fa-f0-9]{1,64}$/.test(player)) return deny;
+    if (args.mode !== rule.mode || (rule.itemId && args.itemId !== rule.itemId) ||
+        (rule.minimumRank && args.minimumRank !== rule.minimumRank)) return deny;
+    try {
+        var hasItem = false, hasRank = false;
+        if (rule.itemId) {
+            var inv = server.GetUserInventory({ PlayFabId: player }).Inventory || [];
+            for (var i = 0; i < inv.length; i++) {
+                var item = inv[i];
+                if (item.ItemId === rule.itemId &&
+                    (!item.Expiration || Date.parse(item.Expiration) > Date.now()) &&
+                    (item.RemainingUses === undefined || item.RemainingUses === null || item.RemainingUses > 0)) {
+                    hasItem = true; break;
+                }
+            }
+        }
+        if (rule.minimumRank) {
+            // Replace this lookup with your existing authoritative staff-role resolver if needed.
+            var data = server.GetUserReadOnlyData({ PlayFabId: player, Keys: [""StaffRank""] }).Data || {};
+            var rank = data.StaffRank ? data.StaffRank.Value : """";
+            hasRank = mokraDoorHasOwn(mokraDoorRanks, rank) && mokraDoorHasOwn(mokraDoorRanks, rule.minimumRank) &&
+                      mokraDoorRanks[rank] >= mokraDoorRanks[rule.minimumRank];
+        }
+        switch (rule.mode) {
+            case ""PlayFabItem"": case ""ItemAndKeycard"": return { allowed: hasItem };
+            case ""StaffRank"": return { allowed: hasRank };
+            case ""ItemOrStaff"": return { allowed: hasItem || hasRank };
+            case ""ItemAndStaff"": return { allowed: hasItem && hasRank };
+            default: return deny;
+        }
+    } catch (e) { return deny; }
+};
+";
+    private void OnEnable()
+    {
+        foreach (string guid in AssetDatabase.FindAssets("Sniglet t:Font"))
+        {
+            var font = AssetDatabase.LoadAssetAtPath<Font>(AssetDatabase.GUIDToAssetPath(guid));
+            if (font != null) { sniglet = font; break; }
+        }
+    }
+    private void Field(string name) { var p = serializedObject.FindProperty(name); if (p != null) EditorGUILayout.PropertyField(p, true); }
+    private void Fields(params string[] names) { foreach (string name in names) Field(name); }
+    private bool Section(string title, bool state) { EditorGUILayout.Space(5); return EditorGUILayout.BeginFoldoutHeaderGroup(state, title); }
     public override void OnInspectorGUI()
     {
-        MokraDoor d = (MokraDoor)target;
         serializedObject.Update();
-        Banner();
-        using (new EditorGUI.DisabledScope(Application.isPlaying)) Field("componentMode");
-        if (serializedObject.FindProperty("componentMode").enumValueIndex == 1)
+        var door = (MokraDoor)target;
+        var title = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter, fontSize = 30, fixedHeight = 48 };
+        title.normal.textColor = Color.white;
+        if (sniglet) title.font = sniglet;
+        Rect rect = GUILayoutUtility.GetRect(0, 48, GUILayout.ExpandWidth(true));
+        if (!EditorGUIUtility.isProSkin) EditorGUI.DrawRect(rect, new Color(.15f,.15f,.15f));
+        GUI.Label(rect, "Mokra Door", title);
+        if (!sniglet) EditorGUILayout.HelpBox("Import Sniglet-Regular.ttf anywhere under Assets to enable the title font.", MessageType.Info);
+        using (new EditorGUI.DisabledScope(Application.isPlaying)) Field("componentRole");
+        var role = (MokraDoor.ComponentRole)serializedObject.FindProperty("componentRole").enumValueIndex;
+        if (role != MokraDoor.ComponentRole.Door)
         {
-            Field("KeycardLevel");
-            EditorGUILayout.HelpBox("Attach to a keycard model with a collider. Higher levels can open minimum-level doors.", MessageType.Info);
+            if (role == MokraDoor.ComponentRole.Button)
+            {
+                Fields("door", "action", "keycardScanner", "requireLocalPhotonView", "cooldown");
+                if (!serializedObject.FindProperty("keycardScanner").boolValue) Field("fingerTag");
+                EditorGUILayout.HelpBox("Assign the target Door component. Access is checked by that door for every press.", MessageType.Info);
+            }
+            else Field("keycardLevel");
             serializedObject.ApplyModifiedProperties();
+            if (role == MokraDoor.ComponentRole.Button)
+            {
+                using (new EditorGUI.DisabledScope(Application.isPlaying))
+                    if (GUILayout.Button("Auto Setup Button")) { Undo.RecordObject(door, "Setup button"); door.EditorAutoSetup(); EditorUtility.SetDirty(door); }
+                if (Application.isPlaying && GUILayout.Button("Test Press")) door.Press();
+            }
             return;
+        }
+        motion = Section("Door & Motion", motion);
+        if (motion) Fields("movingPart", "motionMode", "closedLocalPosition", "closedLocalEuler", "openOffset", "openRotation", "openDuration", "closeDuration", "motionCurve", "startOpen");
+        EditorGUILayout.EndFoldoutHeaderGroup();
+        access = Section("Access Control", access);
+        if (access)
+        {
+            Field("accessMode");
+            var mode = (MokraDoor.AccessMode)serializedObject.FindProperty("accessMode").enumValueIndex;
+            if (mode != MokraDoor.AccessMode.Everyone && mode != MokraDoor.AccessMode.Keycard)
+            {
+                Fields("doorId", "cloudFunction");
+                if (mode != MokraDoor.AccessMode.StaffRank) Field("requiredItemId");
+                if (mode == MokraDoor.AccessMode.StaffRank || mode == MokraDoor.AccessMode.ItemOrStaff || mode == MokraDoor.AccessMode.ItemAndStaff) Field("minimumStaffRank");
+                if (GUILayout.Button("Copy PlayFab CloudScript")) EditorGUIUtility.systemCopyBuffer = CloudScript;
+                EditorGUILayout.HelpBox("Match the door ID, mode, item ID and rank to the server-side CloudScript rule. Mismatched settings are denied.", MessageType.Info);
+            }
+            if (mode == MokraDoor.AccessMode.Keycard || mode == MokraDoor.AccessMode.ItemAndKeycard) Fields("keycardMode", "requiredKeycardLevel");
+            Fields("locked", "allowOfflinePublicDoors", "interactionCooldown", "verificationTimeout");
+        }
+        EditorGUILayout.EndFoldoutHeaderGroup();
+        safety = Section("Auto Close & Obstruction", safety);
+        if (safety) Fields("autoClose", "autoCloseDelay", "obstructionSensor", "obstructionLayers");
+        EditorGUILayout.EndFoldoutHeaderGroup();
+        audio = Section("Audio", audio);
+        if (audio) Fields("audioSource", "openingSound", "closingSound", "grantedSound", "deniedSound");
+        EditorGUILayout.EndFoldoutHeaderGroup();
+        events = Section("Unity Events", events);
+        if (events) Fields("onOpened", "onClosed", "onAccessGranted", "onAccessDenied");
+        EditorGUILayout.EndFoldoutHeaderGroup();
+        serializedObject.ApplyModifiedProperties();
+        EditorGUILayout.Space(6);
+        if (!door.GetComponent<PhotonView>()) EditorGUILayout.HelpBox("Add a scene PhotonView for multiplayer (Auto Setup can add it).", MessageType.Warning);
+        if (!door.EditorMovingPart) EditorGUILayout.HelpBox("Assign a moving child panel. Keep the PhotonView and button on the stationary frame.", MessageType.Warning);
+        using (new EditorGUI.DisabledScope(Application.isPlaying))
+        {
+            if (GUILayout.Button("Auto Setup")) { Undo.RecordObject(door, "Setup Mokra Door"); door.EditorAutoSetup(); EditorUtility.SetDirty(door); }
+            if (GUILayout.Button("Capture Current Pose as Closed")) { Undo.RecordObject(door, "Capture closed pose"); door.EditorCaptureClosed(); EditorUtility.SetDirty(door); }
+        }
+        using (new EditorGUI.DisabledScope(Application.isPlaying && PhotonNetwork.InRoom))
+        {
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Test Open")) Preview(door, true);
+            if (GUILayout.Button("Test Close")) Preview(door, false);
+            EditorGUILayout.EndHorizontal();
         }
         if (Application.isPlaying)
         {
-            EditorGUILayout.LabelField("Status", d.IsLocked ? "LOCKED" : d.IsBusy ? "BUSY" : d.IsOpen ? "OPEN" : "CLOSED", EditorStyles.boldLabel);
-            if (PhotonNetwork.InRoom && serializedObject.FindProperty("synchronizeWithPhoton").boolValue)
-                EditorGUILayout.LabelField("Photon", d.EditorRoomReady ? "Synchronized" : "Waiting for scene view / state");
+            EditorGUILayout.LabelField("Status", door.LastAccessResult);
+            if (GUILayout.Button("Test Access / Interact")) door.PressButton();
         }
-        using (new EditorGUI.DisabledScope(Application.isPlaying))
-        {
-            movement = Section("01  Movement", movement);
-            if (movement)
-            {
-                Fields("door", "movementMode");
-                if (serializedObject.FindProperty("movementMode").enumValueIndex == 0) Field("openPoint");
-                else Fields("openPosition", "openRotation");
-                Fields("moveDuration", "closeMoveDuration", "movementCurve", "cooldown", "startsOpen", "openOnly", "autoClose");
-                if (serializedObject.FindProperty("autoClose").boolValue) Field("autoCloseDelay");
-            }
-            access = Section("02  Access & networking", access);
-            if (access)
-            {
-                Fields("accessMode", "locked", "handTag", "synchronizeWithPhoton", "requireOwnershipToTrigger");
-                if (serializedObject.FindProperty("accessMode").enumValueIndex != 0) Fields("requiredKeycardLevel", "allowButtonUseWhenKeycardEnabled");
-            }
-            visuals = Section("03  Scanner visuals", visuals);
-            if (visuals) Fields("buttonRenderer", "materialIndex", "greenMaterial", "redMaterial", "deniedFlashDuration");
-            audio = Section("04  Audio", audio);
-            if (audio) Fields("audioSource", "openSound", "openVolume", "closeSound", "closeVolume", "deniedSound", "deniedVolume");
-            events = Section("05  Events", events);
-            if (events) Fields("onOpened", "onClosed", "onAccessDenied", "onLocked", "onUnlocked");
-        }
-        serializedObject.ApplyModifiedProperties();
-        tools = Section("06  Setup & testing", tools);
-        if (tools) Tools(d);
-        if (!d.EditorValid) EditorGUILayout.HelpBox("Assign a moving door separate from the scanner and a valid open pose.", MessageType.Warning);
-        PhotonView pv = d.GetComponent<PhotonView>();
-        if (serializedObject.FindProperty("synchronizeWithPhoton").boolValue && (!pv || !pv.IsSceneView || pv.ViewID == 0))
-            EditorGUILayout.HelpBox("Photon requires a scene PhotonView with a valid scene ViewID. Run Auto Setup, then save the scene and verify the ID.", MessageType.Warning);
-        if (Application.isPlaying) Repaint();
+        EditorGUILayout.HelpBox("Photon: use a scene PhotonView with a valid View ID and no observed transform. Protected doors need PlayFab-authenticated Photon User IDs and PublishUserId enabled.", MessageType.None);
     }
-
-    private void Tools(MokraDoor d)
+    private static void Preview(MokraDoor door, bool open)
     {
-        if (d.EditorPreview) EditorGUILayout.HelpBox("Open preview active. Test Close restores the saved closed pose. Play Mode also restores it.", MessageType.Info);
-        using (new EditorGUI.DisabledScope(Application.isPlaying))
-        {
-            if (GUILayout.Button("Auto Setup Missing Components", GUILayout.Height(28))) d.EditorAutoSetup();
-            EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Capture Open Pose")) d.EditorCaptureOpen();
-            if (GUILayout.Button("Create Open Point")) d.EditorCreateOpenPoint();
-            EditorGUILayout.EndHorizontal();
-        }
-        bool network = Application.isPlaying && PhotonNetwork.InRoom && serializedObject.FindProperty("synchronizeWithPhoton").boolValue;
-        using (new EditorGUI.DisabledScope(!d.EditorDoor || (Application.isPlaying && (d.IsBusy || (network && (!PhotonNetwork.IsMasterClient || !d.EditorRoomReady))))))
-        {
-            EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Test Open", GUILayout.Height(27))) d.EditorTestDoor(true);
-            if (GUILayout.Button("Test Close", GUILayout.Height(27))) d.EditorTestDoor(false);
-            EditorGUILayout.EndHorizontal();
-            if (Application.isPlaying && GUILayout.Button(d.IsLocked ? "Unlock" : "Lock")) d.SetLocked(!d.IsLocked);
-        }
+        if (!Application.isPlaying && door.EditorMovingPart) Undo.RecordObject(door.EditorMovingPart, "Preview Mokra Door");
+        door.EditorPreview(open);
+        if (!Application.isPlaying && door.EditorMovingPart) { PrefabUtility.RecordPrefabInstancePropertyModifications(door.EditorMovingPart); EditorUtility.SetDirty(door.EditorMovingPart); }
     }
-
-    #endregion
-
-    #region Styling
-
-    private void Banner()
-    {
-        Rect r = GUILayoutUtility.GetRect(0, 80, GUILayout.ExpandWidth(true));
-        EditorGUI.DrawRect(r, new Color(0.075f, 0.095f, 0.105f));
-        EditorGUI.DrawRect(new Rect(r.x, r.y, 4, r.height), Accent);
-        Rect icon = new Rect(r.x + 15, r.y + 19, 29, 42);
-        EditorGUI.DrawRect(icon, Accent);
-        EditorGUI.DrawRect(new Rect(icon.x + 4, icon.y + 4, 21, 34), new Color(0.12f, 0.17f, 0.17f));
-        EditorGUI.DrawRect(new Rect(icon.x + 18, icon.y + 20, 4, 4), Accent);
-        GUIStyle title = new GUIStyle(EditorStyles.boldLabel) { fontSize = 25, alignment = TextAnchor.MiddleLeft };
-        title.normal.textColor = Color.white;
-        GUIStyle sub = new GUIStyle(EditorStyles.miniLabel) { fontSize = 10 };
-        sub.normal.textColor = Accent;
-        GUI.Label(new Rect(r.x + 55, r.y + 12, r.width - 60, 36), "Mokra Door", title);
-        GUI.Label(new Rect(r.x + 56, r.y + 47, r.width - 60, 19), "V4  /  NETWORKED ACCESS SYSTEM", sub);
-    }
-
-    private bool Section(string label, bool expanded)
-    {
-        EditorGUILayout.Space(5);
-        return EditorGUILayout.Foldout(expanded, label, true, EditorStyles.foldoutHeader);
-    }
-
-    private void Field(string name)
-    {
-        SerializedProperty p = serializedObject.FindProperty(name);
-        if (p != null) EditorGUILayout.PropertyField(p, true);
-    }
-
-    private void Fields(params string[] names)
-    {
-        foreach (string name in names) Field(name);
-    }
-
-    #endregion
 }
 #endif

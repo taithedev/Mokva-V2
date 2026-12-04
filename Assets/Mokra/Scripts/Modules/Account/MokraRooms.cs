@@ -7,7 +7,7 @@ using Photon.Pun;
 
 namespace Mokra {
 #if PHOTON_UNITY_NETWORKING
-    [DefaultExecutionOrder(-450),DisallowMultipleComponent]
+    [DefaultExecutionOrder(300),DisallowMultipleComponent]
     public sealed partial class MokraRooms : MonoBehaviourPunCallbacks, Photon.Realtime.IOnEventCallback {
 #else
     public sealed partial class MokraRooms : MonoBehaviour {

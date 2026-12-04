@@ -217,7 +217,7 @@ MonoBehaviour:
   - {fileID: 5204678289340393499}
   - {fileID: -511331431969801100}
   - {fileID: -4656011350524180033}
-  m_renderMode: 0
+  m_renderMode: 1
   m_depthSubmissionMode: 0
   m_symmetricProjection: 0
 --- !u!114 &-6748611813885698333
@@ -1487,7 +1487,7 @@ MonoBehaviour:
   - {fileID: 8338547302711510645}
   - {fileID: 8539173578260768953}
   - {fileID: -8454779367704107062}
-  m_renderMode: 0
+  m_renderMode: 1
   m_depthSubmissionMode: 0
   m_symmetricProjection: 0
 --- !u!114 &7465611861307796071

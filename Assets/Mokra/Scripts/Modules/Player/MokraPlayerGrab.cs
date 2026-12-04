@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.XR;
 namespace Mokra {
     // The holder moves their own rig. Never transfers ownership or applies force to another player.
-    [DefaultExecutionOrder(200), RequireComponent(typeof(MokraPlayer)), DisallowMultipleComponent]
+    [DefaultExecutionOrder(20), RequireComponent(typeof(MokraPlayer)), DisallowMultipleComponent]
     public sealed class MokraPlayerGrab : MonoBehaviour {
         public float reach = .22f, breakDistance = .85f, maximumFollowSpeed = 4;
         sealed class Hold { public MokraRemoteRig peer; public Transform target, contact; public Vector3 offset; public bool armed = true; }

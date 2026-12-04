@@ -47,7 +47,7 @@ PlayerSettings:
   defaultScreenWidthWeb: 960
   defaultScreenHeightWeb: 600
   m_StereoRenderingPath: 0
-  m_ActiveColorSpace: 0
+  m_ActiveColorSpace: 1
   unsupportedMSAAFallback: 0
   m_SpriteBatchVertexThreshold: 300
   m_MTRendering: 1
@@ -144,8 +144,6 @@ PlayerSettings:
   bundleVersion: 1.0
   preloadedAssets:
   - {fileID: 11400000, guid: 05c261b26f4739f4280fbc982c934cd9, type: 2}
-  - {fileID: -6850075745771929980, guid: 5120d6819a2d742d0810ad4d4fb068ef, type: 2}
-  - {fileID: -3780231319258022963, guid: 4a2e87dde2a1d0047b512dd7aec31f02, type: 2}
   metroInputSource: 0
   wsaTransparentSwapchain: 0
   m_HolographicPauseOnTrackingLoss: 1

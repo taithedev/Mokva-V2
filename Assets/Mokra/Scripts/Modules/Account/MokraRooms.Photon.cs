@@ -329,7 +329,7 @@ namespace Mokra {
             if(PhotonNetwork.InRoom)UpdateNickname();
             if(Busy&&pending!=Operation.None&&(Time.unscaledTime>requestDeadline||connectionMode!=MokraData.Current.photonAuthentication)){Cancel();Report("Connection cancelled: timeout or authentication settings changed");return;}
             if (Time.unscaledTime >= nextStats) { nextStats = Time.unscaledTime + 5f; SetStats();if(PhotonNetwork.InRoom)PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable{["mokra-ping"]=Mathf.Clamp(PhotonNetwork.GetPing(),0,999)}); }
-            if (!PhotonNetwork.InRoom || !player || !player.head || !player.leftHand || !player.rightHand || Time.unscaledTime < nextPose) return;
+            if (!PhotonNetwork.InRoom || !player || (UnityEngine.XR.XRSettings.isDeviceActive && !player.TrackingReady) || !player.head || !player.leftHand || !player.rightHand || Time.unscaledTime < nextPose) return;
             nextPose = Time.unscaledTime + .0667f;
             var body = posePacket;
             WritePose(body, 0, player.head);
@@ -368,6 +368,7 @@ namespace Mokra {
         }
 
         public void OnEvent(EventData data) {
+            ReceiveImpact(data);
             if(data.Code==FaceEvent && data.CustomData is byte[] face && face.Length==24 && peers.TryGetValue(data.Sender,out var facialPeer)){var animator=facialPeer.avatar.GetComponent<MokraFacialAnimation>();if(animator)animator.Receive(face);}
             if (data.Code == ModeEvent && PhotonNetwork.MasterClient != null && data.Sender == PhotonNetwork.MasterClient.ActorNumber &&
                 data.CustomData is object[] mode && mode.Length == 2 && mode[0] is string kind && mode[1] is int stamp)

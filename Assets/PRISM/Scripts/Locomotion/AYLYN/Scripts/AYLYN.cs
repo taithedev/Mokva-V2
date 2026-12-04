@@ -4,12 +4,12 @@ I really quick wanted to say sorry for adding 3 spaces after every section. Visu
 
 namespace Prism.Locomotion.AYLYN
 {
-    using System.Collections;
     using Prism.Framework.Inputs;
     using UnityEngine;
     using Input = Prism.Locomotion.AYLYN.AylynInput;
     using Prism.Locomotion.AYLYN.Components;
 
+    [DefaultExecutionOrder(0), DisallowMultipleComponent, RequireComponent(typeof(Rigidbody))]
     public class AYLYN : MonoBehaviour
     {
         static AYLYN _instance;
@@ -31,6 +31,20 @@ namespace Prism.Locomotion.AYLYN
         public Vector3 rightHandOffset, leftHandOffset;
         public LayerMask locomotionEnabledLayers;
         public bool disableMovement;
+
+        [Header("Contact stability")]
+        [Tooltip("Set by the local XR tracking owner. Invalid tracking never drives locomotion.")]
+        public bool trackingReady = true;
+        [Range(.03f, .2f)] public float momentumWindow = .08f;
+        [Min(.1f)] public float maxCorrectionSpeed = 8f;
+        [Range(0, 1)] public float defaultSurfaceFriction = .95f;
+        [Range(.001f, .02f)] public float contactSkin = .003f;
+        [Min(.1f)] public float maximumTrackingStep = .65f;
+        public bool bodyFollowHead = true;
+        [Range(.2f, 1f)] public float minimumBodyHeight = .35f;
+        [Range(1f, 2.2f)] public float maximumBodyHeight = 1.8f;
+        public Collider LeftContactCollider { get; private set; }
+        public Collider RightContactCollider { get; private set; }
 
 
 
@@ -68,17 +82,11 @@ namespace Prism.Locomotion.AYLYN
 
         Rigidbody rb;
         Vector3 lastLHandPos, lastRHandPos, lastHeadPos, lastPos;
-        Vector3[] velHistory;
-        int velIndex;
         Vector3 curVel, avgVel;
         public bool wasLeftHandTouching, wasRightHandTouching;
 
         float turnCooldown;
-        bool wasActiveL, wasActiveR;
         float pendingAngle;
-        RigidbodyConstraints savedConstraints;
-        bool constraintsSaved;
-        Vector3 savedVel, savedAngVel;
         float processedX;
         AylynButton lookedAtButton;
         bool isSwimming;
@@ -90,9 +98,29 @@ namespace Prism.Locomotion.AYLYN
         public bool desktopInputBlocked;
         bool pcActive;
         float pcYaw, pcPitch;
+        bool initialized, trackingWasReady, focused = true, paused;
+        Vector3 previousHeadLocal, previousLeftLocal, previousRightLocal;
+        readonly RaycastHit[] castHits = new RaycastHit[32];
+        readonly Collider[] overlapHits = new Collider[32];
+        readonly Vector3[] momentumDeltas = new Vector3[64];
+        readonly float[] momentumTimes = new float[64];
+        int momentumStart, momentumCount;
+        float momentumDuration;
+        Vector3 momentumDisplacement;
+        SphereCollider overlapProbe;
+        Collider lastCastCollider;
+        bool recoveredOverlap;
+        float configuredBodyRadius;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetInstance() { _instance = null; }
+
         void Awake()
         {
-            if (_instance && _instance != this) { Destroy(gameObject); return; }
+            if (_instance && _instance != this) {
+                Debug.LogError("Only one local Aylyn locomotion may be active. Disabled duplicate component; the player model was preserved.", this);
+                enabled = false; return;
+            }
             _instance = this;
             InitializeValues();
         }
@@ -100,26 +128,35 @@ namespace Prism.Locomotion.AYLYN
         public void InitializeValues()
         {
             rb = GetComponent<Rigidbody>();
-            if (rb)
+            if (rb && !cachedGravity)
             {
                 origUseGrav = rb.useGravity;
                 cachedGravity = true;
             }
             velocityHistorySize = Mathf.Clamp(velocityHistorySize, 2, 64);
-            velHistory = new Vector3[velocityHistorySize];
-            lastLHandPos = leftHandFollower.position;
-            lastRHandPos = rightHandFollower.position;
-            lastHeadPos = headCollider.transform.position;
-            lastRawLHandPos = PosWithOffset(leftHandTransform, leftHandOffset);
-            lastRawRHandPos = PosWithOffset(rightHandTransform, rightHandOffset);
-            velIndex = 0;
-            lastPos = transform.position;
+            initialized = rb && headCollider && bodyCollider && leftHandFollower && rightHandFollower && leftHandTransform && rightHandTransform;
+            if (!initialized) return;
+            if (configuredBodyRadius <= 0) configuredBodyRadius=bodyCollider.radius;
+            // Unity 2022 requires an enabled native shape for ComputePenetration.
+            // This isolated trigger is only a query shape, never a physical player collider.
+            if (!overlapProbe && Application.isPlaying) {
+                var probe = new GameObject("Aylyn overlap query");
+                probe.hideFlags = HideFlags.HideAndDontSave;
+                probe.layer = 2; // Ignore Raycast; setup also excludes it from locomotion layers.
+                // Keep unit scale, independent of artist scaling on the player hierarchy.
+                probe.transform.SetPositionAndRotation(new Vector3(100000,100000,100000), Quaternion.identity);
+                overlapProbe = probe.AddComponent<SphereCollider>();
+                overlapProbe.isTrigger = true;
+                overlapProbe.enabled = true;
+            }
+            ResetLocoState();
         }
 
-        public void SynchronizeTrackingState(){InitializeValues();pcYaw=transform.eulerAngles.y;pcPitch=NormalizePitch(headCollider.transform.localEulerAngles.x);}
-        void Start(){if(!UnityEngine.XR.XRSettings.isDeviceActive)SetPCActive(true);}
+        public void SynchronizeTrackingState(){InitializeValues();pcYaw=transform.eulerAngles.y;if(headCollider)pcPitch=NormalizePitch(headCollider.transform.localEulerAngles.x);}
+        void Start(){if (!initialized) { Debug.LogError("Aylyn requires a Rigidbody, head sphere, body capsule, two tracked controller transforms and two separate contact followers. Run Mokra locomotion setup.", this); enabled=false; return; } SetPCActive(!UnityEngine.XR.XRSettings.isDeviceActive);}
         void Update()
         {
+            if (!initialized) return;
             CheckSwimming();
 
             bool desktop=!UnityEngine.XR.XRSettings.isDeviceActive;
@@ -127,21 +164,34 @@ namespace Prism.Locomotion.AYLYN
             if(desktop){bool menu=desktopInputBlocked;Cursor.lockState=menu?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=menu;}
 
             if (pcActive) PCLocomotion();
-            else
-            {
-                VRLocomotion();
-                if (turnMode != TurnMode.None) Turn();
-            }
+            else if (trackingReady && focused && !paused && turnMode != TurnMode.None) Turn();
 
             if(!UnityEngine.XR.XRSettings.isDeviceActive)CheckForButton();
+        }
+
+        void LateUpdate()
+        {
+            if (!initialized || pcActive) return;
+            bool ready = trackingReady && focused && !paused && Time.deltaTime > 0f && Time.deltaTime <= .12f;
+            if (!ready) {
+                if (trackingWasReady) { rb.velocity=Vector3.zero; rb.angularVelocity=Vector3.zero; ResetLocoState(); }
+                trackingWasReady=false; return;
+            }
+            if (!trackingWasReady || TrackingDiscontinuity()) {
+                rb.velocity=Vector3.zero; rb.angularVelocity=Vector3.zero; ResetLocoState();
+                trackingWasReady=true; return;
+            }
+            VRLocomotion();
+            CaptureTrackingLocals();
         }
 
         void FixedUpdate()
         {
             CheckSwimming();
-            if (!pcActive) FixedTurn();
+            if (!initialized) return;
+            if (!pcActive && trackingReady && focused && !paused) FixedTurn();
 
-            if (!rb || !isSwimming)
+            if (!rb || !isSwimming || (!pcActive && (!trackingReady || !focused || paused)))
                 return;
 
             rb.AddForce(Physics.gravity * swimGravityMultiplier, ForceMode.Acceleration);
@@ -158,114 +208,206 @@ namespace Prism.Locomotion.AYLYN
 
         void VRLocomotion()
         {
-            bool lCol = false, rCol = false;
-            Vector3 finalPos, rbMove = Vector3.zero, firstIterL = Vector3.zero, firstIterR = Vector3.zero;
-            RaycastHit hit;
+            float dt = Mathf.Min(Time.deltaTime, .05f);
+            Vector3 left = CurHandPos(), right = CurHandPos(true), head = headCollider.transform.position;
+            bool hadContact = wasLeftHandTouching || wasRightHandTouching;
+            Vector3 previousVelocity = rb.velocity;
+            recoveredOverlap = false;
             Vector3 gravityMove = GetGravityMoveDelta();
-
-            bodyCollider.transform.eulerAngles = new Vector3(0, headCollider.transform.eulerAngles.y, 0);
-
-            Vector3 dist = CurHandPos() - lastLHandPos + gravityMove;
-            if (IterColSphereCast(lastLHandPos, minRaycastDist, dist, 0.995f, out finalPos, true))
-            {
-                firstIterL = (wasLeftHandTouching ? lastLHandPos : finalPos) - CurHandPos();
-                rb.velocity = Vector3.zero;
-                lCol = true;
+            Vector3 leftMove=Vector3.zero, rightMove=Vector3.zero;
+            bool leftContact = IterColSphereCast(lastLHandPos, minRaycastDist, left-lastLHandPos+gravityMove, .995f, out var leftEnd, true);
+            LeftContactCollider = leftContact ? lastCastCollider : null;
+            if (leftContact) leftMove=leftEnd-left;
+            bool rightContact = IterColSphereCast(lastRHandPos, minRaycastDist, right-lastRHandPos+gravityMove, .995f, out var rightEnd, true);
+            RightContactCollider = rightContact ? lastCastCollider : null;
+            if (rightContact) rightMove=rightEnd-right;
+            Vector3 correction = leftContact && rightContact ? (leftMove+rightMove)*.5f : leftMove+rightMove;
+            if (disableMovement) correction=Vector3.zero;
+            correction=Vector3.ClampMagnitude(correction,maxCorrectionSpeed*dt);
+            // Head collision includes room-scale movement; it cannot clip through thin walls.
+            if (IterColSphereCast(lastHeadPos, HeadRadius(), head+correction-lastHeadPos, .995f, out var headEnd, false))
+                correction=Vector3.ClampMagnitude(headEnd-head,maxCorrectionSpeed*dt);
+            correction=LimitBodyMovement(correction);
+            if (correction.sqrMagnitude>.00000001f) {
+                transform.position+=correction;
+                rb.position=transform.position;
             }
-
-            dist = CurHandPos(true) - lastRHandPos + gravityMove;
-            if (IterColSphereCast(lastRHandPos, minRaycastDist, dist, 0.995f, out finalPos, true))
-            {
-                firstIterR = (wasRightHandTouching ? lastRHandPos : finalPos) - CurHandPos(true);
-                rb.velocity = Vector3.zero;
-                rCol = true;
+            FollowBody();
+            lastHeadPos=headCollider.transform.position;
+            left=CurHandPos(); right=CurHandPos(true);
+            bool both=leftContact&&rightContact;
+            if (IterColSphereCast(lastLHandPos,minRaycastDist,left-lastLHandPos,.995f,out leftEnd,!both)) {
+                lastLHandPos=leftEnd; leftContact=true; LeftContactCollider=lastCastCollider;
+            } else { lastLHandPos=left; }
+            if (IterColSphereCast(lastRHandPos,minRaycastDist,right-lastRHandPos,.995f,out rightEnd,!both)) {
+                lastRHandPos=rightEnd; rightContact=true; RightContactCollider=lastCastCollider;
+            } else { lastRHandPos=right; }
+            // A contact releases when a clear path exists and the controller has pulled away.
+            if (leftContact && (left-lastLHandPos).sqrMagnitude>unStickDistance*unStickDistance && ClearFromHead(left)) {
+                lastLHandPos=left; leftContact=false; LeftContactCollider=null;
             }
-
-            if ((lCol || wasLeftHandTouching) && (rCol || wasRightHandTouching))
-                rbMove = (firstIterL + firstIterR) / 2;
-            else
-                rbMove = firstIterL + firstIterR;
-
-            if (IterColSphereCast(lastHeadPos, headCollider.radius, headCollider.transform.position + rbMove - lastHeadPos, 0.995f, out finalPos, false))
-            {
-                rbMove = finalPos - lastHeadPos;
-                if (Physics.Raycast(lastHeadPos, headCollider.transform.position - lastHeadPos + rbMove, out hit, (headCollider.transform.position - lastHeadPos + rbMove).magnitude + headCollider.radius * 0.995f * 0.999f, locomotionEnabledLayers.value))
-                    rbMove = lastHeadPos - headCollider.transform.position;
+            if (rightContact && (right-lastRHandPos).sqrMagnitude>unStickDistance*unStickDistance && ClearFromHead(right)) {
+                lastRHandPos=right; rightContact=false; RightContactCollider=null;
             }
-
-            if (rbMove != Vector3.zero) transform.position += rbMove;
-            lastHeadPos = headCollider.transform.position;
-
-            dist = CurHandPos() - lastLHandPos;
-            if (IterColSphereCast(lastLHandPos, minRaycastDist, dist, 0.995f, out finalPos, !((lCol || wasLeftHandTouching) && (rCol || wasRightHandTouching))))
-            { lastLHandPos = finalPos; lCol = true; }
-            else lastLHandPos = CurHandPos();
-
-            dist = CurHandPos(true) - lastRHandPos;
-            if (IterColSphereCast(lastRHandPos, minRaycastDist, dist, 0.995f, out finalPos, !((lCol || wasLeftHandTouching) && (rCol || wasRightHandTouching))))
-            { lastRHandPos = finalPos; rCol = true; }
-            else lastRHandPos = CurHandPos(true);
-
-            StoreVels();
-
-            if ((rCol || lCol) && !disableMovement && avgVel.magnitude > velocityLimit)
-                rb.velocity = avgVel.magnitude * jumpMultiplier > maxJumpSpeed ? avgVel.normalized * maxJumpSpeed : jumpMultiplier * avgVel;
-
-            if (lCol && (CurHandPos() - lastLHandPos).magnitude > unStickDistance && !Physics.SphereCast(headCollider.transform.position, minRaycastDist * 0.995f, CurHandPos() - headCollider.transform.position, out hit, (CurHandPos() - headCollider.transform.position).magnitude - minRaycastDist, locomotionEnabledLayers.value))
-            { lastLHandPos = CurHandPos(); lCol = false; }
-
-            if (rCol && (CurHandPos(true) - lastRHandPos).magnitude > unStickDistance && !Physics.SphereCast(headCollider.transform.position, minRaycastDist * 0.995f, CurHandPos(true) - headCollider.transform.position, out hit, (CurHandPos(true) - headCollider.transform.position).magnitude - minRaycastDist, locomotionEnabledLayers.value))
-            { lastRHandPos = CurHandPos(true); rCol = false; }
-
-            leftHandFollower.position = lastLHandPos;
-            rightHandFollower.position = lastRHandPos;
-            wasLeftHandTouching = lCol;
-            wasRightHandTouching = rCol;
-
+            bool contact=leftContact||rightContact;
+            StoreVels(transform.position-lastPos,contact||hadContact,dt);
+            if (recoveredOverlap) ClearMomentum();
+            if (!disableMovement && (contact||hadContact)) {
+                if (avgVel.magnitude>velocityLimit)
+                    rb.velocity=Vector3.ClampMagnitude(avgVel*jumpMultiplier,maxJumpSpeed);
+                else if (contact) rb.velocity=Vector3.zero;
+                else rb.velocity=previousVelocity;
+            }
+            leftHandFollower.SetPositionAndRotation(lastLHandPos,leftHandTransform.rotation);
+            rightHandFollower.SetPositionAndRotation(lastRHandPos,rightHandTransform.rotation);
+            wasLeftHandTouching=leftContact; wasRightHandTouching=rightContact;
             SwimStroke();
         }
 
-        bool IterColSphereCast(Vector3 start, float rad, Vector3 move, float prec, out Vector3 end, bool singleHand)
-        {
-            RaycastHit hit;
-            if (ColSphereCast(start, rad * prec, move, prec, out end, out hit))
-            {
-                Vector3 firstPos = end;
-                Vector3 moveProj = Vector3.ProjectOnPlane(start + move - firstPos, hit.normal) * 0.03f;
-                if (ColSphereCast(end, rad, moveProj, prec * prec, out end, out hit)) return true;
-                else if (ColSphereCast(moveProj + firstPos, rad, start + move - (moveProj + firstPos), prec * prec * prec, out end, out hit)) return true;
-                else { end = firstPos; return true; }
-            }
-            else if (ColSphereCast(start, rad * prec * 0.66f, move.normalized * (move.magnitude + rad * prec * 0.34f), prec * 0.66f, out end, out hit))
-            { end = start; return true; }
-            else { end = Vector3.zero; return false; }
+        float HeadRadius() {
+            Vector3 scale=headCollider.transform.lossyScale;
+            return headCollider.radius*Mathf.Max(Mathf.Abs(scale.x),Mathf.Max(Mathf.Abs(scale.y),Mathf.Abs(scale.z)));
         }
 
-        bool ColSphereCast(Vector3 start, float rad, Vector3 move, float prec, out Vector3 finalPos, out RaycastHit hit)
-        {
-            RaycastHit innerHit;
-            if (Physics.SphereCast(start, rad * prec, move, out hit, move.magnitude + rad * (1 - prec), locomotionEnabledLayers.value))
-            {
-                finalPos = hit.point + hit.normal * rad;
-                if (Physics.SphereCast(start, rad * prec * prec, finalPos - start, out innerHit, (finalPos - start).magnitude + rad * (1 - prec * prec), locomotionEnabledLayers.value))
-                { finalPos = start + (finalPos - start).normalized * Mathf.Max(0, hit.distance - rad * (1f - prec * prec)); hit = innerHit; }
-                else if (Physics.Raycast(start, finalPos - start, out innerHit, (finalPos - start).magnitude + rad * prec * prec * 0.999f, locomotionEnabledLayers.value))
-                { finalPos = start; hit = innerHit; return true; }
-                return true;
+        void FollowBody() {
+            if (!bodyFollowHead || !bodyCollider || !headCollider) return;
+            Vector3 scale=bodyCollider.transform.lossyScale;
+            float height=bodyCollider.height*Mathf.Abs(scale.y);
+            Vector3 center=headCollider.transform.position-Vector3.up*(height*.5f+HeadRadius()*.25f);
+            if (!pcActive && headCollider.transform.parent) {
+                // The raw head's parent is the floor tracking space. Crouching shortens
+                // the capsule from the floor up instead of driving its feet underground.
+                float floor=headCollider.transform.parent.position.y;
+                height=Mathf.Clamp(headCollider.transform.position.y-floor-HeadRadius()*.5f,minimumBodyHeight,maximumBodyHeight);
+                bodyCollider.height=height/Mathf.Max(.001f,Mathf.Abs(scale.y));
+                bodyCollider.radius=Mathf.Min(configuredBodyRadius,bodyCollider.height*.45f);
+                center=new Vector3(headCollider.transform.position.x,floor+height*.5f,headCollider.transform.position.z);
             }
-            else if (Physics.Raycast(start, move, out hit, move.magnitude + rad * prec * 0.999f, locomotionEnabledLayers.value))
-            { finalPos = start; return true; }
-            else { finalPos = Vector3.zero; return false; }
+            // Moving a root capsule's transform would move the whole tracking space.
+            if (bodyCollider.transform==transform) bodyCollider.center=transform.InverseTransformPoint(center);
+            else {
+                bodyCollider.transform.rotation=Quaternion.Euler(0,headCollider.transform.eulerAngles.y,0);
+                bodyCollider.transform.position=center-bodyCollider.transform.TransformVector(bodyCollider.center);
+            }
         }
 
-        void StoreVels()
+        Vector3 LimitBodyMovement(Vector3 movement) {
+            if (!bodyCollider || movement.sqrMagnitude<.00000001f) return movement;
+            Vector3 scale=bodyCollider.transform.lossyScale,center=bodyCollider.transform.TransformPoint(bodyCollider.center);
+            float radius=bodyCollider.radius*Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.z));
+            float half=Mathf.Max(0,bodyCollider.height*Mathf.Abs(scale.y)*.5f-radius);
+            int count=Physics.CapsuleCastNonAlloc(center+Vector3.up*half,center-Vector3.up*half,Mathf.Max(.01f,radius-contactSkin),movement.normalized,castHits,movement.magnitude+contactSkin,locomotionEnabledLayers,QueryTriggerInteraction.Ignore);
+            float distance=movement.magnitude;
+            for(int i=0;i<count;i++) if (Solid(castHits[i].collider) && Vector3.Dot(movement,castHits[i].normal)<-.00001f)
+                distance=Mathf.Min(distance,Mathf.Max(0,castHits[i].distance-contactSkin));
+            return movement.normalized*distance;
+        }
+
+        bool Solid(Collider value) => value && value.enabled && !value.isTrigger && !value.transform.IsChildOf(transform);
+
+        bool Sweep(Vector3 start,float radius,Vector3 movement,out RaycastHit nearest) {
+            nearest=default;
+            float length=movement.magnitude;
+            if (length<.000001f) return false;
+            int count=Physics.SphereCastNonAlloc(start,radius,movement/length,castHits,length+contactSkin,locomotionEnabledLayers,QueryTriggerInteraction.Ignore);
+            float distance=float.MaxValue;
+            for(int i=0;i<count;i++) {
+                var candidate=castHits[i];
+                if (!Solid(candidate.collider) || candidate.distance>=distance || Vector3.Dot(movement,candidate.normal)>=0) continue;
+                nearest=candidate; distance=candidate.distance;
+            }
+            return distance<float.MaxValue;
+        }
+
+        bool RecoverOverlap(ref Vector3 position,float radius) {
+            if (!overlapProbe) return false;
+            overlapProbe.radius=radius; overlapProbe.center=Vector3.zero;
+            bool changed=false;
+            // Explicit poses keep the enabled query shape isolated from gameplay space.
+            for(int pass=0;pass<3;pass++) {
+                bool moved=false;
+                int count=Physics.OverlapSphereNonAlloc(position,radius,overlapHits,locomotionEnabledLayers,QueryTriggerInteraction.Ignore);
+                for(int i=0;i<count;i++) {
+                    Collider solid=overlapHits[i];
+                    if (!Solid(solid)) continue;
+                    if (Physics.ComputePenetration(overlapProbe,position,Quaternion.identity,solid,solid.transform.position,solid.transform.rotation,out var direction,out float distance) && distance>.0001f) {
+                        position+=direction*Mathf.Min(distance+contactSkin,radius*2);
+                        lastCastCollider=solid; moved=changed=true;
+                    }
+                }
+                if (!moved) break;
+            }
+            if (changed) recoveredOverlap=true;
+            return changed;
+        }
+
+        bool IterColSphereCast(Vector3 start,float rad,Vector3 move,float prec,out Vector3 end,bool singleHand)
         {
-            velIndex = (velIndex + 1) % velocityHistorySize;
-            Vector3 oldVel = velHistory[velIndex];
-            curVel = (transform.position - lastPos) / Time.deltaTime;
-            avgVel += (curVel - oldVel) / velocityHistorySize;
-            velHistory[velIndex] = curVel;
-            lastPos = transform.position;
+            lastCastCollider=null;
+            Vector3 position=start,target=start+move;
+            bool contact=RecoverOverlap(ref position,rad);
+            Vector3 remaining=target-position;
+            for(int step=0;step<3;step++) {
+                if (!Sweep(position,rad*prec,remaining,out var hit)) { position+=remaining; break; }
+                contact=true; lastCastCollider=hit.collider;
+                position+=remaining.normalized*Mathf.Max(0,hit.distance-contactSkin);
+                float friction=defaultSurfaceFriction;
+                var surface=hit.collider.GetComponentInParent<Mokra.MokraHitSurface>();
+                if (surface) friction=surface.friction;
+                float slide=1-Mathf.Clamp01(friction);
+                if (!singleHand) slide*=.25f;
+                remaining=Vector3.ProjectOnPlane(target-position,hit.normal)*slide;
+                if (remaining.sqrMagnitude<.00000001f) break;
+            }
+            end=position;
+            return contact;
+        }
+
+        bool ClearFromHead(Vector3 hand) => !Sweep(headCollider.transform.position,minRaycastDist,hand-headCollider.transform.position,out _);
+
+        void ClearMomentum() {
+            momentumStart=momentumCount=0; momentumDuration=0;
+            momentumDisplacement=avgVel=curVel=Vector3.zero;
+        }
+
+        void StoreVels(Vector3 correction,bool contact,float dt)
+        {
+            if (!contact) { ClearMomentum(); lastPos=transform.position; return; }
+            // Integrate a duration window, rather than an FPS-dependent number of samples.
+            if (momentumCount==momentumTimes.Length) {
+                momentumDuration-=momentumTimes[momentumStart]; momentumDisplacement-=momentumDeltas[momentumStart];
+                momentumStart=(momentumStart+1)%momentumTimes.Length; momentumCount--;
+            }
+            int index=(momentumStart+momentumCount)%momentumTimes.Length;
+            Vector3 delta=Vector3.ClampMagnitude(correction,maxCorrectionSpeed*dt);
+            momentumDeltas[index]=delta; momentumTimes[index]=dt;
+            momentumDuration+=dt; momentumDisplacement+=delta; momentumCount++;
+            float window=Mathf.Clamp(momentumWindow,.03f,.2f);
+            while(momentumCount>0 && momentumDuration>window) {
+                float remove=Mathf.Min(momentumDuration-window,momentumTimes[momentumStart]);
+                float fraction=remove/momentumTimes[momentumStart];
+                Vector3 removed=momentumDeltas[momentumStart]*fraction;
+                momentumDisplacement-=removed; momentumDuration-=remove;
+                momentumDeltas[momentumStart]-=removed; momentumTimes[momentumStart]-=remove;
+                if(momentumTimes[momentumStart]<.00001f) { momentumStart=(momentumStart+1)%momentumTimes.Length; momentumCount--; }
+            }
+            curVel=delta/Mathf.Max(dt,.0001f);
+            avgVel=momentumDisplacement/Mathf.Max(momentumDuration,.0001f);
+            lastPos=transform.position;
+        }
+
+        bool TrackingDiscontinuity() {
+            float distance=maximumTrackingStep*maximumTrackingStep;
+            return (headCollider.transform.localPosition-previousHeadLocal).sqrMagnitude>distance ||
+                   (leftHandTransform.localPosition-previousLeftLocal).sqrMagnitude>distance ||
+                   (rightHandTransform.localPosition-previousRightLocal).sqrMagnitude>distance ||
+                   (transform.position-lastPos).sqrMagnitude>Mathf.Max(4,maxJumpSpeed*maxJumpSpeed*Time.deltaTime*Time.deltaTime*4);
+        }
+
+        void CaptureTrackingLocals() {
+            previousHeadLocal=headCollider.transform.localPosition;
+            previousLeftLocal=leftHandTransform.localPosition;
+            previousRightLocal=rightHandTransform.localPosition;
         }
 
         public bool IsHandTouching(bool forLeft) => forLeft ? wasLeftHandTouching : wasRightHandTouching;
@@ -309,37 +451,31 @@ namespace Prism.Locomotion.AYLYN
 
         void ResetLocoState()
         {
+            if (!initialized) return;
             SyncAnch();
-            pendingAngle = 0f;
-            processedX = 0f;
-            turnCooldown = 0f;
-            avgVel = Vector3.zero;
-            curVel = Vector3.zero;
-            velIndex = 0;
-            if (velHistory == null || velHistory.Length != velocityHistorySize)
-                velHistory = new Vector3[velocityHistorySize];
-            else
-                System.Array.Clear(velHistory, 0, velHistory.Length);
-            lastPos = transform.position;
-            lastRawLHandPos = PosWithOffset(leftHandTransform, leftHandOffset);
-            lastRawRHandPos = PosWithOffset(rightHandTransform, rightHandOffset);
-            pcEextVel = Vector3.MoveTowards(pcEextVel, Vector3.zero, 6 * Time.deltaTime);
+            pendingAngle=processedX=turnCooldown=0;
+            ClearMomentum();
+            lastPos=transform.position;
+            lastRawLHandPos=PosWithOffset(leftHandTransform,leftHandOffset);
+            lastRawRHandPos=PosWithOffset(rightHandTransform,rightHandOffset);
+            pcEextVel=Vector3.zero;
+            CaptureTrackingLocals();
         }
 
         void SyncAnch()
         {
-            lastLHandPos = CurHandPos();
-            lastRHandPos = CurHandPos(true);
-            lastHeadPos = headCollider.transform.position;
-            leftHandFollower.position = lastLHandPos;
-            rightHandFollower.position = lastRHandPos;
-            wasLeftHandTouching = false;
-            wasRightHandTouching = false;
+            lastLHandPos=CurHandPos(); lastRHandPos=CurHandPos(true);
+            lastHeadPos=headCollider.transform.position;
+            leftHandFollower.SetPositionAndRotation(lastLHandPos,leftHandTransform.rotation);
+            rightHandFollower.SetPositionAndRotation(lastRHandPos,rightHandTransform.rotation);
+            wasLeftHandTouching=wasRightHandTouching=false;
+            LeftContactCollider=RightContactCollider=null;
         }
 
         Vector3 GetGravityMoveDelta()
         {
-            return Physics.gravity * (isSwimming ? swimGravityMultiplier : 1f) * 2f * Time.deltaTime * Time.deltaTime;
+            float dt=Mathf.Min(Time.deltaTime,.033f);
+            return Physics.gravity*(isSwimming?swimGravityMultiplier:1f)*2f*dt*dt;
         }
 
         void CheckSwimming()
@@ -350,7 +486,7 @@ namespace Prism.Locomotion.AYLYN
                          Physics.CheckSphere(headCenter, .35f, swimmingLayers, QueryTriggerInteraction.Collide);
 
             if (rb && cachedGravity)
-                rb.useGravity = !isSwimming && origUseGrav;
+                rb.useGravity = !isSwimming && origUseGrav && (pcActive || (trackingReady && focused && !paused));
         }
 
         void SwimStroke()
@@ -372,7 +508,7 @@ namespace Prism.Locomotion.AYLYN
 
             if (leftVelocity.magnitude > minStrokeSpeed || rightVelocity.magnitude > minStrokeSpeed)
             {
-                rb.AddForce(-swimVelocity, ForceMode.Acceleration);
+                rb.AddForce(-Vector3.ClampMagnitude(swimVelocity, maxSpeed) * deltaTime, ForceMode.VelocityChange);
                 if (rb.velocity.magnitude > maxSpeed)
                     rb.velocity = rb.velocity.normalized * maxSpeed;
             }
@@ -427,23 +563,10 @@ namespace Prism.Locomotion.AYLYN
 
         void FixedTurn()
         {
-            if (turnMode == TurnMode.Smooth && Mathf.Abs(processedX) > 0f)
-                ApplyRotationRB(processedX * smoothSpeed * Time.fixedDeltaTime);
-
-            if (turnMode == TurnMode.Snap && Mathf.Abs(pendingAngle) > 0.0001f)
-            {
-                float angle = pendingAngle;
-                pendingAngle = 0f;
-
-                var q = Quaternion.Euler(0f, angle, 0f);
-                var pivot = headCollider.transform.position;
-                var newPos = pivot + q * (rb.position - pivot);
-                var newRot = Quaternion.Euler(0f, (q * rb.rotation).eulerAngles.y, 0f);
-
-                Save();
-                rb.MovePosition(newPos);
-                rb.MoveRotation(newRot);
-                StartCoroutine(RestoreAfter(.12f));
+            if (turnMode==TurnMode.Smooth && Mathf.Abs(processedX)>.0001f)
+                ApplyRotationRB(processedX*smoothSpeed*Time.fixedDeltaTime);
+            if (turnMode==TurnMode.Snap && Mathf.Abs(pendingAngle)>.0001f) {
+                float angle=pendingAngle; pendingAngle=0; ApplyRotationRB(angle);
             }
         }
 
@@ -465,45 +588,33 @@ namespace Prism.Locomotion.AYLYN
             }
         }
 
-        void ApplyInstantSnap(float angle)
-        {
-            var pivot = headCollider.transform.position;
-            transform.GetPositionAndRotation(out var pos, out var rot);
-            var q = Quaternion.Euler(0f, angle, 0f);
-            transform.SetPositionAndRotation(pivot + q * (pos - pivot), Quaternion.Euler(0f, (q * rot).eulerAngles.y, 0f));
-        }
+        void ApplyInstantSnap(float angle) => ApplyRotationTrans(angle);
 
-        void ApplyRotationRB(float yaw)
-        {
-            var pivot = headCollider.transform.position;
-            var q = Quaternion.Euler(0f, yaw, 0f);
-            rb.MovePosition(pivot + q * (rb.position - pivot));
-            rb.MoveRotation(Quaternion.Euler(0f, (q * rb.rotation).eulerAngles.y, 0f));
-        }
+        void ApplyRotationRB(float yaw) => ApplyRotationTrans(yaw);
 
         void ApplyRotationTrans(float yaw)
         {
-            var pivot = headCollider.transform.position;
-            transform.GetPositionAndRotation(out var pos, out var rot);
-            var q = Quaternion.Euler(0f, yaw, 0f);
-            transform.SetPositionAndRotation(pivot + q * (pos - pivot), Quaternion.Euler(0f, (q * rot).eulerAngles.y, 0f));
-        }
-
-        void Save()
-        {
-            savedVel = rb.velocity;
-            savedAngVel = rb.angularVelocity;
-            if (!constraintsSaved) { savedConstraints = rb.constraints; constraintsSaved = true; }
-            rb.constraints = savedConstraints | RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationY | RigidbodyConstraints.FreezeRotationZ;
-        }
-
-        IEnumerator RestoreAfter(float delay)
-        {
-            yield return new WaitForSeconds(delay);
-            if (!rb) yield break;
-            if (constraintsSaved) { rb.constraints = savedConstraints; constraintsSaved = false; }
-            rb.velocity = savedVel;
-            rb.angularVelocity = savedAngVel;
+            if (!initialized) return;
+            Vector3 pivot=headCollider.transform.position;
+            Quaternion rotation=Quaternion.Euler(0,yaw,0);
+            Vector3 position=pivot+rotation*(transform.position-pivot);
+            Quaternion orientation=Quaternion.Euler(0,(rotation*transform.rotation).eulerAngles.y,0);
+            Vector3 velocity=rb?rotation*rb.velocity:Vector3.zero;
+            transform.SetPositionAndRotation(position,orientation);
+            if (rb) { rb.position=position; rb.rotation=orientation; rb.velocity=velocity; rb.angularVelocity=Vector3.zero; }
+            // Turning changes tracking space, not the physical controller trajectory.
+            // Rebase anchors and rotate the existing momentum without inventing a launch.
+            lastLHandPos=pivot+rotation*(lastLHandPos-pivot);
+            lastRHandPos=pivot+rotation*(lastRHandPos-pivot);
+            lastHeadPos=headCollider.transform.position;
+            leftHandFollower.SetPositionAndRotation(lastLHandPos,leftHandTransform.rotation);
+            rightHandFollower.SetPositionAndRotation(lastRHandPos,rightHandTransform.rotation);
+            lastRawLHandPos=PosWithOffset(leftHandTransform,leftHandOffset);
+            lastRawRHandPos=PosWithOffset(rightHandTransform,rightHandOffset);
+            avgVel=rotation*avgVel; curVel=rotation*curVel; momentumDisplacement=rotation*momentumDisplacement;
+            for(int i=0;i<momentumCount;i++) { int index=(momentumStart+i)%momentumTimes.Length; momentumDeltas[index]=rotation*momentumDeltas[index]; }
+            lastPos=transform.position;
+            CaptureTrackingLocals();
         }
 
         void PCLocomotion()
@@ -514,7 +625,7 @@ namespace Prism.Locomotion.AYLYN
 
             if (headCollider.transform) headCollider.transform.localEulerAngles = new Vector3(pcPitch, 0f, 0f);
             transform.eulerAngles = new Vector3(0f, pcYaw, 0f);
-            if(bodyCollider)bodyCollider.transform.SetPositionAndRotation(headCollider.transform.position-Vector3.up*bodyCollider.height*.5f,Quaternion.Euler(0,pcYaw,0));
+            FollowBody();
 
             if (Input.GetMouseButtonDown(0))
                 Interact();
@@ -552,7 +663,8 @@ namespace Prism.Locomotion.AYLYN
                 else
                 {
                     rb.velocity = new Vector3(move.x + pcEextVel.x, rb.velocity.y + pcEextVel.y, move.z + pcEextVel.z);
-                    bool grounded = Physics.Raycast(transform.position, Vector3.down, 1.25f, locomotionEnabledLayers);
+                    Vector3 feet=bodyCollider.bounds.center-Vector3.up*(bodyCollider.bounds.extents.y-.04f);
+                    bool grounded=Sweep(feet,Mathf.Max(.02f,bodyCollider.radius*.8f),Vector3.down*.15f,out _);
                     if (Input.GetKeyDown(KeyCode.Space) && grounded)
                         rb.velocity = new Vector3(rb.velocity.x, pcJumpForce, rb.velocity.z);
                 }
@@ -622,7 +734,6 @@ namespace Prism.Locomotion.AYLYN
             pcActive = value;
             Cursor.lockState = pcActive ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !pcActive;
-            disableMovement = pcActive;
             if (pcActive)
             {
                 pcYaw = transform.eulerAngles.y;
@@ -633,7 +744,22 @@ namespace Prism.Locomotion.AYLYN
                 rb.velocity = new Vector3(0f, rb.velocity.y, 0f);
             }
 
+            trackingWasReady=false;
             ResetLocoState();
+        }
+
+        void OnApplicationFocus(bool value) { focused=value; if (!value) Suspend(); }
+        void OnApplicationPause(bool value) { paused=value; if (value) Suspend(); }
+        void Suspend() { trackingWasReady=false; if(rb){rb.velocity=Vector3.zero;rb.angularVelocity=Vector3.zero;} ResetLocoState(); }
+        void OnDisable() { Suspend(); if (rb && cachedGravity) rb.useGravity=origUseGrav; }
+        void OnDestroy() { if(_instance==this)_instance=null; if(overlapProbe)Destroy(overlapProbe.gameObject); }
+
+        void OnValidate() {
+            maxArmLength=Mathf.Clamp(maxArmLength,.5f,2f); minRaycastDist=Mathf.Clamp(minRaycastDist,.025f,.15f);
+            unStickDistance=Mathf.Clamp(unStickDistance,.15f,1f); maxJumpSpeed=Mathf.Clamp(maxJumpSpeed,1,15);
+            maxCorrectionSpeed=Mathf.Clamp(maxCorrectionSpeed,1,15); jumpMultiplier=Mathf.Clamp(jumpMultiplier,.1f,2);
+            velocityLimit=Mathf.Max(.05f,velocityLimit); momentumWindow=Mathf.Clamp(momentumWindow,.03f,.2f);
+            minimumBodyHeight=Mathf.Clamp(minimumBodyHeight,.2f,1);maximumBodyHeight=Mathf.Clamp(maximumBodyHeight,minimumBodyHeight,2.2f);
         }
 
         float NormalizePitch(float angle)

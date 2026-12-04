@@ -117,7 +117,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4128677666598954441}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -210,7 +210,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7781415846817551015}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -855,6 +855,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 430285557519011101, guid: 76bfd958908622948bbab32c690b4404, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3419299200967730729}
+    - targetCorrespondingSourceObject: {fileID: 430285557519011101, guid: 76bfd958908622948bbab32c690b4404, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4742995050370692493}
   m_SourcePrefab: {fileID: 100100000, guid: 76bfd958908622948bbab32c690b4404, type: 3}
 --- !u!4 &7714388391233981813 stripped
 Transform:
@@ -935,8 +938,8 @@ MonoBehaviour:
   externalTracking: 1
   preferFloorTracking: 1
   deviceOriginEyeHeight: 1.6
-  armReach: 1.05
-  handRadius: 0.075
+  armReach: 1.15
+  handRadius: 0.065
   launchMultiplier: 1.15
   momentumWindow: 0.075
   handCorrectionSpeed: 8
@@ -999,6 +1002,65 @@ MonoBehaviour:
   turnHand: 1
   detail: 1
   sensitivity: 1
+--- !u!114 &4742995050370692493
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7714388393231773927}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1737f036813db2042aa718f087e03053, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  concrete:
+  - {fileID: 8300000, guid: 48f94f180238aca44a0de9c4c245f195, type: 3}
+  - {fileID: 8300000, guid: bc274acda2c46f94487abf2ce50e33ee, type: 3}
+  - {fileID: 8300000, guid: 719c75051acfee7438e7637e77e2b92d, type: 3}
+  - {fileID: 8300000, guid: 53917540d7ff0c54783a0b02256a598b, type: 3}
+  - {fileID: 8300000, guid: 5c20bc16677313a4aace3db4d24c12eb, type: 3}
+  metal:
+  - {fileID: 8300000, guid: fff943b75c4242945969a858ce49f586, type: 3}
+  - {fileID: 8300000, guid: 56a709c1bf789164c90e5b300565e0fc, type: 3}
+  - {fileID: 8300000, guid: 428763577be412246aa5cc7fe94fe441, type: 3}
+  wood:
+  - {fileID: 8300000, guid: 3b24a3d697ec8854cb42f85919ef2fb5, type: 3}
+  - {fileID: 8300000, guid: 1f66a8d1677bec0438e8fdd108c2680b, type: 3}
+  - {fileID: 8300000, guid: e6978d6b2722380478571a55b978b72f, type: 3}
+  rock:
+  - {fileID: 8300000, guid: c8889c2bbeda6b94aa992cf9acbcacb2, type: 3}
+  - {fileID: 8300000, guid: 14a91696d68e92b489d0c273fd26c713, type: 3}
+  - {fileID: 8300000, guid: 13afaa718d421164e9a218c58eeeb116, type: 3}
+  - {fileID: 8300000, guid: 0aea61af36c4ef14db3d7a21dbb2e552, type: 3}
+  - {fileID: 8300000, guid: fbaca3c7a21c41e479da2ebd85b83933, type: 3}
+  - {fileID: 8300000, guid: 7fbcb085fba728141884cbb3dd579724, type: 3}
+  - {fileID: 8300000, guid: c69c61c53bd9d664fa341e0a57be50e2, type: 3}
+  - {fileID: 8300000, guid: 0d862b8e01e2c3f439448b11113c71bc, type: 3}
+  - {fileID: 8300000, guid: 5246008e58e70ac4a9589fb79709209a, type: 3}
+  dirt:
+  - {fileID: 8300000, guid: 0e0d0613b0a6c954a907bde526abd01d, type: 3}
+  - {fileID: 8300000, guid: d38c74ac9b055a84ab6f2fea07582705, type: 3}
+  - {fileID: 8300000, guid: 885db705250a4264195c99e7455ef8ad, type: 3}
+  other:
+  - {fileID: 8300000, guid: 0f90c87c55552db4e96821a832561dc8, type: 3}
+  - {fileID: 8300000, guid: 8d9776b34ef3d904eb1c168543c724e8, type: 3}
+  - {fileID: 8300000, guid: 10f696d2d205cfe42ad75e82de956e5a, type: 3}
+  hardHit: {fileID: 0}
+  metalHit: {fileID: 0}
+  softHit: {fileID: 0}
+  volume: 0.65
+  minimumSpeed: 0.3
+  fullStrengthSpeed: 7
+  cooldown: 0.15
+  releaseTime: 0.055
+  contactMargin: 0.012
+  vibration: 1
+  minimumVibration: 0.08
+  maximumVibration: 0.7
+  minimumDuration: 0.025
+  maximumDuration: 0.075
+  synchronizeImpacts: 1
 --- !u!114 &8947917595985141200 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1358625375042035754, guid: 76bfd958908622948bbab32c690b4404, type: 3}
