@@ -147,7 +147,7 @@ AudioListener:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 467350859}
-  m_Enabled: 1
+  m_Enabled: 0
 --- !u!20 &467350861
 Camera:
   m_ObjectHideFlags: 0
@@ -155,7 +155,7 @@ Camera:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 467350859}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_ClearFlags: 1
   m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
@@ -214,6 +214,225 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &751832540
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 6997035188353808530, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_Name
+      value: Mokra Local Player
+      objectReference: {fileID: 0}
+    - target: {fileID: 8419445955357859874, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8419445955357859874, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.5999985
+      objectReference: {fileID: 0}
+    - target: {fileID: 8419445955357859874, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -10
+      objectReference: {fileID: 0}
+    - target: {fileID: 8419445955357859874, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8419445955357859874, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8419445955357859874, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8419445955357859874, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8419445955357859874, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8419445955357859874, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8419445955357859874, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 4677793517299593318, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5842309301778879945, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 3118342217686770322, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 706083977147368362, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7788006528329266656, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6615703058598966995, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5413883901913083665, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 9210668117583811236, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7352941096601862431, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5702006812780320402, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1384144346111652605, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1115894710480465985, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2054947598742884875, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6776214520716318949, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7386803288549935628, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5603863439775253348, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8856582280773383211, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 4078018691051066260, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1286154521716997620, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1668716507104620126, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2663650453898409852, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1657673495365929571, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5095682436197894264, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1314740944987637555, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2719510716182454880, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5998435430493505592, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7955813603934298259, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7813202502802186049, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 667922934031253100, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5961300054396920201, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 4537976127738450604, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1240601583535198459, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 3735992979592096030, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1151553579432554349, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 3593793482764695229, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2249817502445998364, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 3923588822082741420, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8896785537964373552, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5005813043590983614, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7149188482540087539, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7234221952252561341, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 4465953841117623609, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8313987694262771818, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2640293909366706176, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 206364855227628519, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7059065364785798108, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 4593395434608240759, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1274587876202922582, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 750964282546530401, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6042625701698139194, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6335066235775403528, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 9005987893353731282, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 923599130430069038, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5002505898805500238, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+  m_SourcePrefab: {fileID: 100100000, guid: 954f02a32352f9a4a8ed8442f6e7e5c7, type: 3}
 --- !u!850595691 &857791939
 LightingSettings:
   m_ObjectHideFlags: 0
@@ -1461,3 +1680,4 @@ SceneRoots:
   m_Roots:
   - {fileID: 467350862}
   - {fileID: 1552639555}
+  - {fileID: 751832540}

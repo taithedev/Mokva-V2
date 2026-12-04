@@ -73194,7 +73194,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 52f43c99e04f98e478bfa432e85808f7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  player: {fileID: 859069864}
+  player: {fileID: 133259811}
   loadout: {fileID: 283116053}
   remoteRig: {fileID: 1946210673337679668, guid: bb04dd6309733274b806b5ce328125b8, type: 3}
   localFace: {fileID: 0}
