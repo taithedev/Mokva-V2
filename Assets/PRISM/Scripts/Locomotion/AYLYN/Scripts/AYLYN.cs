@@ -35,6 +35,7 @@ namespace Prism.Locomotion.AYLYN
         [Header("Contact stability")]
         [Tooltip("Set by the local XR tracking owner. Invalid tracking never drives locomotion.")]
         public bool trackingReady = true;
+        [Tooltip("Head tracking keeps gravity active when a controller temporarily disconnects.")] public bool headTrackingReady = true;
         [Range(.03f, .2f)] public float momentumWindow = .08f;
         [Min(.1f)] public float maxCorrectionSpeed = 8f;
         [Range(0, 1)] public float defaultSurfaceFriction = .95f;
@@ -80,6 +81,8 @@ namespace Prism.Locomotion.AYLYN
         float snapAngle => snapDegreesOverride>0?snapDegreesOverride:turnSpeed * 10f;
         float smoothSpeed => turnSpeed * 40f;
 
+        Mokra.MokraXRTracking trackingOwner;
+        bool XRActive => trackingOwner ? trackingOwner.VRActive : UnityEngine.XR.XRSettings.isDeviceActive;
         Rigidbody rb;
         Vector3 lastLHandPos, lastRHandPos, lastHeadPos, lastPos;
         Vector3 curVel, avgVel;
@@ -122,6 +125,7 @@ namespace Prism.Locomotion.AYLYN
                 enabled = false; return;
             }
             _instance = this;
+            trackingOwner=GetComponent<Mokra.MokraXRTracking>();
             InitializeValues();
         }
 
@@ -149,24 +153,25 @@ namespace Prism.Locomotion.AYLYN
                 overlapProbe.isTrigger = true;
                 overlapProbe.enabled = true;
             }
+            FollowBody();
             ResetLocoState();
         }
 
         public void SynchronizeTrackingState(){InitializeValues();pcYaw=transform.eulerAngles.y;if(headCollider)pcPitch=NormalizePitch(headCollider.transform.localEulerAngles.x);}
-        void Start(){if (!initialized) { Debug.LogError("Aylyn requires a Rigidbody, head sphere, body capsule, two tracked controller transforms and two separate contact followers. Run Mokra locomotion setup.", this); enabled=false; return; } SetPCActive(!UnityEngine.XR.XRSettings.isDeviceActive);}
+        void Start(){if (!initialized) { Debug.LogError("Aylyn requires a Rigidbody, head sphere, body capsule, two tracked controller transforms and two separate contact followers. Run Mokra locomotion setup.", this); enabled=false; return; } SetPCActive(!XRActive);}
         void Update()
         {
             if (!initialized) return;
             CheckSwimming();
 
-            bool desktop=!UnityEngine.XR.XRSettings.isDeviceActive;
+            bool desktop=!XRActive;
             if(desktop!=pcActive)SetPCActive(desktop);
             if(desktop){bool menu=desktopInputBlocked;Cursor.lockState=menu?CursorLockMode.None:CursorLockMode.Locked;Cursor.visible=menu;}
 
             if (pcActive) PCLocomotion();
             else if (trackingReady && focused && !paused && turnMode != TurnMode.None) Turn();
 
-            if(!UnityEngine.XR.XRSettings.isDeviceActive)CheckForButton();
+            if(!XRActive)CheckForButton();
         }
 
         void LateUpdate()
@@ -178,7 +183,7 @@ namespace Prism.Locomotion.AYLYN
                 trackingWasReady=false; return;
             }
             if (!trackingWasReady || TrackingDiscontinuity()) {
-                rb.velocity=Vector3.zero; rb.angularVelocity=Vector3.zero; ResetLocoState();
+                rb.velocity=new Vector3(0, Mathf.Min(0,rb.velocity.y), 0); rb.angularVelocity=Vector3.zero; ResetLocoState();
                 trackingWasReady=true; return;
             }
             VRLocomotion();
@@ -486,7 +491,7 @@ namespace Prism.Locomotion.AYLYN
                          Physics.CheckSphere(headCenter, .35f, swimmingLayers, QueryTriggerInteraction.Collide);
 
             if (rb && cachedGravity)
-                rb.useGravity = !isSwimming && origUseGrav && (pcActive || (trackingReady && focused && !paused));
+                rb.useGravity = !isSwimming && origUseGrav && (pcActive || (headTrackingReady && focused && !paused));
         }
 
         void SwimStroke()

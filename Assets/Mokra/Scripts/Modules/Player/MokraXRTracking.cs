@@ -15,17 +15,20 @@ namespace Mokra {
         public bool preferFloorTracking = true;
         [Range(.8f, 2.2f)] public float deviceEyeHeight = 1.6f;
         [Header("Diagnostics")]
+        [Header("Height adjustment (metres, 0 uses your physical height)")]
+        [Range(-.4f,.4f)] public float heightAdjustment;
         public bool logTrackingChanges = true;
         public bool HeadTracked { get; private set; }
         public bool LeftTracked { get; private set; }
         public bool RightTracked { get; private set; }
+        public bool VRActive => XRSettings.isDeviceActive || (input != null && input.running);
         public bool Ready => HeadTracked && LeftTracked && RightTracked && focused && !paused;
         public string Status { get; private set; } = "Waiting for XR";
         readonly List<XRInputSubsystem> inputs = new List<XRInputSubsystem>(2);
         XRInputSubsystem input;
         float nextSubsystemCheck, nextWarning, offset;
         bool focused = true, paused, originChanged;
-        bool wasReady;
+        bool wasReady;float lastHeightAdjustment;
 
         void Reset() { AssignReferences(); }
         public void AssignReferences() {
@@ -52,13 +55,14 @@ namespace Mokra {
                     if (type == "UnityEngine.SpatialTracking.TrackedPoseDriver" || type == "UnityEngine.InputSystem.XR.TrackedPoseDriver" || type == "UnityEngine.XR.Interaction.Toolkit.XRController") driver.enabled = false;
                 }
             }
-            locomotion.trackingReady = false;
+            locomotion.trackingReady = false; locomotion.headTrackingReady = false;
         }
         void Update() {
             HeadTracked = LeftTracked = RightTracked = false;
-            if (!XRSettings.isDeviceActive) { SetState("Desktop controls active"); return; }
-            if (!focused || paused) { SetState("XR suspended while unfocused"); return; }
             EnsureSubsystem();
+            if (!VRActive) { SetState("Desktop controls active"); return; }
+            if (!focused || paused) { SetState("XR suspended while unfocused"); return; }
+            if(!Mathf.Approximately(lastHeightAdjustment,heightAdjustment)){lastHeightAdjustment=heightAdjustment;originChanged=true;}
             if(input == null || !input.running) { SetState("Waiting for running XR input subsystem"); return; }
             HeadTracked = Sample(XRNode.Head, head);
             LeftTracked = Sample(XRNode.LeftHand, leftController);
@@ -73,6 +77,7 @@ namespace Mokra {
             Status = status;
             bool ready = Ready;
             locomotion.trackingReady = ready;
+            locomotion.headTrackingReady = HeadTracked && focused && !paused;
             if (ready != wasReady || originChanged) {
                 locomotion.SynchronizeTrackingState();
                 if (logTrackingChanges) Debug.Log("Mokra XR: " + status, this);
@@ -84,7 +89,7 @@ namespace Mokra {
             if (!device.isValid || (device.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) && !tracked)) return false;
             if (!device.TryGetFeatureValue(CommonUsages.devicePosition, out Vector3 p) || !device.TryGetFeatureValue(CommonUsages.deviceRotation, out Quaternion q)) return false;
             if (!ValidPose(p, q)) return false;
-            q = q.normalized; p.y += offset;
+            q = q.normalized; p.y += offset + heightAdjustment;
             target.SetPositionAndRotation(trackingSpace.TransformPoint(p), trackingSpace.rotation * q);
             return true;
         }
@@ -110,8 +115,12 @@ namespace Mokra {
             offset = (subsystem.GetTrackingOriginMode() & TrackingOriginModeFlags.Floor) != 0 ? 0 : deviceEyeHeight;
             originChanged = true;
         }
+        public bool RecenterTracking(){
+            if(input==null||!input.running)return false;
+            bool accepted=input.TryRecenter();if(accepted)originChanged=true;return accepted;
+        }
         void Detach() { if (input != null) input.trackingOriginUpdated -= OriginChanged; input = null; offset = 0; }
-        void Suspend() { HeadTracked = LeftTracked = RightTracked = false; if (locomotion) locomotion.trackingReady = false; wasReady = false; originChanged = true; }
+        void Suspend() { HeadTracked = LeftTracked = RightTracked = false; if (locomotion) {locomotion.trackingReady = false;locomotion.headTrackingReady = false;} wasReady = false; originChanged = true; }
         void OnApplicationFocus(bool value) { focused = value; if (!value) Suspend(); }
         void OnApplicationPause(bool value) { paused = value; if (value) Suspend(); }
         void OnDisable() { Detach(); Suspend(); }

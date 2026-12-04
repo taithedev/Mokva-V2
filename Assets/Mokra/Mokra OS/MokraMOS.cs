@@ -28,7 +28,7 @@ namespace Mokra {
             else if(screen==MokraOS.Screen.Staff)DrawMosStaff();
             else if(screen==MokraOS.Screen.TextEntry||screen==MokraOS.Screen.CodeEntry)DrawKeyboard();
             else DrawMosRoom();
-            DrawConfirmation();ui.ContentLayout(false);ui.Finish();
+            DrawConfirmation();ui.ContentLayout(false);if(!portable)ui.Label(new Rect(42,850,1116,35),EditingColor?"ARROWS: CHANGE VALUE / MOVE FOCUS    OPTION 1: RED    2: GREEN    3: BLUE":"ARROWS: NAVIGATE    OPTION 1 / F1: SELECT    OPTION 2 / F2: BACK    OPTION 3 / F3: HOME",17,color:MokraPanel.Muted);ui.Finish();
         }
         void DrawMosRoom(){
             ui.Label(new Rect(48,128,750,65),"ROOM",40,bold:true);
@@ -60,17 +60,8 @@ namespace Mokra {
             ui.Button(new Rect(803,620,340,48),"NEXT",()=>{mosFriendPage++;Invalidate();},enabled:(mosFriendPage+1)*4<mosFriendList.Count);
         }
         void DrawMosStaff(){
-            if(!services||!services.IsStaff)return;
-            ui.Label(new Rect(48,128,1095,65),"STAFF",40,bold:true);
-            ui.Label(new Rect(48,207,1095,70),"Staff reports apply a 24-hour ban. A reason is required.",24);
-            var peers=rooms?rooms.Participants:Array.Empty<MokraRooms.Participant>();mosStaffPage=Mathf.Clamp(mosStaffPage,0,Mathf.Max(0,(peers.Length-1)/4));
-            for(int i=0;i<4&&mosStaffPage*4+i<peers.Length;i++){
-                var peer=peers[mosStaffPage*4+i];ui.Label(new Rect(48,310+i*68,670,58),peer.name,26);
-                ui.Button(new Rect(760,310+i*68,383,55),"REPORT / BAN",()=>BeginEntry("Report reason","",140,MokraOS.Screen.Staff,reason=>AskConfirmation("BAN "+peer.name+" FOR 24 HOURS?",()=>Account.Cloud("MokraStaffReport",new JObject{["TargetPlayFabId"]=peer.id,["ExpectedName"]=peer.name,["Reason"]=reason},(data,error)=>{mosStatus=data!=null?"Staff report accepted; ban applied.":error??"Request rejected";Invalidate();}))),enabled:peer.verified&&Account&&Account.IsReady);
-            }
-            if(peers.Length==0)ui.Label(new Rect(48,320,1095,80),"No other players in this room.",26);
-            ui.Button(new Rect(48,620,340,48),"PREVIOUS",()=>{mosStaffPage--;Invalidate();},enabled:mosStaffPage>0);
-            ui.Button(new Rect(803,620,340,48),"NEXT",()=>{mosStaffPage++;Invalidate();},enabled:(mosStaffPage+1)*4<peers.Length);
+            if(!services||!services.IsStaff){ui.Label(new Rect(48,207,1095,70),"Staff access requires server verification.",24);return;}
+            ControlPage();
         }
     }
 }

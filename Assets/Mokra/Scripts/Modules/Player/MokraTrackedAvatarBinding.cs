@@ -34,7 +34,7 @@ namespace Mokra {
         void ApplyOutfit() { if (outfit && loadout) outfit.Apply(loadout.Snapshot()); }
         void Update() {
             if (!proxy || !locomotion || !proxy.head) return;
-            bool desktop = !UnityEngine.XR.XRSettings.isDeviceActive;
+            bool desktop = !(tracking ? tracking.VRActive : UnityEngine.XR.XRSettings.isDeviceActive);
             locomotion.desktopInputBlocked = MokraInput.EditingText;
             if (!modeSet || desktopConfigured != desktop) {
                 modeSet = true; desktopConfigured = desktop;
@@ -53,7 +53,7 @@ namespace Mokra {
         void LateUpdate() {
             if (!proxy || !locomotion || !proxy.head) return;
             // Desktop simulation never runs when an XR device is active, including tracking loss.
-            if (!UnityEngine.XR.XRSettings.isDeviceActive) {
+            if (!(tracking ? tracking.VRActive : UnityEngine.XR.XRSettings.isDeviceActive)) {
                 proxy.leftHand.SetPositionAndRotation(proxy.head.TransformPoint(new Vector3(-.32f, -.4f, .48f)), proxy.head.rotation);
                 proxy.rightHand.SetPositionAndRotation(proxy.head.TransformPoint(new Vector3(.32f, -.4f, .48f)), proxy.head.rotation);
             }

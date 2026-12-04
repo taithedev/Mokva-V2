@@ -8,11 +8,12 @@ using UnityEngine.XR;
 using Photon.Pun;
 #endif
 namespace Mokra {
- public sealed class MokraWallBoard:MonoBehaviour {
+ public sealed partial class MokraWallBoard:MonoBehaviour {
   public MokraServices services; public MokraPlayFab account; public MokraPlayer player; public Camera view;
   const int PageSize=5;
   const float RefreshSeconds=15, RequestTimeout=20;
   MokraPanel ui;
+  bool pending;
   bool friends,dirty=true,busy,leftHeld,rightHeld,leftTouch,rightTouch;
   int page,total,generation,failures;
   float next,nextRoster,requestStarted,lastUpdated=-1;
@@ -44,14 +45,17 @@ namespace Mokra {
   void Update(){
    ResolveReferences();
    string current=account&&account.IsReady?account.PlayFabId:"";
-   if(current!=identity){identity=current;data=new JArray();total=page=failures=0;lastUpdated=-1;status="";RequestRefresh();}
+   if(current!=identity){extraPage=extraIndex=0;identity=current;data=new JArray();total=page=failures=0;lastUpdated=-1;status="";RequestRefresh();}
+   if(extraPage>0&&Time.unscaledTime>=nextExtraRefresh){nextExtraRefresh=Time.unscaledTime+1;dirty=true;}
+   if(pending&&services){services.RefreshOSApplications();}
    if(Time.unscaledTime>=nextRoster){
+    if(pending)dirty=true;
     nextRoster=Time.unscaledTime+.5f;var lobby=Lobby();
     string signature=lobby.ToString(Newtonsoft.Json.Formatting.None);
-    if(signature!=rosterSignature){rosterSignature=signature;if(!friends){page=Mathf.Clamp(page,0,Mathf.Max(0,(lobby.Count-1)/PageSize));RequestRefresh();}}
+    if(signature!=rosterSignature){rosterSignature=signature;if(!friends&&!pending&&extraPage==0){page=Mathf.Clamp(page,0,Mathf.Max(0,(lobby.Count-1)/PageSize));RequestRefresh();}}
    }
    if(busy&&Time.unscaledTime-requestStarted>RequestTimeout){generation++;busy=false;Failure("Request timed out. Retrying...");}
-   if(Time.unscaledTime>=next&&!busy)Fetch();
+   if(extraPage==0&&!pending&&Time.unscaledTime>=next&&!busy)Fetch();
    if(dirty)Refresh();
    if(!view||ui==null)return;
    // Desktop tracking proxies also have valid transforms; XR state determines the input path.
@@ -99,8 +103,8 @@ namespace Mokra {
 #endif
    rows.Add(new JObject{["Id"]=account&&account.IsReady?account.PlayFabId:"",["Name"]=account&&account.IsReady?account.DisplayName:"Offline",["RGB"]=services?services.ColorCodes:0x999});return rows;
   }
-  void Tab(bool value){if(friends==value)return;friends=value;page=total=failures=0;data.Clear();lastUpdated=-1;status="";RequestRefresh();}
-  void ChangePage(int delta){int count=friends?total:Lobby().Count;int target=Mathf.Clamp(page+delta,0,Mathf.Max(0,(count-1)/PageSize));if(target==page)return;page=target;data.Clear();RequestRefresh();}
+  void Tab(bool value){extraPage=0;if(!pending&&friends==value){dirty=true;return;}pending=false;friends=value;page=total=failures=0;data.Clear();lastUpdated=-1;status="";RequestRefresh();}
+  void ChangePage(int delta){if(extraPage>0){extraIndex=Mathf.Clamp(extraIndex+delta,0,Mathf.Max(0,ExtraCount()-1));dirty=true;return;}int count=pending?(services?.OSApplications["State"]?["requests"] as JArray)?.Count??0:friends?total:Lobby().Count;int target=Mathf.Clamp(page+delta,0,Mathf.Max(0,(count-1)/PageSize));if(target==page)return;page=target;data.Clear();RequestRefresh();}
   static string Name(JToken value){string raw=value?.Type==JTokenType.String?(string)value:"";var clean=new string((raw??"").Where(c=>!char.IsControl(c)).Take(25).ToArray()).Trim();return clean.Length>0?clean:"Player";}
   static string Level(JToken value){if(value?.Type!=JTokenType.Integer)return "--";long level=(long)value;return level>=1&&level<=1000000?level.ToString("N0",System.Globalization.CultureInfo.InvariantCulture):"--";}
   static Color Tint(JToken value){if(value?.Type!=JTokenType.Integer)return Color.white;long code=(long)value;return code>=0&&code<=0x999&&((code>>8)&15)<=9&&((code>>4)&15)<=9&&(code&15)<=9?MokraServices.DecodeDigits((int)code):Color.white;}
@@ -108,37 +112,42 @@ namespace Mokra {
    ui.Clear();ui.Fill(new Rect(0,0,1200,900),MokraPanel.Ink);
    ui.Fill(new Rect(28,24,3,75),MokraPanel.Muted);
    ui.Label(new Rect(48,28,820,65),"M.O.S / PLAYERS",42,bold:true);
-   ui.Label(new Rect(855,42,300,40),friends?"FRIEND DIRECTORY":"ROOM DIRECTORY",18,TextAnchor.MiddleRight,color:MokraPanel.Muted);
-   ui.Button(new Rect(45,123,535,62),"LOBBY",()=>Tab(false),!friends);ui.Button(new Rect(615,123,540,62),"FRIENDS",()=>Tab(true),friends);
-   var all=friends?data:Lobby();int count=friends?total:all.Count;page=Mathf.Clamp(page,0,Mathf.Max(0,(count-1)/PageSize));
-   var rows=friends?all:new JArray(all.Skip(page*PageSize).Take(PageSize));
+   DrawPageNavigation();
+   if(extraPage>0){DrawExtraPage();ui.Finish();return;}
+   ui.Button(new Rect(45,123,350,62),"LOBBY",()=>Tab(false),!friends&&!pending);ui.Button(new Rect(425,123,350,62),"FRIENDS",()=>Tab(true),friends&&!pending);ui.Button(new Rect(805,123,350,62),"PENDING",()=>{extraPage=0;pending=true;page=0;dirty=true;if(services)services.RefreshOSApplications();},pending);
+   var requests=services?.OSApplications["State"]?["requests"] as JArray??new JArray();
+   var all=pending?requests:friends?data:Lobby();int count=pending?requests.Count:friends?total:all.Count;page=Mathf.Clamp(page,0,Mathf.Max(0,(count-1)/PageSize));
+   var rows=friends&&!pending?all:new JArray(all.Skip(page*PageSize).Take(PageSize));
    ui.Label(new Rect(45,209,820,34),(friends?"FRIENDS":"IN ROOM")+" / "+count,19,color:MokraPanel.Muted);
    ui.Label(new Rect(135,245,730,34),"USERNAME",21,color:MokraPanel.Muted);
    ui.Label(new Rect(945,245,195,34),"LEVEL",21,TextAnchor.MiddleRight,color:MokraPanel.Muted);
    ui.Fill(new Rect(45,283,1110,1),MokraPanel.Muted*.3f);
    for(int i=0;i<rows.Count&&i<PageSize;i++){
     var row=rows[i];string id=(string)row["Id"];
+    if(pending){float py=300+i*78;string invite=(string)row["id"];ui.Label(new Rect(60,py,610,58),Name(row["name"]),25);ui.Button(new Rect(700,py,210,58),"ACCEPT",()=>services.OSApplicationAction("friend.reply",new JObject{["InviteId"]=invite,["Accept"]=true}),enabled:services&&services.OSAvailable&&!services.Busy);ui.Button(new Rect(930,py,210,58),"DECLINE",()=>services.OSApplicationAction("friend.reply",new JObject{["InviteId"]=invite,["Accept"]=false}),enabled:services&&services.OSAvailable&&!services.Busy);continue;}
     var verified=data.FirstOrDefault(r=>(string)r["Id"]==id);
     bool own=account&&account.IsReady&&id==account.PlayFabId;
     float y=300+i*78;
     ui.Fill(new Rect(45,y,1110,68),i%2==0?new Color(.075f,.08f,.09f):new Color(.055f,.06f,.07f));
     if(own)ui.Fill(new Rect(45,y,3,68),MokraPanel.Paper);
     ui.Fill(new Rect(68,y+18,32,32),Tint(row["RGB"]??verified?["RGB"]));
-    ui.Label(new Rect(135,y+3,640,34),Name(verified?["Name"]??row["Name"]),28);
+    ui.Label(new Rect(135,y+3,570,34),Name(verified?["Name"]??row["Name"]),28);
     string connection=own?"YOU":"PLAYER";
 #if PHOTON_UNITY_NETWORKING
     if(PhotonNetwork.InRoom){var peer=PhotonNetwork.PlayerList.FirstOrDefault(p=>p.UserId==id);if(peer!=null){if(peer.IsMasterClient)connection+=" / HOST";int ping=peer.IsLocal?PhotonNetwork.GetPing():peer.CustomProperties["mokra-ping"] is int value?Mathf.Clamp(value,0,999):0;if(ping>0)connection+=" / "+ping+" MS";}}
 #endif
     ui.Label(new Rect(135,y+37,640,26),connection,17,color:MokraPanel.Muted);
+    if(!own&&ValidId(id)){string reportId=id,reportName=Name(verified?["Name"]??row["Name"]);ui.Button(new Rect(720,y+5,180,58),"REPORT",()=>{var terminal=FindObjectsOfType<MokraWardrobe>().FirstOrDefault(s=>!s.portable&&s.player==player);if(terminal)terminal.OpenPlayerReport(reportId,reportName);else{status="Use Player Safety at the full M.O.S terminal.";dirty=true;}},enabled:services&&services.Verified&&services.ControlVersion>=6&&!services.Busy);}
     if(own)ui.Label(new Rect(795,y+5,95,58),"YOU",19,TextAnchor.MiddleRight,color:MokraPanel.Muted);
     ui.Label(new Rect(930,y+5,210,58),Level(verified?["Level"]??row["Level"]),31,TextAnchor.MiddleRight);
    }
-   if(rows.Count==0)ui.Label(new Rect(65,320,1070,150),busy?"LOADING PLAYERS...":friends?(lastUpdated<0?"Sign in to load your friends.":"No friends yet. Add a friend at M.O.S."):"No players in this lobby.",27,TextAnchor.MiddleCenter,color:MokraPanel.Muted);
+   if(pending)ui.Label(new Rect(45,209,820,34),services&&services.OSAvailable?"PENDING FRIEND REQUESTS / "+requests.Count:"PENDING / Online service unavailable",19,color:MokraPanel.Muted);
+   if(rows.Count==0)ui.Label(new Rect(65,320,1070,150),pending?"No pending friend requests.":busy?"LOADING PLAYERS...":friends?(lastUpdated<0?"Sign in to load your friends.":"No friends yet. Add a friend at M.O.S."):"No players in this lobby.",27,TextAnchor.MiddleCenter,color:MokraPanel.Muted);
    ui.Button(new Rect(45,723,310,58),"PREVIOUS",()=>ChangePage(-1),enabled:page>0);
    ui.Label(new Rect(390,723,420,58),"PAGE "+(page+1)+" / "+Mathf.Max(1,(count+4)/PageSize),23,TextAnchor.MiddleCenter);
    ui.Button(new Rect(845,723,310,58),"NEXT",()=>ChangePage(1),enabled:(page+1)*PageSize<count);
    ui.Fill(new Rect(45,805,1110,1),MokraPanel.Muted*.3f);
-   string feedback=busy?"UPDATING...":status.Length>0?status:lastUpdated>=0?"LIVE / Server levels / Auto refresh 15s":"LEVELS / Waiting for account";
+   string feedback=services&&services.Busy?"PENDING / Waiting for server...":busy?"UPDATING...":status.Length>0?status:lastUpdated>=0?"LIVE / Server levels / Auto refresh 15s":"LEVELS / Waiting for account";
    ui.Label(new Rect(45,821,850,48),feedback,19,color:MokraPanel.Muted);
    ui.Button(new Rect(925,821,230,48),busy?"LOADING":"REFRESH",RequestRefresh,enabled:!busy);
    ui.Finish();

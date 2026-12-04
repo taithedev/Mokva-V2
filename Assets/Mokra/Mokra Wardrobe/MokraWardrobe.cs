@@ -211,7 +211,7 @@ namespace Mokra {
             screen == MokraOS.Screen.CodeEntry ? MokraOS.Screen.Rooms : MokraOS.Screen.Home);
 
         void Update() {
-            TickMosFriends();
+            TickMosFriends();TickPlayerReport();
             if (ui == null) return;
             RecordRoomHistory();
             transitionAlpha=1;if(transition)transition.alpha=transitionAlpha*Mathf.Clamp(PlayerPrefs.GetFloat("Mokra.OS.Brightness",1),.4f,1);
@@ -302,13 +302,22 @@ namespace Mokra {
 
         float nextCursor,scrollOffset;
         public void PhysicalCommand(string command){
-            if(command.StartsWith("OPTION")){colorChannel=Mathf.Clamp(command[command.Length-1]-'1',0,2);if(EditingColor)Invalidate();return;}
-            if(command=="UP"||command=="DOWN"){ui?.MoveFocus(command=="UP"?-1:1);return;}
-            if(command=="LEFT"||command=="RIGHT"){if(EditingColor){int n=colorChannel==0?draftR:colorChannel==1?draftG:draftB;ColorDigit((n+(command=="LEFT"?9:1))%10);}else ui?.MoveFocus(command=="LEFT"?-1:1);}
+            if(command=="OPTION1"||command=="OPTION2"||command=="OPTION3"){
+                if(EditingColor){colorChannel=command[command.Length-1]-'1';Invalidate();return;}
+                if(command=="OPTION1")PhysicalEnter();else if(command=="OPTION2")PhysicalEscape();else OpenScreen(MokraOS.Screen.Home);
+                return;
+            }
+            if(command=="UP"||command=="DOWN"){ui?.MoveDirectional(command=="UP"?Vector2.down:Vector2.up);return;}
+            if(command=="LEFT"||command=="RIGHT"){
+                if(EditingColor){int n=colorChannel==0?draftR:colorChannel==1?draftG:draftB;ColorDigit((n+(command=="LEFT"?9:1))%10);}
+                else ui?.MoveDirectional(command=="LEFT"?Vector2.left:Vector2.right);
+            }
         }
         void ReadNavigation(){
-            if(XRSettings.isDeviceActive)return;
-            var keys=Keyboard.current;if(keys==null||screen==MokraOS.Screen.TextEntry||screen==MokraOS.Screen.NameEntry||screen==MokraOS.Screen.CodeEntry)return;
+            if(portable&&XRSettings.isDeviceActive)return;
+            var keys=Keyboard.current;if(keys==null)return;
+            if(keys.f1Key.wasPressedThisFrame)PhysicalCommand("OPTION1");if(keys.f2Key.wasPressedThisFrame)PhysicalCommand("OPTION2");if(keys.f3Key.wasPressedThisFrame)PhysicalCommand("OPTION3");
+            if(screen==MokraOS.Screen.TextEntry||screen==MokraOS.Screen.NameEntry||screen==MokraOS.Screen.CodeEntry)return;
             if(keys.upArrowKey.wasPressedThisFrame)PhysicalCommand("UP");if(keys.downArrowKey.wasPressedThisFrame)PhysicalCommand("DOWN");
             if(keys.leftArrowKey.wasPressedThisFrame)PhysicalCommand("LEFT");if(keys.rightArrowKey.wasPressedThisFrame)PhysicalCommand("RIGHT");
             if(!EditingColor&&keys.enterKey.wasPressedThisFrame)PhysicalEnter();
@@ -408,7 +417,7 @@ namespace Mokra {
         }
 
         void ReadKeyboard() {
-            if (editingTerminal != this || (player && player.TrackingReady)) return;
+            if (editingTerminal != this || !canvas || !canvas.enabled || (portable && XRSettings.isDeviceActive)) return;
             if (keyboard != Keyboard.current) {
                 if (keyboard != null) keyboard.onTextInput -= Typed;
                 keyboard = Keyboard.current;
@@ -420,7 +429,7 @@ namespace Mokra {
             if (!portable && keyboard.escapeKey.wasPressedThisFrame) GoBack();
         }
 
-        void Typed(char ch) {if(EditingColor){if(ch>='0'&&ch<='9')ColorDigit(ch-'0');return;}
+        void Typed(char ch) {if(editingTerminal!=this||!canvas||!canvas.enabled||(portable&&XRSettings.isDeviceActive))return;if(EditingColor){if(ch>='0'&&ch<='9')ColorDigit(ch-'0');return;}
             if (editingTerminal == this && canvas.enabled) AddCharacter(ch);
         }
 

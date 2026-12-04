@@ -9,12 +9,21 @@ namespace Mokra {
         public MokraWardrobe screen;public Key[] keys=Array.Empty<Key>();public AudioSource sound;
         [Range(.04f,.5f)]public float cooldown=.12f;public float travel=.006f;
         [Range(0,.02f)]public float contactInset;public bool haptics=true;public float releaseSpeed=.12f;bool shift,caps;
+        MokraLocalFinger[] trackedFingers;float nextFingerScan;
         readonly Dictionary<Collider,int> held=new Dictionary<Collider,int>();float[] next,depth,pulse;Vector3[] rest;
         #region Interaction
         void Awake(){Initialize();}
         void Initialize(){next=new float[keys.Length];depth=new float[keys.Length];pulse=new float[keys.Length];rest=new Vector3[keys.Length];for(int i=0;i<keys.Length;i++)if(keys[i].collider)rest[i]=keys[i].collider.transform.localPosition;}
         void Update(){
             if(!screen)return;
+            if(UnityEngine.XR.XRSettings.isDeviceActive && screen.player && screen.player.TrackingReady){
+                if(trackedFingers==null||Time.unscaledTime>=nextFingerScan){trackedFingers=FindObjectsOfType<MokraLocalFinger>();nextFingerScan=Time.unscaledTime+2;}
+                foreach(var finger in trackedFingers){if(!finger)continue;var collider=finger.GetComponent<Collider>();if(!MokraLocalFinger.Accept(collider,out _)||finger.owner.proxy!=screen.player)continue;
+                    int target=-1;for(int key=0;key<keys.Length;key++)if(keys[key].collider&&keys[key].collider.enabled&&keys[key].collider.bounds.Intersects(collider.bounds)){target=key;break;}
+                    if(held.TryGetValue(collider,out int old)&&old!=target)Exit(collider);
+                    if(target>=0)Enter(target,collider);
+                }
+            }
             if(held.Count>0)foreach(var finger in held.Keys.Where(f=>!MokraLocalFinger.Accept(f,out _)).ToArray())Exit(finger);
             for(int i=0;i<keys.Length;i++)if(keys[i].collider){depth[i]=Mathf.MoveTowards(depth[i],held.ContainsValue(i)||Time.unscaledTime<pulse[i]?travel:0,Time.unscaledDeltaTime*Mathf.Max(.01f,releaseSpeed));keys[i].collider.transform.localPosition=rest[i]-Vector3.up*depth[i];}
             if(!UnityEngine.XR.XRSettings.isDeviceActive&&Mouse.current!=null&&Mouse.current.leftButton.wasPressedThisFrame&&screen.viewCamera){var ray=screen.viewCamera.ScreenPointToRay(Mouse.current.position.ReadValue());if(Physics.Raycast(ray,out var hit,screen.reach,~(1<<2),QueryTriggerInteraction.Collide))for(int i=0;i<keys.Length;i++)if(hit.collider==keys[i].collider){Press(i);break;}}

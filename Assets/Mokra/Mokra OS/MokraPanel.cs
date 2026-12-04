@@ -20,6 +20,15 @@ namespace Mokra {
         float scrollOffset;public void ScrollOffset(float value)=>scrollOffset=value;
         public void ResetFocus(){focused=-1;}
         public void MoveFocus(int delta){if(targets.Count==0)return;focused=(focused+delta+targets.Count)%targets.Count;Hover(focused);}
+        public void MoveDirectional(Vector2 direction){
+            if(targets.Count==0)return;
+            if(focused<0||focused>=targets.Count){focused=0;Hover(focused);return;}
+            var current=targets[focused];
+            if(Mathf.Abs(direction.x)>.5f&&current.slide!=null){samples[focused]=Mathf.Clamp01(samples[focused]+Mathf.Sign(direction.x)/15f);current.slide(samples[focused]);Hover(focused);return;}
+            int best=-1;float score=float.MaxValue;
+            for(int i=0;i<targets.Count;i++){if(i==focused)continue;Vector2 delta=targets[i].area.center-current.area.center;float along=Vector2.Dot(delta,direction);if(along<=1)continue;float across=Mathf.Abs(delta.x*direction.y-delta.y*direction.x);float cost=along+across*3+across*across/Mathf.Max(1,along);if(cost<score){score=cost;best=i;}}
+            if(best>=0)focused=best;Hover(focused);
+        }
         public void ActivateFocus(){if(focused<0&&targets.Count>0)focused=0;Press(focused);}
         static readonly Color Surface = new Color(.10f,.10f,.11f);
 
@@ -55,6 +64,7 @@ namespace Mokra {
             for (int i = usedFills; i < fills.Count; i++) fills[i].gameObject.SetActive(false);
             for (int i = usedPictures; i < pictures.Count; i++) pictures[i].gameObject.SetActive(false);
             for (int i = usedLabels; i < labels.Count; i++) labels[i].gameObject.SetActive(false);
+            if(focused>=targets.Count)focused=-1;
             for(int i=0;i<usedLabels;i++)labels[i].SetAllDirty();
         }
 
@@ -159,7 +169,7 @@ namespace Mokra {
         }
 
         public void Hover(int index) {
-            hovered = index;Animate();
+            hovered = index>=0?index:focused;Animate();
         }
 
         public bool Press(int index) {
