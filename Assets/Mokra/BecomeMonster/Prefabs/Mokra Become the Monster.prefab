@@ -1,0 +1,396 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &974772138654053516
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1315555534227094587}
+  - component: {fileID: 9107761178418468765}
+  - component: {fileID: 8552986059951186696}
+  m_Layer: 0
+  m_Name: Mokra Become the Monster
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1315555534227094587
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974772138654053516}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1503315472254759557}
+  - {fileID: 801492893291358030}
+  - {fileID: 3117989747944564080}
+  - {fileID: 2649683959964331635}
+  - {fileID: 1555762437089391840}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &9107761178418468765
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974772138654053516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5d9a8778b7a55c4694087baa1b6b13a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  catalog: {fileID: 11400000, guid: dc37f8f88d2ce124fbee160eb713e6f6, type: 2}
+  player: {fileID: 0}
+  rooms: {fileID: 0}
+  services: {fileID: 0}
+  account: {fileID: 0}
+  lobbySpawn: {fileID: 1503315472254759557}
+  mapOrigin: {x: 500, y: 0, z: 500}
+  minimumPlayers: 2
+  roundSeconds: 120
+  voteSeconds: 25
+  hideSeconds: 10
+  tagDistance: 1.2
+  tagObstruction:
+    serializedVersion: 2
+    m_Bits: 1
+  offlinePreview: 1
+  monsterEffect: {fileID: 7498657571460690692, guid: 41f3d51e050da674e8d58c6da2cbd8a0, type: 3}
+  localMonsterChanged:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &8552986059951186696
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974772138654053516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 39fc4838b1876074bb13b3ea427c83e0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  game: {fileID: 9107761178418468765}
+--- !u!1 &6077465333750718125
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1503315472254759557}
+  m_Layer: 0
+  m_Name: Lobby return / place on safe ground
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1503315472254759557
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6077465333750718125}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -1.6, z: -3}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1315555534227094587}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &5052113649161370905
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1315555534227094587}
+    m_Modifications:
+    - target: {fileID: 2194566079713611877, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: game
+      value: 
+      objectReference: {fileID: 9107761178418468765}
+    - target: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 3.95
+      objectReference: {fileID: 0}
+    - target: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8161401611947757906, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+      propertyPath: m_Name
+      value: Mokra Monster Staff Panel
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+--- !u!4 &1555762437089391840 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4616006862752588917, guid: eea495c11cecb5442902f1616b58750b, type: 3}
+  m_PrefabInstance: {fileID: 5052113649161370905}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &6167807754581430421
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1315555534227094587}
+    m_Modifications:
+    - target: {fileID: 4170364595426245090, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: game
+      value: 
+      objectReference: {fileID: 9107761178418468765}
+    - target: {fileID: 5293027181817244317, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_Name
+      value: Mokra Monster Round Clock
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.74
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 2.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+--- !u!4 &801492893291358030 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6811428300160268251, guid: 9483fcae9e223354c8eaa338a1e1a75c, type: 3}
+  m_PrefabInstance: {fileID: 6167807754581430421}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &7097017508892929030
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1315555534227094587}
+    m_Modifications:
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.78
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.84
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -3.55
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5565875951942333757, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: game
+      value: 
+      objectReference: {fileID: 9107761178418468765}
+    - target: {fileID: 8649566181800816714, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+      propertyPath: m_Name
+      value: Mokra Monster Chance
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+--- !u!4 &2649683959964331635 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5095887125836137077, guid: c945c35068f1b7c44818568c2ad7bce9, type: 3}
+  m_PrefabInstance: {fileID: 7097017508892929030}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &8777200041590088163
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1315555534227094587}
+    m_Modifications:
+    - target: {fileID: 3562748645070316290, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: game
+      value: 
+      objectReference: {fileID: 9107761178418468765}
+    - target: {fileID: 5487606922677663342, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_Name
+      value: Mokra Monster Map Voting
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+--- !u!4 &3117989747944564080 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5948045407703450771, guid: 9dd5364cb76f8564dbc9d500fe81677c, type: 3}
+  m_PrefabInstance: {fileID: 8777200041590088163}
+  m_PrefabAsset: {fileID: 0}

@@ -8998,7 +8998,7 @@ SkinnedMeshRenderer:
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
-  m_LightProbeUsage: 1
+  m_LightProbeUsage: 4
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 3
   m_RayTraceProcedural: 0
@@ -11692,6 +11692,7 @@ GameObject:
   - component: {fileID: 8065315556117682004}
   - component: {fileID: 7182598846392712434}
   - component: {fileID: 197083869449183368}
+  - component: {fileID: 8391393622217706026}
   m_Layer: 0
   m_Name: Mokra Local Visual
   m_TagString: Untagged
@@ -11974,6 +11975,19 @@ MonoBehaviour:
   - {r: 0.4, g: 0.3, b: 0.2, a: 1}
   followLocalPreferences: 1
   services: {fileID: 6401850317068964256}
+--- !u!114 &8391393622217706026
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3279710046879774896}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d97ce03aa7e89fe4ba61b69b32e50883, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  minimumAmbient: 0.2
 --- !u!1 &3286140282969098472
 GameObject:
   m_ObjectHideFlags: 0
@@ -23926,6 +23940,7 @@ MonoBehaviour:
   remoteRig: {fileID: 1946210673337679668, guid: bb04dd6309733274b806b5ce328125b8, type: 3}
   localFace: {fileID: 8065315556117682004}
   services: {fileID: 6401850317068964256}
+  matchmakingMode: Explore
 --- !u!114 &6401850317068964256
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -31116,6 +31131,7 @@ GameObject:
   - component: {fileID: 1965739904596704514}
   - component: {fileID: 4638365614800598235}
   - component: {fileID: 4486181442790901607}
+  - component: {fileID: 4053495232036547810}
   m_Layer: 0
   m_Name: MokraV2_Playerblendshapes
   m_TagString: Untagged
@@ -31207,6 +31223,19 @@ MonoBehaviour:
   - {r: 0.4, g: 0.3, b: 0.2, a: 1}
   followLocalPreferences: 0
   services: {fileID: 0}
+--- !u!114 &4053495232036547810
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8998281532902322562}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d97ce03aa7e89fe4ba61b69b32e50883, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  minimumAmbient: 0.2
 --- !u!1 &9003142350974475615
 GameObject:
   m_ObjectHideFlags: 0

@@ -17,7 +17,7 @@ namespace Mokra {
    var b=new StringBuilder();var roots=SceneManager.GetActiveScene().GetRootGameObjects();
    void Require(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
    foreach(var body in roots.SelectMany(r=>r.GetComponentsInChildren<SkinnedMeshRenderer>(true)).Where(r=>r.name=="Mokra_Body")) {
-    Require(body.lightProbeUsage==LightProbeUsage.BlendProbes&&body.probeAnchor,"Invalid probe settings");
+    Require((body.lightProbeUsage==LightProbeUsage.BlendProbes||body.lightProbeUsage==LightProbeUsage.CustomProvided&&body.GetComponentInParent<MokraAvatarLighting>())&&body.probeAnchor,"Invalid probe settings");
     var m=body.sharedMesh;Require(m&&m.normals.Length==m.vertexCount&&m.tangents.Length==m.vertexCount,"Missing normals/tangents");
     Require(m.normals.All(n=>n.sqrMagnitude>.5f&&n.sqrMagnitude<1.5f),"Invalid normals");
     Require(body.bones.All(t=>t)&&body.bones.Length==m.bindposes.Length,"Missing skin bone");
@@ -47,7 +47,7 @@ namespace Mokra {
     peer.CustomProperties.Remove("mokra-rgb9");peer.CustomProperties["mokra-color"]=0xf08;method.Invoke(rooms,new object[]{peer});
     var tint=remote.avatar.GetComponent<MokraAvatarColor>();foreach(var binding in tint.bindings){var block=new MaterialPropertyBlock();binding.renderer.GetPropertyBlock(block,binding.materialSlot);Require(Vector4.Distance(block.GetColor(binding.shaderProperty),MokraServices.DecodeColor(0xf08))<.0001f,"Legacy color fallback failed");}
     b.AppendLine("PASS all 1000 OS RGB combinations through Photon remote update handler, repeated cached-outfit updates, decimal-only updates and legacy fallback (offline simulation).");
-    var rb=remote.avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true);Require(rb.All(r=>r.probeAnchor&&r.lightProbeUsage==LightProbeUsage.BlendProbes),"Remote prefab lost probe anchors");
+    var rb=remote.avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true);Require(rb.All(r=>r.probeAnchor&&(r.lightProbeUsage==LightProbeUsage.BlendProbes||r.lightProbeUsage==LightProbeUsage.CustomProvided&&r.GetComponentInParent<MokraAvatarLighting>())),"Remote prefab lost probe anchors");
    } finally {if(remote)UnityEngine.Object.DestroyImmediate(remote.gameObject);UnityEngine.Object.DestroyImmediate(host);}
    var coverage=roots.FirstOrDefault(r=>r.name=="Mokra Map Probe Coverage");Require(coverage,"Generated probes missing");
    var groups=coverage.GetComponentsInChildren<LightProbeGroup>();var points=groups.SelectMany(g=>g.probePositions.Select(p=>g.transform.TransformPoint(p))).ToArray();

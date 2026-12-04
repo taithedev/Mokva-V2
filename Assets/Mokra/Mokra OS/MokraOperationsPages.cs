@@ -23,6 +23,7 @@ namespace Mokra {
         string roomLabel = "", playMode = "Explore", target = "", reason = "", roomFilter = "", value = "";
 
         bool privateRoom = true, grant = true, permanent;
+        bool roomModeInitialized;
 
         string resolvedName="";
         int staffPage, safetyPage,serverPage;
@@ -106,6 +107,7 @@ namespace Mokra {
 
 
         void RoomSetupPage() {
+            if(!roomModeInitialized&&rooms){playMode=rooms.matchmakingMode;roomModeInitialized=true;}
 
             Title("Create room", "Choose the name, visibility and activity.");
 
@@ -123,7 +125,7 @@ namespace Mokra {
 
             ui.Button(new Rect(620,340,529,71), "MODE  /  " + playMode.ToUpperInvariant(), () => {
 
-                playMode = playMode == "Explore" ? "Scrap" : playMode == "Scrap" ? "Survival" : "Explore"; Invalidate();
+                playMode = playMode == "Explore" ? "Scrap" : playMode == "Scrap" ? "Survival" : playMode == "Survival" ? "BecomeMonster" : "Explore"; Invalidate();
 
             });
 

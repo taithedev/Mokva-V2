@@ -17,6 +17,8 @@ namespace Mokra {
         public MokraRemoteRig remoteRig;
         public MokraFacialAnimation localFace;
         public MokraServices services;
+        [Tooltip("Default public matchmaking queue for this scene.")]
+        public string matchmakingMode = "Explore";
         public event Action Changed;
         static readonly Regex Code = new Regex("^[A-Z0-9]{3,12}$");
         public const byte Capacity = 10;
@@ -80,7 +82,7 @@ namespace Mokra {
 
         public void QuickJoin() => Request(Operation.QuickJoin, "");
         public void Join(string code) => Request(Operation.Join, code);
-        public void Create(string code) => Create(code, "", true, "Explore");
+        public void Create(string code) => Create(code, "", true, matchmakingMode);
         public void ConnectForStatus() => Request(Operation.Connect, "");
 
         public void Create(string code, string name, bool privateRoom, string mode) {
@@ -88,7 +90,7 @@ namespace Mokra {
             if (name.Length > 24) return;
             requestedName = name;
             requestedPrivate = privateRoom;
-            requestedMode = mode == "Scrap" || mode == "Survival" ? mode : "Explore";
+            requestedMode = mode == "Scrap" || mode == "Survival" || mode == "BecomeMonster" ? mode : "Explore";
             Request(Operation.Create, code);
         }
 

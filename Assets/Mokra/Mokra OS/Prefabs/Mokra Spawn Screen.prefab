@@ -19951,6 +19951,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
       insertIndex: -1
       addedObject: {fileID: 971626835518365370}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3779578723796914012}
   m_SourcePrefab: {fileID: 100100000, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
 --- !u!23 &758439234160455373 stripped
 MeshRenderer:
@@ -20026,6 +20029,19 @@ MonoBehaviour:
   - {r: 0.4, g: 0.3, b: 0.2, a: 1}
   followLocalPreferences: 0
   services: {fileID: 0}
+--- !u!114 &3779578723796914012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4178100152408256918}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d97ce03aa7e89fe4ba61b69b32e50883, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  minimumAmbient: 0.2
 --- !u!23 &5232169580426787306 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 9054091919301342509, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}

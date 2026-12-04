@@ -47,7 +47,7 @@ namespace Mokra {
         bool ready;
 
         #region Binding
-        void Awake() { Bind(); }
+        void Awake() { Bind(); MokraAvatarLighting.Ensure(gameObject); }
         public void Bind() {
             if (!headBone) headBone = Find("Head");
             if (!eyeL) eyeL = Find("Eye.L"); if (!eyeR) eyeR = Find("Eye.R");

@@ -387,6 +387,10 @@ PrefabInstance:
       propertyPath: m_ProbeAnchor
       value: 
       objectReference: {fileID: 4616072320143364615}
+    - target: {fileID: -4721736303769745803, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
+      propertyPath: m_LightProbeUsage
+      value: 4
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
       propertyPath: m_Name
       value: MokraV2_Playerblendshapes
@@ -425,6 +429,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7247444474581922245}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4780684734126913296}
   m_SourcePrefab: {fileID: 100100000, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
 --- !u!23 &28891073016709100 stripped
 MeshRenderer:
@@ -650,6 +657,19 @@ MonoBehaviour:
   - {r: 0.4, g: 0.3, b: 0.2, a: 1}
   followLocalPreferences: 0
   services: {fileID: 0}
+--- !u!114 &4780684734126913296
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3682739170930974903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d97ce03aa7e89fe4ba61b69b32e50883, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  minimumAmbient: 0.2
 --- !u!4 &4057856990858295821 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}

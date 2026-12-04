@@ -113,7 +113,7 @@ namespace Mokra {
             if(pending==Operation.Browse){if(PhotonNetwork.InLobby){pending=Operation.None;Busy=false;Changed?.Invoke();}else if(!PhotonNetwork.JoinLobby())Fail("Could not join server browser");return;}
             if (pending == Operation.Connect) { SetStats(); Fail(IdleStatus()); return; }
             bool sent = pending == Operation.QuickJoin
-                ? PhotonNetwork.JoinRandomRoom(new Hashtable { ["facility"] = 2, ["mode"] = "Explore" }, Capacity)
+                ? PhotonNetwork.JoinRandomRoom(new Hashtable { ["facility"] = 2, ["mode"] = matchmakingMode }, Capacity)
                 : pending == Operation.Exact ? PhotonNetwork.JoinRoom(requestedCode)
                 : pending == Operation.Join ? PhotonNetwork.JoinRoom(RoomPrefix + requestedCode)
                 : PhotonNetwork.CreateRoom(RoomPrefix + requestedCode, BuildOptions(false));
@@ -124,6 +124,7 @@ namespace Mokra {
         public override void OnJoinedLobby(){pending=Operation.None;Busy=false;Report("Select a server or create a room");}
         public override void OnRoomListUpdate(List<RoomInfo> updates){
             foreach(var room in updates){
+                if(matchmakingMode=="BecomeMonster"&&(room.CustomProperties["mode"] as string)!="BecomeMonster"){serverList.Remove(room.Name);continue;}
                 if(room.RemovedFromList||!room.IsOpen||!room.IsVisible||!(room.CustomProperties["facility"] is int facility)||facility!=2){serverList.Remove(room.Name);continue;}
                 serverList[room.Name]=new ServerListing{id=room.Name,name=room.CustomProperties["name"] as string??"Facility room",mode=room.CustomProperties["mode"] as string??"Explore",players=room.PlayerCount,capacity=room.MaxPlayers};
             }
@@ -135,8 +136,8 @@ namespace Mokra {
                 PlayerTtl = 30000, EmptyRoomTtl = 10000, CleanupCacheOnLeave = true, PublishUserId = true,
                 CustomRoomProperties = new Hashtable {
                     ["facility"] = 2,
-                    ["name"] = quick ? "Open expedition" : string.IsNullOrWhiteSpace(requestedName) ? "Facility room" : requestedName,
-                    ["mode"] = quick ? "Explore" : requestedMode ?? "Explore",
+                    ["name"] = quick ? (matchmakingMode == "BecomeMonster" ? "Become the Monster" : "Open expedition") : string.IsNullOrWhiteSpace(requestedName) ? "Facility room" : requestedName,
+                    ["mode"] = quick ? matchmakingMode : requestedMode ?? matchmakingMode,
                     ["private"] = !quick && requestedPrivate
                 },
                 CustomRoomPropertiesForLobby = new[] { "facility", "name", "mode" }
@@ -145,6 +146,9 @@ namespace Mokra {
 
         public override void OnJoinedRoom() {
             reconnecting = false;
+            if(matchmakingMode=="BecomeMonster"&&(PhotonNetwork.CurrentRoom.CustomProperties["mode"] as string)!="BecomeMonster"){
+                pending=Operation.None;Busy=true;PhotonNetwork.LeaveRoom(false);Report("Choose a Become the Monster server for this scene.");return;
+            }
             PlayFabNetworkAuthenticated=connectionMode==MokraPhotonAuthentication.PlayFabCustom;
             pending = Operation.None;
             Busy = false;

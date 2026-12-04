@@ -9,7 +9,8 @@ namespace Mokra {
         static readonly List<MokraRemoteRig> active = new List<MokraRemoteRig>();
         public static IReadOnlyList<MokraRemoteRig> Active => active;
         public bool AllowGrabbing { get; set; } = true;
-        public bool CanBeGrabbed => isActiveAndEnabled && AllowGrabbing && received && historyNewest>=0 && Time.unscaledTime-historyTimes[historyNewest]<=3;
+        public bool HasFreshPose => isActiveAndEnabled && received && historyNewest>=0 && Time.unscaledTime-historyTimes[historyNewest]<=3;
+        public bool CanBeGrabbed => AllowGrabbing && HasFreshPose;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetActive() => active.Clear();
         void OnEnable() { if (!active.Contains(this)) active.Add(this); }
         void OnDisable() => active.Remove(this);

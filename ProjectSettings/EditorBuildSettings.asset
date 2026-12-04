@@ -8,6 +8,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Mokra/Generated/Main.unity
     guid: e02e390736fd3498aa9241ac293828fb
+  - enabled: 1
+    path: Assets/Mokra/Maps/BecomeThemonster.unity
+    guid: 5121725dbc0ef204f958bc6466ff1665
   m_configObjects:
     Unity.XR.Oculus.Settings: {fileID: 11400000, guid: 5713710dd9426ba459eaa1a9530ad0c6, type: 2}
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 4a2e87dde2a1d0047b512dd7aec31f02, type: 2}
