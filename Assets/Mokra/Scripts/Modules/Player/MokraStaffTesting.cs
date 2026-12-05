@@ -6,18 +6,22 @@ namespace Mokra {
     [DefaultExecutionOrder(1200)]
     public sealed class MokraStaffTesting : MonoBehaviour {
         public MokraServices services;public Prism.Locomotion.AYLYN.AYLYN locomotion;public MokraPlayer player;
+        public GorillaLocomotion.Player gorilla;
+        bool HasSolver=>gorilla||locomotion;
+        float SpeedLimit{get=>gorilla?gorilla.maxJumpSpeed:locomotion.maxJumpSpeed;set{if(gorilla)gorilla.maxJumpSpeed=value;else locomotion.maxJumpSpeed=value;}}
+        float Jump{get=>gorilla?gorilla.jumpMultiplier:locomotion.jumpMultiplier;set{if(gorilla)gorilla.jumpMultiplier=value;else locomotion.jumpMultiplier=value;}}
         Rigidbody body;bool modified,gravity;float speedLimit,jumpMultiplier;
         #region Verified Testing Lease
-        void Awake(){body=locomotion?locomotion.GetComponent<Rigidbody>():null;}
+        void Awake(){if(!gorilla)gorilla=GetComponent<GorillaLocomotion.Player>();body=HasSolver?GetComponent<Rigidbody>():null;}
         void OnDisable()=>Restore();
-        void Restore(){if(!modified||!locomotion||!body)return;body.useGravity=gravity;locomotion.maxJumpSpeed=speedLimit;locomotion.jumpMultiplier=jumpMultiplier;modified=false;}
+        void Restore(){if(!modified||!HasSolver||!body)return;body.useGravity=gravity;SpeedLimit=speedLimit;Jump=jumpMultiplier;modified=false;}
         void FixedUpdate(){
-            if(!locomotion||!body||!player||!player.head){Restore();return;}
+            if(!HasSolver||!body||!player||!player.head){Restore();return;}
             var lease=services?services.ControlState["lease"]:null;
             bool allowed=services&&services.isActiveAndEnabled&&services.CanPlay&&services.Permission("TestingPowers")&&services.rooms&&services.rooms.InRoom&&services.rooms.PlayFabNetworkAuthenticated&&(bool?)services.ControlState["testingAccess"]==true&&lease!=null&&(string)lease["room"]==services.rooms.RoomId&&(long?)lease["expires"]>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if(!allowed){Restore();return;}
-            if(!modified){gravity=body.useGravity;speedLimit=locomotion.maxJumpSpeed;jumpMultiplier=locomotion.jumpMultiplier;modified=true;}
-            float speed=Mathf.Clamp((float?)lease["speed"]??1,1,2);locomotion.maxJumpSpeed=speedLimit*speed;locomotion.jumpMultiplier=jumpMultiplier*speed;
+            if(!modified){gravity=body.useGravity;speedLimit=SpeedLimit;jumpMultiplier=Jump;modified=true;}
+            float speed=Mathf.Clamp((float?)lease["speed"]??1,1,2);SpeedLimit=speedLimit*speed;Jump=jumpMultiplier*speed;
             bool flight=(int?)lease["flight"]==1;body.useGravity=flight?false:gravity;if(!flight)return;
             Vector2 axis=Vector2.zero;float vertical=0;
             if(!MokraOSMenu.IsOpen&&!MokraInput.EditingText){

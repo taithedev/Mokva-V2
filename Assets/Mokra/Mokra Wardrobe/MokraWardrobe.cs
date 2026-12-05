@@ -18,8 +18,11 @@ namespace Mokra {
         public MokraServices services;
         public bool portable;
         [SerializeField] bool standalone;
+        public bool WardrobeOnly => standalone;
         [SerializeField] MokraCosmeticCatalog standaloneCatalog;
         public Canvas canvas;
+        [Tooltip("Keep this world screen visible while the local player is inside this room.")]
+        public BoxCollider visibilityZone;
         public MokraCosmeticDisplay display;
         public Transform displayTurntable;
         public Transform homeKey, backKey;
@@ -40,6 +43,9 @@ namespace Mokra {
         Slot category;
         Item selected;
         MokraPreviewStage portrait;
+        MokraCosmeticDisplay portraitSource;
+        bool waitingForLocalAvatar;
+        float nextAvatarCheck;
         string entryTitle;
         int entryLimit;
         MokraOS.Screen entryBack;
@@ -140,7 +146,8 @@ namespace Mokra {
 
         void ServiceChanged() {
             if(resetColorPending&&services&&!services.Busy){resetColorPending=false;ReadDraftColor();}
-            if (screen == MokraOS.Screen.Staff && (!services || !services.IsStaff)) OpenScreen(MokraOS.Screen.Home);
+            if ((screen==MokraOS.Screen.Staff||screen==MokraOS.Screen.TextEntry&&entryBack==MokraOS.Screen.Staff) &&
+                (!services||!services.IsStaff)){confirmation=null;entryDone=null;OpenScreen(MokraOS.Screen.Rooms);}
             Invalidate();
         }
 
@@ -164,7 +171,10 @@ namespace Mokra {
         void Invalidate() => dirty = true;
 
         public void OpenScreen(MokraOS.Screen next) {
-            if(next!=MokraOS.Screen.Rooms&&next!=MokraOS.Screen.Customization&&next!=MokraOS.Screen.Settings&&next!=MokraOS.Screen.Staff&&next!=MokraOS.Screen.TextEntry&&next!=MokraOS.Screen.CodeEntry)next=MokraOS.Screen.Rooms;
+            if(WardrobeOnly)next=MokraOS.Screen.Wardrobe;
+            else if(next!=MokraOS.Screen.Rooms&&next!=MokraOS.Screen.NameEntry&&next!=MokraOS.Screen.Party&&
+                next!=MokraOS.Screen.Customization&&next!=MokraOS.Screen.Settings&&next!=MokraOS.Screen.Staff&&
+                next!=MokraOS.Screen.TextEntry&&next!=MokraOS.Screen.CodeEntry&&next!=MokraOS.Screen.Safety)next=MokraOS.Screen.Rooms;
             EndEntry();ui?.ResetFocus();
             if(next==MokraOS.Screen.Account)LoadProfileStatistics();
             if(next==MokraOS.Screen.Applications&&screen!=next)LoadApplication();
@@ -172,7 +182,7 @@ namespace Mokra {
             transitionAlpha=1;
             screen = next;
             if(next==MokraOS.Screen.Customization){int tint=services?services.ColorCodes:0x999;draftR=tint>>8;draftG=(tint>>4)&15;draftB=tint&15;}
-            if (next == MokraOS.Screen.NameEntry || next == MokraOS.Screen.CodeEntry || next == MokraOS.Screen.TextEntry || next==MokraOS.Screen.Customization || next==MokraOS.Screen.Wardrobe) editingTerminal = this;
+            if (next == MokraOS.Screen.NameEntry || next == MokraOS.Screen.CodeEntry || next == MokraOS.Screen.TextEntry || next==MokraOS.Screen.Customization) editingTerminal = this;
             previewing = next == MokraOS.Screen.Wardrobe && selected != null;
             if (next == MokraOS.Screen.NameEntry) draft = (Account ? Account.DisplayName : "") ?? "";
             if (next == MokraOS.Screen.CodeEntry) draft = RoomCode;
@@ -207,8 +217,23 @@ namespace Mokra {
             draft = text ?? "";
         }
 
-        void GoBack() => OpenScreen(screen == MokraOS.Screen.TextEntry ? entryBack : screen == MokraOS.Screen.NameEntry ? MokraOS.Screen.Account :
+        void GoBack() => OpenScreen(screen == MokraOS.Screen.TextEntry ? entryBack : screen == MokraOS.Screen.NameEntry ? MokraOS.Screen.Rooms :
             screen == MokraOS.Screen.CodeEntry ? MokraOS.Screen.Rooms : MokraOS.Screen.Home);
+
+        public bool IsInsideVisibilityZone(Vector3 position) {
+            if (!visibilityZone || !visibilityZone.enabled || !visibilityZone.gameObject.activeInHierarchy) return false;
+            var offset=visibilityZone.transform.InverseTransformPoint(position)-visibilityZone.center;
+            var half=visibilityZone.size*.5f;
+            return Mathf.Abs(offset.x)<=half.x && Mathf.Abs(offset.y)<=half.y && Mathf.Abs(offset.z)<=half.z;
+        }
+
+        bool ScreenVisible(Vector3 eyePosition) {
+            if (desktopOverlay) return true;
+            if (!portable && IsInsideVisibilityZone(player ? player.transform.position : eyePosition)) return true;
+            var offset=eyePosition-canvas.transform.position;
+            return (portable || !MokraOSMenu.IsOpen) && offset.sqrMagnitude < (reach+3f)*(reach+3f) &&
+                Vector3.Dot(offset,canvas.transform.forward)<0;
+        }
 
         void Update() {
             TickMosFriends();TickPlayerReport();
@@ -221,14 +246,11 @@ namespace Mokra {
                 viewCamera.cullingMask |= 1 << MokraPanel.Layer;
                 canvas.worldCamera = viewCamera;
             }
-            var cameraTransform = viewCamera.transform;
-            bool visible = (cameraTransform.position - canvas.transform.position).sqrMagnitude < (reach + 3f) * (reach + 3f)
-                && Vector3.Dot(cameraTransform.position - canvas.transform.position, canvas.transform.forward) < 0;
+            bool visible = ScreenVisible(viewCamera.transform.position);
             if (portable && screenContent) {
                 float scale = desktopOverlay ? Mathf.Min(Screen.width / (float)MokraPanel.W, Screen.height / (float)MokraPanel.H) * .85f : 1;
                 screenContent.localScale = Vector3.one * scale;
             }
-            visible = desktopOverlay || (visible && (portable || !MokraOSMenu.IsOpen));
             canvas.enabled = visible;
             if (!visible) { leftTouch = rightTouch = false; portrait?.Tick(false,false);propPreview?.Tick(false); return; }
             if((screen==MokraOS.Screen.TextEntry||screen==MokraOS.Screen.NameEntry||screen==MokraOS.Screen.CodeEntry)&&Time.unscaledTime>=nextCursor){nextCursor=Time.unscaledTime+.25f;dirty=true;}
@@ -236,9 +258,13 @@ namespace Mokra {
 
             if(screen==MokraOS.Screen.Applications&&application=="Friends"&&Time.unscaledTime>=nextFriendPresence){nextFriendPresence=Time.unscaledTime+10;rooms?.RefreshFriendPresence((applicationData["Friends"] as Newtonsoft.Json.Linq.JArray??new Newtonsoft.Json.Linq.JArray()).Select(f=>(string)f["FriendPlayFabId"]).ToArray());dirty=true;}
             if((screen==MokraOS.Screen.Mods||screen==MokraOS.Screen.Staff&&controlTab=="mods")&&Time.unscaledTime>=nextModStatus){nextModStatus=Time.unscaledTime+1;dirty=true;}
+            if(waitingForLocalAvatar&&Time.unscaledTime>=nextAvatarCheck){
+                nextAvatarCheck=Time.unscaledTime+.5f;dirty=true;
+            }
             if (dirty) { Draw(); dirty = false; }
             propPreview?.Tick(screen==MokraOS.Screen.Staff&&controlTab=="objects");
             portrait?.Tick(screen == MokraOS.Screen.Wardrobe || screen == MokraOS.Screen.Account || screen == MokraOS.Screen.Customization || screen==MokraOS.Screen.Staff&&controlTab=="testing"&&services&&services.Permission("DeveloperMenu"), screen == MokraOS.Screen.Wardrobe || screen == MokraOS.Screen.Customization);
+            if (!portable && MokraOSMenu.IsOpen) { leftTouch=rightTouch=false; return; }
             if (screen == MokraOS.Screen.NameEntry || screen == MokraOS.Screen.CodeEntry || screen == MokraOS.Screen.TextEntry || EditingColor)ReadKeyboard();
             RenewTesting();ReadNavigation();
             if(Mathf.Abs(scrollOffset)>.01f){scrollOffset=0;ui.ScrollOffset(scrollOffset);dirty=true;}
@@ -322,7 +348,15 @@ namespace Mokra {
             if(keys.leftArrowKey.wasPressedThisFrame)PhysicalCommand("LEFT");if(keys.rightArrowKey.wasPressedThisFrame)PhysicalCommand("RIGHT");
             if(!EditingColor&&keys.enterKey.wasPressedThisFrame)PhysicalEnter();
         }
-        void Draw() => DrawMos();
+        void Draw() {
+            if(!WardrobeOnly){DrawMos();return;}
+            ui.Clear();ui.ContentLayout(false);
+            ui.Fill(new Rect(0,0,1200,900),MokraPanel.Ink);
+            ui.Label(new Rect(40,24,1120,64),"M.O.S / WARDROBE",42,bold:true);
+            ui.Fill(new Rect(40,100,1120,2),MokraPanel.Muted);
+            DrawWardrobe();
+            ui.Finish();
+        }
 
         void DrawWardrobe() {
             ui.Button(new Rect(805,125,162,50),"EQUIPMENT",()=>{wardrobeColors=false;Invalidate();},!wardrobeColors);
@@ -364,25 +398,40 @@ namespace Mokra {
             ui.Button(new Rect(270, 575, 78, 54), "PREV", () => Step(-1), enabled: page > 0);
             ui.Label(new Rect(363, 575, 282, 54), (page + 1) + " / " + pages, 22, TextAnchor.MiddleCenter);
             ui.Button(new Rect(660, 575, 78, 54), "NEXT", () => Step(1), enabled: page + 1 < pages);
-            DrawPortrait(new Rect(858,211,245,245), previewing ? selected : null);
+            DrawPortrait(new Rect(825,219,310,310), previewing ? selected : null);
             if (selected == null) {
-                ui.Label(new Rect(805, 128, 350, 68), catalog.Length == 0 ? "Player preview" : "Select an item to preview it.", color: MokraPanel.Muted);
+                ui.Label(new Rect(805, 177, 350, 34), catalog.Length == 0 ? "YOUR AVATAR" : "Select an item to preview it.", color: MokraPanel.Muted);
                 return;
             }
             bool owned = loadout.Owns(selected);
-            ui.Label(new Rect(805, 135, 356, 67), selected.label, 34, bold: true);
-            ui.Label(new Rect(805, 455, 348, 45), selected.description, 25, TextAnchor.UpperLeft);
-            ui.Label(new Rect(805, 501, 348, 35), owned ? selected.standardIssue ? "Standard issue" : "Owned in your inventory" :
+            ui.Label(new Rect(805, 177, 356, 34), selected.label, 25, bold: true);
+            ui.Label(new Rect(805, 537, 348, 58), selected.description, 25, TextAnchor.UpperLeft);
+            ui.Label(new Rect(805, 601, 348, 42), owned ? selected.standardIssue ? "Standard issue" : "Owned in your inventory" :
                 Account && Account.InventoryAvailable ? "Requires the matching item in your inventory." : "Connect your account to check ownership.", 18, color: MokraPanel.Muted);
-            ui.Button(new Rect(805, 548, 162, 67), previewing ? "SHOW EQUIPPED" : "PREVIEW",
+            ui.Button(new Rect(805, 655, 162, 67), previewing ? "SHOW EQUIPPED" : "PREVIEW",
                 () => { previewing = !previewing; Invalidate(); }, previewing);
-            ui.Button(new Rect(981, 548, 172, 67), loadout.IsEquipped(selected) ? "UNEQUIP" : "EQUIP",
+            ui.Button(new Rect(981, 655, 172, 67), loadout.IsEquipped(selected) ? "UNEQUIP" : "EQUIP",
                 () => { if (loadout.Toggle(selected)) previewing = false; Invalidate(); }, enabled: owned && !loadout.IsSaving);
         }
 
         internal void DrawPortrait(Rect area, Item item = null) {
-            if (!display) return;
-            portrait ??= new MokraPreviewStage(display);
+            var binding = WardrobeOnly && player ? player.GetComponent<MokraTrackedAvatarBinding>() : null;
+            var localAvatar = binding ? binding.avatar : null;
+            var source = WardrobeOnly ? (localAvatar ? binding.outfit : null) : display;
+            waitingForLocalAvatar=WardrobeOnly && !source;
+            if (!source) {
+                if(WardrobeOnly){
+                    portrait?.Dispose();
+                    portrait=null;portraitSource=null;
+                    ui.Label(area,"Waiting for your avatar",22,TextAnchor.MiddleCenter,color:MokraPanel.Muted);
+                }
+                return;
+            }
+            if (portraitSource != source || portrait == null) {
+                portrait?.Dispose();
+                portraitSource=source;
+                portrait=new MokraPreviewStage(source,localAvatar);
+            }
             portrait.Apply(loadout ? loadout.Snapshot() : null,item);if(screen!=MokraOS.Screen.Staff){portrait.Expression(-1,false);portrait.TestSurface(null);}
             portrait.Tint((screen==MokraOS.Screen.Customization||screen==MokraOS.Screen.Wardrobe&&wardrobeColors)?MokraServices.DecodeDigits((draftR<<8)|(draftG<<4)|draftB):services?services.PlayerColor:Color.white);
             ui.Picture(area,portrait.Source);
@@ -452,12 +501,14 @@ namespace Mokra {
             if (draft.Length != 0) { draft = draft.Substring(0, draft.Length - 1); Invalidate(); }
         }
 
-        bool ReadyToSave() => screen == MokraOS.Screen.TextEntry || draft.Trim().Length >= 3;
+        bool ReadyToSave() => screen == MokraOS.Screen.TextEntry ||
+            (draft.Trim().Length >= 3 && (screen != MokraOS.Screen.NameEntry ||
+                Account && Account.IsReady && !Account.IsRefreshing && MokraPlayFab.IsValidName(draft) && draft.Trim()!=Account.DisplayName));
 
         void SaveDraft() {
             if (screen == MokraOS.Screen.TextEntry) { entryDone?.Invoke(entrySecret?draft:draft.Trim()); draft="";entrySecret=false;GoBack(); return; }
             if (screen == MokraOS.Screen.CodeEntry) RoomCode = draft.Trim();
-            else if (Account) Account.Rename(draft);
+            else if (Account) { Account.Rename(draft); Invalidate(); return; }
             GoBack();
         }
     }

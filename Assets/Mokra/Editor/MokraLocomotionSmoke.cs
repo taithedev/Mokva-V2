@@ -5,62 +5,69 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
-using Prism.Locomotion.AYLYN;
 
 namespace Mokra {
     [InitializeOnLoad]
     public static class MokraLocomotionSmoke {
-        const string KeyName = "Mokra.LocomotionSmoke";
-        static AYLYN solver;
+        const string KeyName="Mokra.LocomotionSmoke";
+        static GorillaLocomotion.Player solver;
+        static MokraPlayer player;
         static Rigidbody body;
         static double started;
-        static bool sampled, released, xr;
+        static bool sampled,released,xr,steps;
         static Vector3 position;
-        static float travel, peakSpeed;
+        static float travel,peakSpeed;
         static int exceptions;
-        static readonly StringBuilder errors = new StringBuilder();
-        static MokraLocomotionSmoke() {
-            EditorApplication.playModeStateChanged += State;
-            EditorApplication.update += Update;
-            EditorApplication.delayCall += () => { if (File.Exists("Temp/MokraLocomotionSmoke.request") && !EditorApplication.isPlayingOrWillChangePlaymode) { File.Delete("Temp/MokraLocomotionSmoke.request"); Begin(); } };
+        static readonly StringBuilder errors=new StringBuilder();
+        static string simulation;
+        static MokraLocomotionSmoke(){
+            EditorApplication.playModeStateChanged+=State;
+            EditorApplication.update+=Update;
+            EditorApplication.delayCall+=()=>{if(File.Exists("Temp/MokraLocomotionSmoke.request")&&!EditorApplication.isPlayingOrWillChangePlaymode){File.Delete("Temp/MokraLocomotionSmoke.request");Begin();}};
         }
         [MenuItem("Mokra/Locomotion/Run Desktop Play Mode Smoke Check")]
-        public static void Begin() {
-            if (EditorApplication.isPlaying) throw new InvalidOperationException("Stop Play Mode first.");
-            SessionState.SetBool(KeyName, true); EditorApplication.EnterPlaymode();
+        public static void Begin(){
+            if(EditorApplication.isPlaying)throw new InvalidOperationException("Stop Play Mode first.");
+            SessionState.SetBool(KeyName,true);EditorApplication.EnterPlaymode();
         }
-        static void State(PlayModeStateChange state) {
-            if (!SessionState.GetBool(KeyName, false)) return;
-            if (state == PlayModeStateChange.EnteredPlayMode) {
-                started = EditorApplication.timeSinceStartup; sampled = released = false; exceptions = 0; errors.Clear();
-                solver = UnityEngine.Object.FindObjectOfType<AYLYN>(); body = solver ? solver.GetComponent<Rigidbody>() : null;
-                xr = UnityEngine.XR.XRSettings.isDeviceActive;
-                Application.logMessageReceived += Log;
+        static void State(PlayModeStateChange state){
+            if(!SessionState.GetBool(KeyName,false))return;
+            if(state==PlayModeStateChange.EnteredPlayMode){
+                started=EditorApplication.timeSinceStartup;sampled=released=steps=false;exceptions=0;errors.Clear();simulation="NOT RUN";
+                solver=UnityEngine.Object.FindObjectOfType<GorillaLocomotion.Player>();player=solver?solver.GetComponent<MokraPlayer>():null;body=solver?solver.GetComponent<Rigidbody>():null;
+                xr=player&&player.VRActive;Application.logMessageReceived+=Log;
             }
-            if (state == PlayModeStateChange.ExitingPlayMode) { Application.logMessageReceived -= Log; SessionState.SetBool(KeyName, false); }
+            if(state==PlayModeStateChange.ExitingPlayMode){Application.logMessageReceived-=Log;Release();SessionState.SetBool(KeyName,false);}
         }
-        static void Log(string condition, string stack, LogType type) { if (type == LogType.Exception) { exceptions++; errors.AppendLine(condition); } }
-        static void Update() {
-            if (!SessionState.GetBool(KeyName, false) || !EditorApplication.isPlaying || EditorApplication.isPaused || !body) return;
-            double elapsed = EditorApplication.timeSinceStartup - started;
-            if (elapsed < 2) return;
-            if (!sampled) { sampled = true; position = body.position; travel = peakSpeed = 0; }
-            if (!xr && Keyboard.current != null && elapsed < 3) InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(UnityEngine.InputSystem.Key.W));
-            else if (!released && Keyboard.current != null) { InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState()); released = true; }
-            travel = Mathf.Max(travel, Vector3.ProjectOnPlane(body.position - position, Vector3.up).magnitude);
-            peakSpeed = Mathf.Max(peakSpeed, Vector3.ProjectOnPlane(body.velocity, Vector3.up).magnitude);
-            if (elapsed < 5) return;
-            var report = new StringBuilder("Mokra Play Mode smoke check\n");
-            report.AppendLine("XR runtime active: " + xr);
-            report.AppendLine("Aylyn initialized and running: " + (solver && solver.isActiveAndEnabled));
-            report.AppendLine("Mode desktop: " + (solver && solver.IsPCActive));
-            report.AppendLine("Injected W movement planar distance: " + travel.ToString("F3") + "m; peak speed: " + peakSpeed.ToString("F3") + "m/s");
-            report.AppendLine("Desktop movement check: " + (xr ? "SKIPPED (live XR runtime)" : travel > .05f && peakSpeed > .1f ? "PASS" : "FAIL"));
-            report.AppendLine("Managed exceptions after startup: " + exceptions + "\n" + errors);
-            report.AppendLine("Physical VR poses, haptics and two-client networking were not tested.");
-            report.AppendLine(MokraAylynSimulation.RunStepChecks()); File.WriteAllText("Logs/MokraLocomotionSmoke.txt", report.ToString());
-            Application.logMessageReceived -= Log;
-            SessionState.SetBool(KeyName, false); EditorApplication.ExitPlaymode();
+        static void Log(string condition,string stack,LogType type){if(type==LogType.Exception){exceptions++;errors.AppendLine(condition);}}
+        static void Release(){if(Keyboard.current!=null)InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState());}
+        static void Update(){
+            if(!SessionState.GetBool(KeyName,false)||!EditorApplication.isPlaying||EditorApplication.isPaused)return;
+            double elapsed=EditorApplication.timeSinceStartup-started;
+            if(elapsed<2)return;
+            try{
+                if(body){
+                    if(!sampled){sampled=true;position=body.position;travel=peakSpeed=0;}
+                    if(!xr&&Keyboard.current!=null&&elapsed<3)InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState(Key.W));
+                    else if(!released){Release();released=true;}
+                    travel=Mathf.Max(travel,Vector3.ProjectOnPlane(body.position-position,Vector3.up).magnitude);
+                    peakSpeed=Mathf.Max(peakSpeed,Vector3.ProjectOnPlane(body.velocity,Vector3.up).magnitude);
+                    if(!steps&&elapsed>=3&&Time.deltaTime>0&&Time.deltaTime<=.12f){steps=true;simulation=MokraGorillaSimulation.RunStepChecks();MokraInteractionsChecks.BeginPlay();}
+                }
+                if(elapsed<7)return;
+                var report=new StringBuilder("Mokra Gorilla migration Play Mode check\n");
+                report.AppendLine("XR runtime active: "+xr);
+                report.AppendLine("Gorilla initialized and enabled: "+(solver&&solver.isActiveAndEnabled));
+                report.AppendLine("Desktop gravity: "+(!xr&&body&&body.useGravity?"PASS":xr?"SKIPPED (XR active)":"FAIL"));
+                report.AppendLine("Injected W planar travel: "+travel.ToString("F3")+"m; peak speed: "+peakSpeed.ToString("F3")+"m/s");
+                report.AppendLine("Desktop movement: "+(xr?"SKIPPED (XR active)":travel>.05f&&peakSpeed>.1f?"PASS":"FAIL"));
+                report.AppendLine("Managed exceptions after startup: "+exceptions+"\n"+errors);
+                report.AppendLine(simulation);MokraInteractionsChecks.FinishPlay();
+                report.AppendLine("Physical tracking, haptics, audio loudness, two-client Photon and device performance remain untested.");
+                Directory.CreateDirectory("Logs");File.WriteAllText("Logs/MokraLocomotionSmoke.txt",report.ToString());
+            }catch(Exception e){File.WriteAllText("Logs/MokraLocomotionSmoke.txt","FAIL "+e);}
+            finally{if(elapsed>=7){Release();Application.logMessageReceived-=Log;SessionState.SetBool(KeyName,false);EditorApplication.ExitPlaymode();}}
         }
     }
 }
+

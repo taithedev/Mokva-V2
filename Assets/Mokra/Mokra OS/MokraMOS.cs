@@ -14,21 +14,43 @@ namespace Mokra {
         void LoadMosFriends(){if(!Account||!Account.IsReady){mosStatus="Sign in to use friends.";return;}string id=Account.PlayFabId;mosIdentity=id;Account.ReadApplication("Friends","",(data,error)=>{if(!this||!Account||Account.PlayFabId!=id)return;mosFriendList=data?["Friends"] as JArray??new JArray();mosStatus=error??"Friends updated";mosNextPresence=0;Invalidate();});}
         void DrawMos(){
             ui.Clear();ui.ContentLayout(false);ui.Fill(new Rect(0,0,1200,900),Color.black);
+            if(confirmation!=null){DrawConfirmation();ui.Finish();return;}
+            if(screen==MokraOS.Screen.Staff){
+                DrawMosStaff();
+                ui.Finish();
+                return;
+            }
+            if(screen==MokraOS.Screen.TextEntry&&entryBack==MokraOS.Screen.Staff){
+                DrawKeyboard();
+                ui.Finish();
+                return;
+            }
             ui.Label(new Rect(42,35,900,65),"M.O.S",48,bold:true);
             ui.Label(new Rect(44,112,1000,34),Account&&Account.IsReady?Account.DisplayName:"Offline",23,color:MokraPanel.Muted);
             ui.Fill(new Rect(42,164,1116,2),MokraPanel.Muted*.4f);
-            var pages=services&&services.IsStaff?new[]{MokraOS.Screen.Rooms,MokraOS.Screen.Customization,MokraOS.Screen.Settings,MokraOS.Screen.Staff}:new[]{MokraOS.Screen.Rooms,MokraOS.Screen.Customization,MokraOS.Screen.Settings};
-            foreach(var pair in pages.Select((page,i)=>(page,i))){var page=pair.page;ui.Button(new Rect(42,230+pair.i*68,225,52),page==MokraOS.Screen.Rooms?"ROOM":page==MokraOS.Screen.Customization?"COLOR":page.ToString().ToUpperInvariant(),()=>OpenScreen(page),screen==page);}
+            var pages=new[]{MokraOS.Screen.Rooms,MokraOS.Screen.NameEntry,MokraOS.Screen.Party,MokraOS.Screen.Customization,MokraOS.Screen.Settings};
+            for(int i=0;i<pages.Length;i++){
+                var page=pages[i];
+                string label=page==MokraOS.Screen.Rooms?"ROOM":page==MokraOS.Screen.NameEntry?"NAME":page==MokraOS.Screen.Customization?"COLOR":page.ToString().ToUpperInvariant();
+                ui.Button(new Rect(42,230+i*68,225,52),label,()=>OpenScreen(page),screen==page);
+            }
+            if(services&&services.IsStaff)ui.Button(new Rect(42,570,225,52),"STAFF",()=>OpenScreen(MokraOS.Screen.Staff),screen==MokraOS.Screen.Staff);
             if(portable)ui.Button(new Rect(1101,40,60,45),"X",MokraOSMenu.Dismiss);
             ui.Fill(new Rect(282,220,2,490),MokraPanel.Muted*.4f);
             ui.Label(new Rect(315,782,820,55),mosStatus.Length>0?mosStatus:rooms?rooms.Status:"Offline",20,color:MokraPanel.Muted);
             ui.ContentLayout(true);
             if(screen==MokraOS.Screen.Customization)CustomizationPage();
             else if(screen==MokraOS.Screen.Settings)MokraOS.Draw(ui,this,MokraOS.Screen.Settings);
-            else if(screen==MokraOS.Screen.Staff)DrawMosStaff();
-            else if(screen==MokraOS.Screen.TextEntry||screen==MokraOS.Screen.CodeEntry)DrawKeyboard();
+            else if(screen==MokraOS.Screen.Party)PartyPage();
+            else if(screen==MokraOS.Screen.NameEntry||screen==MokraOS.Screen.TextEntry||screen==MokraOS.Screen.CodeEntry){
+                DrawKeyboard();
+                if(screen==MokraOS.Screen.NameEntry){
+                    ui.Label(new Rect(50,650,1095,40),"3–25 letters, numbers, spaces, periods, hyphens or underscores.",20,color:MokraPanel.Muted);
+                    ui.Label(new Rect(50,697,1095,54),Account?Account.Status:"Account unavailable",21,color:MokraPanel.Muted);
+                }
+            } else if(screen==MokraOS.Screen.Safety)SafetyPage();
             else DrawMosRoom();
-            DrawConfirmation();ui.ContentLayout(false);if(!portable)ui.Label(new Rect(42,850,1116,35),EditingColor?"ARROWS: CHANGE VALUE / MOVE FOCUS    OPTION 1: RED    2: GREEN    3: BLUE":"ARROWS: NAVIGATE    OPTION 1 / F1: SELECT    OPTION 2 / F2: BACK    OPTION 3 / F3: HOME",17,color:MokraPanel.Muted);ui.Finish();
+            ui.ContentLayout(false);if(!portable)ui.Label(new Rect(42,850,1116,35),EditingColor?"ARROWS: CHANGE VALUE / MOVE FOCUS    OPTION 1: RED    2: GREEN    3: BLUE":"ARROWS: NAVIGATE    OPTION 1 / F1: SELECT    OPTION 2 / F2: BACK    OPTION 3 / F3: HOME",17,color:MokraPanel.Muted);ui.Finish();
         }
         void DrawMosRoom(){
             ui.Label(new Rect(48,128,750,65),"ROOM",40,bold:true);
@@ -61,6 +83,11 @@ namespace Mokra {
         }
         void DrawMosStaff(){
             if(!services||!services.IsStaff){ui.Label(new Rect(48,207,1095,70),"Staff access requires server verification.",24);return;}
+            ui.Label(new Rect(42,28,775,72),"M.O.S / STAFF",44,bold:true);
+            ui.Label(new Rect(44,101,780,50),services.RankLabel,24,color:MokraPanel.Muted);
+            ui.Button(new Rect(865,49,280,62),"BACK TO M.O.S",()=>OpenScreen(MokraOS.Screen.Rooms));
+            ui.Fill(new Rect(42,157,1116,2),MokraPanel.Muted*.4f);
+            ui.Fill(new Rect(232,180,2,540),MokraPanel.Muted*.4f);
             ControlPage();
         }
     }

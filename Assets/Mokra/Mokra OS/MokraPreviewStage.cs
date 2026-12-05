@@ -18,12 +18,12 @@ namespace Mokra {
 
         public Texture Source => texture;
 
-        public MokraPreviewStage(MokraCosmeticDisplay prefab) {
-            root = new GameObject("Mokra portrait lighting");
+        public MokraPreviewStage(MokraCosmeticDisplay prefab, MokraAvatar localAvatar = null) {
+            root = new GameObject("Mokra portrait lighting") { hideFlags = HideFlags.DontSave };
             root.transform.position = new Vector3(20 * stageCount++, -300, 0);
             turntable = new GameObject("Portrait turntable").transform;
             turntable.SetParent(root.transform, false);
-            avatar = Object.Instantiate(prefab, turntable, false);
+            avatar = localAvatar ? CopyLocalAvatar(prefab,turntable) : Object.Instantiate(prefab, turntable, false);
             avatar.transform.localPosition = Vector3.zero;
             avatar.transform.localRotation = Quaternion.identity;
             avatar.transform.localScale = Vector3.one;
@@ -46,6 +46,11 @@ namespace Mokra {
             turntable.localPosition = Vector3.zero;
             if (avatar.face) {
                 var direction = Vector3.ProjectOnPlane(avatar.face.forward, Vector3.up);
+                if (localAvatar && localAvatar.headBone && localAvatar.eyeL && localAvatar.eyeR) {
+                    var localDirection=localAvatar.transform.InverseTransformDirection(
+                        (localAvatar.eyeL.position+localAvatar.eyeR.position)*.5f-localAvatar.headBone.position);
+                    direction=Vector3.ProjectOnPlane(avatar.transform.TransformDirection(localDirection),Vector3.up);
+                }
                 if (direction.sqrMagnitude > .01f) turntable.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(direction,Vector3.back,Vector3.up),Vector3.up);
             }
             var cameraObject = new GameObject("Mokra portrait camera");
@@ -73,6 +78,44 @@ namespace Mokra {
             camera.targetTexture = texture;
             Lamp("Key", new Vector3(-2,3,-4), new Color(.87f,.92f,1), 2.3f);
             Lamp("Rim", new Vector3(2,2,3), new Color(.89f,.93f,.86f), 1.55f);
+        }
+
+        static MokraCosmeticDisplay CopyLocalAvatar(MokraCosmeticDisplay source, Transform parent) {
+            var preview = new GameObject(source.gameObject.name + " Preview").transform;
+            preview.SetParent(parent,false);
+            var bones = new Dictionary<Transform, Transform> { [source.transform] = preview };
+            Transform CopyTransform(Transform original) {
+                if (!original || !original.IsChildOf(source.transform)) return null;
+                if (bones.TryGetValue(original,out var target)) return target;
+                target = new GameObject(original.name).transform;
+                target.SetParent(CopyTransform(original.parent),false);
+                target.localPosition=original.localPosition;
+                target.localRotation=original.localRotation;
+                target.localScale=original.localScale;
+                bones.Add(original,target);
+                return target;
+            }
+            foreach (var renderer in source.GetComponentsInChildren<Renderer>(true)) {
+                if (!renderer.gameObject.activeSelf || source.IsEquippedVisual(renderer.transform)) continue;
+                var target=CopyTransform(renderer.transform);
+                if (renderer is SkinnedMeshRenderer skin && skin.sharedMesh) {
+                    var copy=target.gameObject.AddComponent<SkinnedMeshRenderer>();
+                    copy.sharedMesh=skin.sharedMesh;
+                    copy.bones=System.Array.ConvertAll(skin.bones, CopyTransform);
+                    copy.rootBone=CopyTransform(skin.rootBone);
+                    copy.localBounds=skin.localBounds;
+                    copy.sharedMaterials=skin.sharedMaterials;
+                } else if (renderer is MeshRenderer && renderer.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh) {
+                    target.gameObject.AddComponent<MeshFilter>().sharedMesh=filter.sharedMesh;
+                    target.gameObject.AddComponent<MeshRenderer>().sharedMaterials=renderer.sharedMaterials;
+                }
+            }
+            var outfit=preview.gameObject.AddComponent<MokraCosmeticDisplay>();
+            outfit.catalog=source.catalog;
+            outfit.hat=CopyTransform(source.hat);outfit.body=CopyTransform(source.body);
+            outfit.leftHand=CopyTransform(source.leftHand);outfit.rightHand=CopyTransform(source.rightHand);
+            outfit.back=CopyTransform(source.back);outfit.face=CopyTransform(source.face);
+            return outfit;
         }
 
         void Lamp(string name, Vector3 at, Color color, float intensity) {

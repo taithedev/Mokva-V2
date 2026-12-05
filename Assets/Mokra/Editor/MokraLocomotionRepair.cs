@@ -26,6 +26,7 @@ namespace Mokra {
         }
         [MenuItem("Mokra/Locomotion/Repair and Validate")]
         public static void Repair() {
+            if(UnityEngine.Object.FindObjectOfType<GorillaLocomotion.Player>()){MokraGorillaMigration.Apply();return;}
             if (EditorApplication.isPlaying || Lightmapping.isRunning) throw new InvalidOperationException("Stop Play Mode and lighting bake before locomotion repair.");
             Directory.CreateDirectory("Logs");
             string backup = "Logs/LocomotionBackup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");

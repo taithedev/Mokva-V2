@@ -17,9 +17,10 @@ namespace Mokra {
             string[] names={"R","G","B"};int[] values={draftR,draftG,draftB};Color[] ink={new Color(1,.4f,.25f),new Color(.35f,1,.4f),new Color(.4f,.65f,1)};
             for(int i=0;i<3;i++){int channel=i;ui.Button(new Rect(105,262+i*82,480,67),(colorChannel==i?"> ":"  ")+names[i]+":  "+values[i],()=>{colorChannel=channel;Invalidate();},colorChannel==i);}
             DrawPortrait(new Rect(790,242,340,340));
-            if(portable){for(int digit=0;digit<10;digit++){int value=digit;ui.Button(new Rect(80+(digit%5)*126,520+(digit/5)*59,112,50),digit.ToString(),()=>ColorDigit(value));}}
-            ui.Label(new Rect(80,portable?650:548,650,portable?40:70),"[OPTION 1/2/3] channel\n[0-9] set value   [ENTER] next channel",23,color:MokraPanel.Orange);
-            ui.Label(new Rect(80,portable?698:624,1010,35),services?services.ColorStatus:"Account unavailable",22,color:MokraPanel.Green);
+            bool screenKeys=portable||WardrobeOnly;
+            if(screenKeys){for(int digit=0;digit<10;digit++){int value=digit;ui.Button(new Rect(80+(digit%5)*126,520+(digit/5)*59,112,50),digit.ToString(),()=>ColorDigit(value));}}
+            ui.Label(new Rect(80,screenKeys?650:548,650,screenKeys?40:70),screenKeys?"SELECT A CHANNEL AND A DIGIT":"[OPTION 1/2/3] channel\n[0-9] set value   [ENTER] next channel",23,color:MokraPanel.Orange);
+            ui.Label(new Rect(80,screenKeys?698:624,1010,35),services?services.ColorStatus:"Account unavailable",22,color:MokraPanel.Green);
         }
         int bulletinPage;
         void AnnouncementsPage(){

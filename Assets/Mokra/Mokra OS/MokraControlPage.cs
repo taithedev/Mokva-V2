@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Mokra {
     public sealed partial class MokraWardrobe {
         #region Control State
-        string staffCategory="",controlTab="players",controlAction="ban",controlUser="",controlReason="",controlAmount="24",controlItem="";
+        string controlTab="players",controlAction="ban",controlUser="",controlReason="",controlAmount="1",controlItem="";
         string controlMessage="",controlTitle="",controlColor="999",controlScope="global",controlStyle="information",controlDuration="8";
         string configBulletin="";string spawnSearch="",selectedObject="",controlReviewKey="",controlNotice="";
         bool controlSound,policyValue,controlReviewed,controlHistoryNotices;
@@ -13,23 +13,47 @@ namespace Mokra {
         float controlReviewUntil;int spawnQuantity=1;float spawnScale=1;
         MokraSpawnRegistry.Entry spawnSelected;
         MokraObjectPreview propPreview;
+        int banUnit;
+        int CustomBanHours(){
+            if(!int.TryParse(controlAmount,out int value)||value<=0)return 0;
+            int multiplier=banUnit==0?24:banUnit==1?168:720;
+            return value<=int.MaxValue/multiplier ? value*multiplier : 0;
+        }
         void ControlEntry(int row,string label,string current,Action<string> setter,int limit=140){
             ui.Button(new Rect(258,237+row*61,885,52),label+" / "+current,()=>BeginEntry(label,current,limit,MokraOS.Screen.Staff,text=>{setter(text);controlReviewed=false;controlNotice="";Invalidate();}));
         }
         #endregion
         #region Staff Navigation
         void ControlPage(){
-            Title(services.RankLabel+" / RANK "+services.Rank,controlNotice.Length>0?controlNotice:services.Feedback.Length>0?services.Feedback:services.ControlVersion<6?"Staff verified / online tools need configuration":"");
-            string[] tabs={"mods","players","staff","development","moderation","reports","history","announcements","objects","policies","powers","testing"};
-            var visible=tabs.Where(t=>t=="mods"&&services.IsStaff||t=="development"&&services.Permission("TestingMenu")||t=="powers"&&services.Permission("TestingPowers")||t=="testing"||t=="staff"||t=="players"&&services.Permission("ModeratorMenu")||t=="moderation"&&services.Permission("BanPlayers")||t=="reports"&&services.Permission("ViewReports")||t=="history"&&(services.Permission("ViewHistory")||services.Permission("Announcements"))||t=="announcements"&&services.Permission("Announcements")||t=="objects"&&services.Permission("SpawnObjects")||t=="policies"&&services.Permission("PolicyManagement")).ToArray();
-            var categories=new[]{"Beta Tester","Moderation","Administration","Development","Owner"}.Where(c=>services.Permission(c=="Beta Tester"?"TestingMenu":c=="Moderation"?"ModeratorMenu":c=="Administration"?"AdminMenu":c=="Development"?"DeveloperMenu":"OwnerMenu")).ToArray();
-            if(!categories.Contains(staffCategory))staffCategory=categories.LastOrDefault()??"Beta Tester";
-            for(int i=0;i<categories.Length;i++){string category=categories[i];ui.Button(new Rect(40,232+i*33,185,30),(category=="Administration"?"ADMIN":category=="Development"?"DEVELOPER":category=="Beta Tester"?"BETA TESTER":category.ToUpperInvariant()),()=>{staffCategory=category;controlTab="";controlPage=0;Invalidate();},staffCategory==category);}
-            string[] group=staffCategory=="Beta Tester"?new[]{"development","testing"}:staffCategory=="Moderation"?new[]{"players","moderation","reports"}:staffCategory=="Administration"?new[]{"announcements","history","powers","mods"}:staffCategory=="Development"?new[]{"objects","testing"}:new[]{"staff","moderation","policies","mods"};
-            visible=visible.Where(group.Contains).ToArray();
-            if(!visible.Contains(controlTab))controlTab=visible.FirstOrDefault()??"testing";
-            for(int i=0;i<visible.Length;i++){string tab=visible[i];ui.Button(new Rect(40,420+i*33,185,30),tab=="development"?"DEV NOTES":tab=="moderation"?"ACTIONS":tab.ToUpperInvariant(),()=>{controlTab=tab;controlPage=0;controlNotice="";services.RefreshControlPanel();Invalidate();},controlTab==tab);}
-            ui.Button(new Rect(40,620,185,40),"REFRESH",()=>{services.Refresh();services.RefreshControlPanel();});
+            var tabs = new (string page,string label,bool allowed)[] {
+                ("players","PLAYERS",services.Permission("ModeratorMenu")),
+                ("moderation","BAN / ACTIONS",services.Permission("BanPlayers")),
+                ("reports","REPORTS",services.Permission("ViewReports")),
+                ("history","HISTORY",services.Permission("ViewHistory")||services.Permission("Announcements")),
+                ("staff","STAFF LIST",true),
+                ("announcements","ANNOUNCEMENTS",services.Permission("Announcements")),
+                ("objects","OBJECTS",services.Permission("SpawnObjects")),
+                ("policies","POLICIES",services.Permission("PolicyManagement")),
+                ("powers","TEST POWERS",services.Permission("TestingPowers")),
+                ("mods","TEST TOOLS",services.Permission("TestingMenu")),
+                ("testing","DIAGNOSTICS",true)
+            };
+            var visible=tabs.Where(tab=>tab.allowed).ToArray();
+            if(!visible.Any(tab=>tab.page==controlTab)){controlTab=visible[0].page;controlPage=0;}
+            for(int i=0;i<visible.Length;i++){
+                var tab=visible[i];
+                ui.Button(new Rect(42,180+i*46,174,40),tab.label,()=>{
+                    controlTab=tab.page;controlPage=0;controlNotice="";controlReviewed=false;
+                    ui.ResetFocus();services.RefreshControlPanel();Invalidate();
+                },controlTab==tab.page);
+            }
+            ui.Button(new Rect(42,710,174,51),"REFRESH",()=>{
+                controlNotice="";services.Refresh();services.RefreshControlPanel();Invalidate();
+            },enabled:!services.Busy);
+            string status=services.Busy?"Waiting for server...":controlNotice.Length>0?controlNotice:services.Feedback;
+            if(string.IsNullOrEmpty(status)&&services.ControlVersion<6)status="Online staff tools need server configuration.";
+            ui.Fill(new Rect(42,778,1116,2),MokraPanel.Muted*.4f);
+            ui.Label(new Rect(42,795,1116,72),status,22,color:MokraPanel.Muted);
             switch(controlTab){
                 case "mods":DrawMods();break;
                 case "players":ControlPlayers();break;
@@ -49,13 +73,21 @@ namespace Mokra {
             var allowed=actions.Where(a=>a=="warn"&&services.Permission("WarnPlayers")||a=="credits.revoke"&&services.Permission("RevokeCredits")||a=="ban"&&services.Permission("BanPlayers")||a=="permanent"&&services.Permission("PermanentBans")||a=="unban"&&services.Permission("UnbanPlayers")||a=="credits"&&services.Permission("GrantCredits")||(a=="grant"||a=="revoke")&&services.Permission("GrantCosmetics")||(a=="kick"||a=="shutdown"||a=="room.lock")&&(bool?)services.ControlState["secureRoomControls"]==true&&(a!="shutdown"||services.Permission("ShutdownRooms"))&&(a!="room.lock"||services.Permission("RoomAdministration"))).ToArray();
             if(!allowed.Contains(controlAction)&&allowed.Length>0)controlAction=allowed[0];
             ui.Button(new Rect(258,237,885,52),"ACTION / "+controlAction.ToUpperInvariant(),()=>{controlAction=allowed[(Array.IndexOf(allowed,controlAction)+1)%allowed.Length];controlReviewed=false;Invalidate();},enabled:allowed.Length>0);
-            ControlEntry(1,"PLAYER USERNAME",controlUser,v=>controlUser=v,25);
+            bool roomAction=controlAction=="room.lock"||controlAction=="shutdown";
+            if(!roomAction)ControlEntry(1,"PLAYER USERNAME",controlUser,v=>controlUser=v,25);
             ControlEntry(2,"REASON",controlReason,v=>controlReason=v);
-            ControlEntry(3,controlAction=="ban"?"HOURS":"AMOUNT",controlAmount,v=>controlAmount=v,8);
-            if(controlAction=="room.lock")ui.Button(new Rect(258,481,885,52),policyValue?"ADMISSION / CLOSE":"ADMISSION / OPEN",()=>{policyValue=!policyValue;controlReviewed=false;Invalidate();});
-            else ControlEntry(4,"COSMETIC ITEM",controlItem,v=>controlItem=v,80);
+            if(controlAction=="ban"){
+                ControlEntry(3,"DURATION",controlAmount,v=>controlAmount=v,8);
+                ui.Button(new Rect(706,552,438,60),new[]{"DAYS","WEEKS","MONTHS (30 DAYS)"}[banUnit],
+                    ()=>{banUnit=(banUnit+1)%3;controlReviewed=false;Invalidate();});
+            }
+            if(controlAction=="credits"||controlAction=="credits.revoke")ControlEntry(3,"AMOUNT",controlAmount,v=>controlAmount=v,8);
+            if(controlAction=="grant"||controlAction=="revoke")ControlEntry(3,"COSMETIC ITEM",controlItem,v=>controlItem=v,80);
+            if(controlAction=="room.lock")ui.Button(new Rect(258,481,885,52),policyValue?"ADMISSION / OPEN":"ADMISSION / CLOSE",()=>{policyValue=!policyValue;controlReviewed=false;Invalidate();});
             string label=controlReviewed&&Time.unscaledTime<controlReviewUntil?"CONFIRM REQUEST":"REVIEW REQUEST";
-            ui.Button(new Rect(258,552,430,60),label,()=>ResolveControl(controlAction,new JObject{["Reason"]=controlReason,["DurationInHours"]=int.TryParse(controlAmount,out int hours)?hours:0,["Amount"]=int.TryParse(controlAmount,out int amount)?amount:0,["ItemId"]=controlItem,["Enabled"]=policyValue}),enabled:allowed.Contains(controlAction)&&controlReason.Trim().Length>=4&&!services.Busy);
+            ui.Button(new Rect(258,552,430,60),label,()=>ResolveControl(controlAction,new JObject{["Reason"]=controlReason,["DurationInHours"]=CustomBanHours(),["Amount"]=int.TryParse(controlAmount,out int amount)?amount:0,["ItemId"]=controlItem,["Enabled"]=policyValue}),enabled:services.ControlVersion>=6 && allowed.Contains(controlAction) && controlReason.Trim().Length>=4 &&
+                (roomAction?rooms&&rooms.InRoom:controlUser.Trim().Length>=3) &&
+                (controlAction!="ban"||CustomBanHours()>0) && !services.Busy);
             ui.Label(new Rect(258,620,885,38),"Room controls appear only when secure server support is available.",18);
         }
         void ResolveControl(string action,JObject args){
@@ -64,7 +96,12 @@ namespace Mokra {
                 if(!ReviewControl(key,"Review this room and the reason, then confirm."))return;
                 AskConfirmation(action.ToUpperInvariant()+" / "+(rooms?rooms.RoomName:"ROOM"),()=>services.ControlAction(action,args));return;
             }
-            Account.ResolvePlayerName(controlUser,(id,name,error)=>{
+            if(!Account||!Account.IsReady||!services||!services.IsStaff)return;
+            string requestedName=controlUser;
+            string requestedTab=controlTab;
+            Account.ResolvePlayerName(requestedName,(id,name,error)=>{
+                if(!this||!isActiveAndEnabled||screen!=MokraOS.Screen.Staff||controlTab!=requestedTab||
+                    controlUser!=requestedName||!services||!services.IsStaff)return;
                 if(error!=null){controlNotice="Username could not be verified. Check the exact spelling.";controlReviewed=false;Invalidate();return;}
                 if(action!="announce"&&!ReviewControl(key,"Verified "+name+". Review the action and reason, then confirm."))return;
                 args["TargetPlayFabId"]=id;args["ExpectedName"]=name;AskConfirmation(action.ToUpperInvariant()+" / "+name,()=>services.ControlAction(action,args));

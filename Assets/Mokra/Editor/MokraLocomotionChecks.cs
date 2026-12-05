@@ -25,6 +25,7 @@ namespace Mokra {
 
         [MenuItem("Mokra/Locomotion/Verify Configuration and Collision Solver")]
         public static void Verify() {
+            if(Object.FindObjectOfType<GorillaLocomotion.Player>()){MokraGorillaMigration.Verify();return;}
             report.Clear(); passed = failed = 0;
             report.AppendLine("Mokra locomotion verification (Unity " + Application.unityVersion + ")");
             report.AppendLine(DateTime.UtcNow.ToString("u"));

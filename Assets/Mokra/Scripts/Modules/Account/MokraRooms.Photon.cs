@@ -224,7 +224,7 @@ namespace Mokra {
 
         void UpdateNickname() {
             string name = loadout && loadout.account ? loadout.account.DisplayName : null;
-            PhotonNetwork.NickName = string.IsNullOrWhiteSpace(name) ? "Unnamed player" : name;
+            PhotonNetwork.NickName = string.IsNullOrWhiteSpace(name) ? MokraStarterName.For(loadout&&loadout.account?loadout.account.PlayFabId:null) : name;
         }
 
         void Publish() {
@@ -273,6 +273,7 @@ namespace Mokra {
                 remote = Instantiate(remoteRig);
                 peers.Add(peer.ActorNumber, remote);
             }
+            remote.ActorNumber=peer.ActorNumber;remote.UserId=peer.UserId;
             var avatarColor=remote.avatar?remote.avatar.GetComponent<MokraAvatarColor>():null;
             if(avatarColor){
                 if(peer.CustomProperties["mokra-rgb9"] is int digits&&digits>=0&&digits<=0x999&&((digits>>8)&15)<=9&&((digits>>4)&15)<=9&&(digits&15)<=9)
@@ -314,6 +315,7 @@ namespace Mokra {
         }
 
         void ClearPeers() {
+            receivedHits.Clear();sampledHands=false;publishedFriends="";
             foreach (var remote in peers.Values) if (remote) Destroy(remote.gameObject);
             peers.Clear();
             peerOutfits.Clear();
@@ -326,7 +328,7 @@ namespace Mokra {
         }
 
         void LateUpdate() {
-            if(PhotonNetwork.InRoom)UpdateNickname();
+            if(PhotonNetwork.InRoom){UpdateNickname();UpdatePlayFight();}
             if(Busy&&pending!=Operation.None&&(Time.unscaledTime>requestDeadline||connectionMode!=MokraData.Current.photonAuthentication)){Cancel();Report("Connection cancelled: timeout or authentication settings changed");return;}
             if (Time.unscaledTime >= nextStats) { nextStats = Time.unscaledTime + 5f; SetStats();if(PhotonNetwork.InRoom)PhotonNetwork.LocalPlayer.SetCustomProperties(new Hashtable{["mokra-ping"]=Mathf.Clamp(PhotonNetwork.GetPing(),0,999)}); }
             if (!PhotonNetwork.InRoom || !player || (UnityEngine.XR.XRSettings.isDeviceActive && !player.TrackingReady) || !player.head || !player.leftHand || !player.rightHand || Time.unscaledTime < nextPose) return;
@@ -369,6 +371,7 @@ namespace Mokra {
 
         public void OnEvent(EventData data) {
             ReceiveImpact(data);
+            ReceivePlayFight(data);
             if(data.Code==FaceEvent && data.CustomData is byte[] face && face.Length==24 && peers.TryGetValue(data.Sender,out var facialPeer)){var animator=facialPeer.avatar.GetComponent<MokraFacialAnimation>();if(animator)animator.Receive(face);}
             if (data.Code == ModeEvent && PhotonNetwork.MasterClient != null && data.Sender == PhotonNetwork.MasterClient.ActorNumber &&
                 data.CustomData is object[] mode && mode.Length == 2 && mode[0] is string kind && mode[1] is int stamp)

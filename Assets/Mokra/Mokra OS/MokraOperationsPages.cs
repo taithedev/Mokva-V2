@@ -207,13 +207,6 @@ namespace Mokra {
 
         
 
-        void StaffPage(){
-
-            if(!services||!services.IsStaff)return;
-
-            ControlPage();
-        }
-
         bool CanObserve=>services&&services.Permission("Spectate")&&rooms&&rooms.InRoom;
 
         

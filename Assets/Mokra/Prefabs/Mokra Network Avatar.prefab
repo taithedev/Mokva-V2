@@ -432,6 +432,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4780684734126913296}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4041692136153932943}
   m_SourcePrefab: {fileID: 100100000, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}
 --- !u!23 &28891073016709100 stripped
 MeshRenderer:
@@ -509,6 +512,8 @@ MonoBehaviour:
   bodyYawSpeed: 8
   useLocalFingerInput: 0
   followBodyPosition: 0
+  secondaryMotion: 1
+  maximumSwayDegrees: 3
 --- !u!114 &3974217302772067655
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -670,6 +675,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   minimumAmbient: 0.2
+--- !u!114 &4041692136153932943
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3682739170930974903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd420ca1fa19630478ae22db8d4227a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  recoverySeconds: 2
+  maximumImpulse: 2.5
+  stylizedHitParticles: 1
 --- !u!4 &4057856990858295821 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 3869e24410f2cae4bae432ca845e8451, type: 3}

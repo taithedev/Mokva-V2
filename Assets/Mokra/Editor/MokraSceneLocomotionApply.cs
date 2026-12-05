@@ -13,6 +13,7 @@ namespace Mokra {
   static MokraSceneLocomotionApply(){EditorApplication.delayCall+=()=>{if(!File.Exists("Temp/MokraSceneApply.request")||EditorApplication.isPlayingOrWillChangePlaymode)return;File.Delete("Temp/MokraSceneApply.request");try{Apply();}catch(Exception e){File.WriteAllText("Logs/MokraSceneApply.txt",e.ToString());Debug.LogException(e);}};}
   [MenuItem("Mokra/Locomotion/Apply Existing Rig To Gameplay Scenes")]
   public static void Apply(){
+            if(UnityEngine.Object.FindObjectOfType<GorillaLocomotion.Player>()){MokraGorillaMigration.Apply();return;}
    if(EditorApplication.isPlaying)throw new InvalidOperationException("Stop Play Mode first.");
    var report=new StringBuilder();var setup=EditorSceneManager.GetSceneManagerSetup();
    string backup="Logs/SceneLocomotionBackup-"+DateTime.Now.ToString("yyyyMMdd-HHmmss");Directory.CreateDirectory(backup);

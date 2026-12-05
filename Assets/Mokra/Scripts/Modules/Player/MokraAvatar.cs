@@ -44,10 +44,14 @@ namespace Mokra {
         readonly float[] curls = new float[6];
         Quaternion headOffset;
         Vector3 localForward = Vector3.forward;
+        [Header("Secondary body motion (head and hands remain tracked)")]
+        public bool secondaryMotion=true;
+        [Range(0,8)] public float maximumSwayDegrees=3;
+        Vector3 priorBodyPosition,priorBodyVelocity;Vector2 sway,swayVelocity;Quaternion appliedSway=Quaternion.identity;bool swaySampled;
         bool ready;
 
         #region Binding
-        void Awake() { Bind(); MokraAvatarLighting.Ensure(gameObject); }
+        void Awake() { if(!GetComponent<MokraAvatarRagdoll>())gameObject.AddComponent<MokraAvatarRagdoll>();Bind(); MokraAvatarLighting.Ensure(gameObject); }
         public void Bind() {
             if (!headBone) headBone = Find("Head");
             if (!eyeL) eyeL = Find("Eye.L"); if (!eyeR) eyeR = Find("Eye.R");
@@ -97,6 +101,16 @@ namespace Mokra {
                 Quaternion want = Quaternion.AngleAxis(Vector3.SignedAngle(transform.TransformDirection(localForward),forward.normalized,Vector3.up),Vector3.up) * transform.rotation;
                 transform.rotation = Quaternion.Slerp(transform.rotation, want, 1 - Mathf.Exp(-bodyYawSpeed * Time.deltaTime));
             }
+            if(secondaryMotion&&Time.deltaTime>0&&Time.deltaTime<.12f){
+                transform.rotation*=Quaternion.Inverse(appliedSway);
+                Vector3 velocity=swaySampled?(head.position-priorBodyPosition)/Time.deltaTime:Vector3.zero;
+                Vector3 acceleration=swaySampled?Vector3.ClampMagnitude((velocity-priorBodyVelocity)/Time.deltaTime,12):Vector3.zero;
+                var local=transform.InverseTransformDirection(acceleration);
+                Vector2 want=Vector2.ClampMagnitude(new Vector2(-local.z,local.x)*.3f,maximumSwayDegrees);
+                sway=Vector2.SmoothDamp(sway,want,ref swayVelocity,.13f,100,Time.deltaTime);
+                appliedSway=Quaternion.Euler(sway.x,0,sway.y);transform.rotation*=appliedSway;
+                priorBodyPosition=head.position;priorBodyVelocity=velocity;swaySampled=true;
+            }else{transform.rotation*=Quaternion.Inverse(appliedSway);appliedSway=Quaternion.identity;swaySampled=false;sway=Vector2.zero;swayVelocity=Vector2.zero;}
             headBone.rotation = head.rotation * headOffset;
             Vector3 eyes = eyeL && eyeR ? (eyeL.position + eyeR.position) * .5f : headBone.position;
             transform.position += head.position - eyes;

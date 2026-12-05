@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 namespace Mokra {
-    // Reads resolved followers after Aylyn and avatar pose updates. Never drives tracking.
+    // Reads resolved followers after locomotion and avatar pose updates. Never drives tracking.
     [DefaultExecutionOrder(250), DisallowMultipleComponent, RequireComponent(typeof(MokraPlayer))]
     public sealed class MokraHitFeedback : MonoBehaviour {
         [Header("Material sound banks")]
@@ -70,7 +70,7 @@ namespace Mokra {
             // Reacquisition or teleport must not produce an impact/launch-strength vibration.
             if (localDelta.sqrMagnitude > .5f * .5f) velocity = Vector3.zero;
             Vector3 point = contact.position;
-            float radius = player.aylyn ? player.aylyn.minRaycastDist : player.handRadius;
+            float radius = player.Locomotion ? player.Locomotion.minimumRaycastDistance : player.aylyn && player.aylyn.enabled ? player.aylyn.minRaycastDist : player.handRadius;
             int count = Physics.OverlapSphereNonAlloc(point, Mathf.Max(.01f, radius) + contactMargin, overlaps, player.handSurfaces, QueryTriggerInteraction.Ignore);
             Collider nearest = null; float distance = float.MaxValue;
             for (int i = 0; i < count; i++) {

@@ -33,7 +33,7 @@ namespace Mokra {
 
         static void SceneReady(Scene scene, LoadSceneMode mode) {
             if (FindObjectOfType<MokraOSMenu>()) return;
-            var source = System.Array.Find(FindObjectsOfType<MokraWardrobe>(),s=>!s.portable);
+            var source = System.Array.Find(FindObjectsOfType<MokraWardrobe>(),s=>!s.portable&&!s.WardrobeOnly);
             var player = FindObjectOfType<MokraPlayer>();
             var account = FindObjectOfType<MokraPlayFab>();
             var rooms = FindObjectOfType<MokraRooms>();
@@ -55,7 +55,7 @@ namespace Mokra {
         void Start() {
             if (!player) player = GetComponent<MokraPlayer>();
             if (!services) services = FindObjectOfType<MokraServices>();
-            if (!template) template = System.Array.Find(FindObjectsOfType<MokraWardrobe>(),s=>!s.portable);
+            if (!template) template = System.Array.Find(FindObjectsOfType<MokraWardrobe>(),s=>!s.portable&&!s.WardrobeOnly);
             if (!player || !player.head || !template) { enabled = false; return; }
             view = player.head.GetComponent<Camera>();
             if (!view) { enabled = false; return; }

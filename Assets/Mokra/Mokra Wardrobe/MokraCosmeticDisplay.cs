@@ -9,6 +9,13 @@ namespace Mokra {
         readonly GameObject[] visuals = new GameObject[MokraLoadout.SlotCount];
         GameObject right;
 
+        internal bool IsEquippedVisual(Transform target) {
+            if (right && target.IsChildOf(right.transform)) return true;
+            foreach (var visual in visuals)
+                if (visual && target.IsChildOf(visual.transform)) return true;
+            return false;
+        }
+
         public void Apply(string[] ids, Item preview = null) {
             if (!catalog) return;
             for (int slot = 0; slot < shown.Length; slot++) {

@@ -8,22 +8,37 @@ namespace Mokra {
         public MokraCosmeticDisplay outfit;
         static readonly List<MokraRemoteRig> active = new List<MokraRemoteRig>();
         public static IReadOnlyList<MokraRemoteRig> Active => active;
+        public int ActorNumber {get;set;}
+        public string UserId {get;set;}
         public bool AllowGrabbing { get; set; } = true;
         public bool HasFreshPose => isActiveAndEnabled && received && historyNewest>=0 && Time.unscaledTime-historyTimes[historyNewest]<=3;
         public bool CanBeGrabbed => AllowGrabbing && HasFreshPose;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetActive() => active.Clear();
         void OnEnable() { if (!active.Contains(this)) active.Add(this); }
         void OnDisable() => active.Remove(this);
-        public bool TryGrabPoint(Vector3 hand, float reach, out Transform anchor, out Vector3 point) {
+        public Transform HandAnchor(bool left){
+            var model=avatar?avatar.GetComponent<MokraAvatar>():null;var rag=avatar?avatar.GetComponent<MokraAvatarRagdoll>():null;
+            if(model&&rag&&rag.IsDown){var tip=left?model.leftArm.tip:model.rightArm.tip;if(tip)return tip;}
+            return left?leftHand:rightHand;
+        }
+        public bool TryGrabPoint(Vector3 hand, float reach, bool fullBody, out Transform anchor, out Vector3 point) {
             anchor = null; point = Vector3.zero; if (!CanBeGrabbed) return false;
             float closest = reach;
+            var model=avatar?avatar.GetComponent<MokraAvatar>():null;var rag=avatar?avatar.GetComponent<MokraAvatarRagdoll>():null;
+            Transform grabHead=rag&&rag.IsDown&&model&&model.headBone?model.headBone:head;
+            Transform grabLeft=HandAnchor(true),grabRight=HandAnchor(false);
             // Analytic grab volumes do not add solid colliders to network avatars.
-            Consider(head, head ? head.position : transform.position, .17f, hand, ref closest, ref anchor, ref point);
-            Consider(head, head ? head.position - Vector3.up * .38f : transform.position, .27f, hand, ref closest, ref anchor, ref point);
-            Consider(leftHand, leftHand ? leftHand.position : transform.position, .09f, hand, ref closest, ref anchor, ref point);
-            Consider(rightHand, rightHand ? rightHand.position : transform.position, .09f, hand, ref closest, ref anchor, ref point);
+            if(fullBody)Consider(grabHead, grabHead ? grabHead.position : transform.position, .17f, hand, ref closest, ref anchor, ref point);
+            if(fullBody)Consider(grabHead, grabHead ? grabHead.position - Vector3.up * .38f : transform.position, .27f, hand, ref closest, ref anchor, ref point);
+            Consider(grabLeft, grabLeft ? grabLeft.position : transform.position, .09f, hand, ref closest, ref anchor, ref point);
+            Consider(grabRight, grabRight ? grabRight.position : transform.position, .09f, hand, ref closest, ref anchor, ref point);
+            if(fullBody&&grabHead){
+                if(grabLeft)Segment(grabLeft,grabHead.position-Vector3.up*.22f,grabLeft.position,.08f,hand,ref closest,ref anchor,ref point);
+                if(grabRight)Segment(grabRight,grabHead.position-Vector3.up*.22f,grabRight.position,.08f,hand,ref closest,ref anchor,ref point);
+            }
             return anchor;
         }
+        static void Segment(Transform target,Vector3 a,Vector3 b,float radius,Vector3 hand,ref float closest,ref Transform anchor,ref Vector3 point){Vector3 v=b-a;Vector3 center=a+v*Mathf.Clamp01(Vector3.Dot(hand-a,v)/Mathf.Max(.0001f,v.sqrMagnitude));Consider(target,center,radius,hand,ref closest,ref anchor,ref point);}
         static void Consider(Transform target, Vector3 center, float radius, Vector3 hand, ref float closest, ref Transform anchor, ref Vector3 point) {
             if (!target) return; Vector3 offset = hand - center;
             float distance = Mathf.Max(0, offset.magnitude - radius); if (distance > closest) return;

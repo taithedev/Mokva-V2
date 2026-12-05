@@ -43,7 +43,7 @@ namespace Mokra {
             ui.Button(new Rect(258,552,420,50),"REQUEST PLAYER VISIT",()=>ResolveControl("teleport.request",new JObject{["Mode"]="bring",["Reason"]="Consensual staff testing"}),enabled:(bool?)services.ControlState["teleportReady"]==true&&!services.Busy);
             ui.Button(new Rect(713,552,430,50),"STOP TEST LEASE",()=>{renewTesting=false;testingFlight=false;testingSpeed=1;GrantTesting();renewTesting=false;},enabled:testing);
             ui.Label(new Rect(258,620,885,35),"FLIGHT / STICK OR WASD, BUTTONS OR SPACE/CTRL",18);
-            ui.Button(new Rect(258,665,885,35),"TELEPORT / OP / PUNCH",()=>OpenScreen(MokraOS.Screen.Mods));
+            ui.Button(new Rect(258,665,885,35),"TELEPORT / OP / PUNCH",()=>{controlTab="mods";controlPage=0;Invalidate();});
         }
         void GrantTesting(){renewTesting=testingFlight||testingSpeed>1;nextTestingRenew=Time.unscaledTime+20;services.ControlAction("test.grant",new JObject{["Flight"]=testingFlight,["Speed"]=testingSpeed});}
         void RenewTesting(){if(renewTesting&&Time.unscaledTime>=nextTestingRenew){if(!services||!services.Permission("TestingPowers")||(bool?)services.ControlState["testingAccess"]!=true){renewTesting=false;return;}if(!services.Busy)GrantTesting();}}

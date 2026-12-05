@@ -7,10 +7,11 @@ namespace Mokra {
         public float reach = .22f, breakDistance = .85f, maximumFollowSpeed = 4;
         sealed class Hold { public MokraRemoteRig peer; public Transform target, contact; public Vector3 offset; public bool armed = true; }
         readonly Hold[] hands = { new Hold(), new Hold() };
-        MokraPlayer player; Rigidbody body;
+        MokraPlayer player; Rigidbody body; MokraRooms rooms;
+        bool Full(MokraRemoteRig peer)=>rooms&&rooms.CanPlayFight(peer);
         public Transform Contact(bool left) { var h = hands[left ? 0 : 1]; return h.peer && h.peer.CanBeGrabbed ? h.contact : null; }
         void Awake() {
-            player = GetComponent<MokraPlayer>(); body = GetComponent<Rigidbody>();
+            rooms=FindObjectOfType<MokraRooms>();player = GetComponent<MokraPlayer>(); body = GetComponent<Rigidbody>();
             for (int i = 0; i < 2; i++) hands[i].contact = new GameObject("Player grip anchor " + i).transform;
         }
         void LateUpdate() {
@@ -23,11 +24,11 @@ namespace Mokra {
                 bool grip = device.TryGetFeatureValue(CommonUsages.gripButton, out bool down) && down;
                 if (!grip) { h.peer = null; h.armed = true; continue; }
                 if (player.GetHeld(left)) { h.peer = null; h.armed = false; continue; }
-                if (h.peer && (!h.peer.CanBeGrabbed || !h.target)) { h.peer = null; h.armed = false; }
+                if (h.peer && (!h.peer.CanBeGrabbed || !h.target || (!Full(h.peer)&&h.target!=h.peer.HandAnchor(true)&&h.target!=h.peer.HandAnchor(false)))) { h.peer = null; h.armed = false; }
                 if (!h.peer && h.armed) {
                     foreach (var peer in MokraRemoteRig.Active) {
-                        if (!peer || !peer.CanBeGrabbed || !peer.TryGrabPoint(raw.position, reach, out Transform target, out Vector3 point)) continue;
-                        var resolved=player.aylyn?(left?player.aylyn.leftHandFollower:player.aylyn.rightHandFollower):raw;
+                        if (!peer || !peer.CanBeGrabbed || !peer.TryGrabPoint(raw.position, reach, Full(peer), out Transform target, out Vector3 point)) continue;
+                        var resolved=left?player.LeftContact:player.RightContact;
                         if(Physics.Linecast(resolved.position,point,player.handSurfaces,QueryTriggerInteraction.Ignore))continue;
                         h.peer = peer; h.target = target; h.offset = target.InverseTransformPoint(point); h.armed = false;
                         MokraHaptics.Pulse(left, .35f, .06f); break;
@@ -40,7 +41,7 @@ namespace Mokra {
             }
             if (count == 0) return;
             Vector3 move = Vector3.ClampMagnitude(correction / count, maximumFollowSpeed * Mathf.Min(Time.deltaTime, .033f));
-            var capsule = player.aylyn && player.aylyn.enabled ? player.aylyn.bodyCollider : GetComponent<CapsuleCollider>();
+            var capsule = player.BodyCollider;
             Vector3 scale = capsule.transform.lossyScale, center = capsule.transform.TransformPoint(capsule.center);
             float radius = capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
             float half = Mathf.Max(0, capsule.height * Mathf.Abs(scale.y) / 2 - radius);

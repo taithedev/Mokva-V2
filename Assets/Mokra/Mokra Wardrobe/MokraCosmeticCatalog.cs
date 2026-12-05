@@ -8,12 +8,12 @@ namespace Mokra {
 
         [Serializable]
         public sealed class Item {
-            public string id;
-            public string label;
+            [InspectorName("PlayFab Item ID")] public string id;
+            [InspectorName("Display Name")] public string label;
             public string description;
-            public Slot slot;
+            [InspectorName("Category")] public Slot slot;
             public bool standardIssue;
-            public GameObject model;
+            [InspectorName("Cosmetic Prefab")] public GameObject model;
         }
 
         public Item[] items = Array.Empty<Item>();

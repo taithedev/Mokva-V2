@@ -8,12 +8,13 @@ using UnityEngine.XR;
 using Photon.Pun;
 #endif
 namespace Mokra {
- public sealed partial class MokraWallBoard:MonoBehaviour {
+ public sealed class MokraWallBoard:MonoBehaviour {
   public MokraServices services; public MokraPlayFab account; public MokraPlayer player; public Camera view;
   const int PageSize=5;
   const float RefreshSeconds=15, RequestTimeout=20;
   MokraPanel ui;
   bool pending;
+  string actionId, actionName;
   bool friends,dirty=true,busy,leftHeld,rightHeld,leftTouch,rightTouch;
   int page,total,generation,failures;
   float next,nextRoster,requestStarted,lastUpdated=-1;
@@ -28,6 +29,10 @@ namespace Mokra {
    if(!account&&services)account=services.account;
    if(!player)player=FindObjectOfType<MokraPlayer>();
    if(!view&&player&&player.head)view=player.head.GetComponent<Camera>();
+   if(view && TryGetComponent<Canvas>(out var canvas) && canvas.worldCamera!=view){
+    canvas.worldCamera=view;
+    view.cullingMask |= 1 << MokraPanel.Layer;
+   }
   }
   void EnsureUi(){
    if(ui!=null)return;
@@ -45,17 +50,17 @@ namespace Mokra {
   void Update(){
    ResolveReferences();
    string current=account&&account.IsReady?account.PlayFabId:"";
-   if(current!=identity){extraPage=extraIndex=0;identity=current;data=new JArray();total=page=failures=0;lastUpdated=-1;status="";RequestRefresh();}
-   if(extraPage>0&&Time.unscaledTime>=nextExtraRefresh){nextExtraRefresh=Time.unscaledTime+1;dirty=true;}
+   if(current!=identity){identity=current;data=new JArray();total=page=failures=0;lastUpdated=-1;status="";RequestRefresh();}
    if(pending&&services){services.RefreshOSApplications();}
    if(Time.unscaledTime>=nextRoster){
     if(pending)dirty=true;
     nextRoster=Time.unscaledTime+.5f;var lobby=Lobby();
     string signature=lobby.ToString(Newtonsoft.Json.Formatting.None);
-    if(signature!=rosterSignature){rosterSignature=signature;if(!friends&&!pending&&extraPage==0){page=Mathf.Clamp(page,0,Mathf.Max(0,(lobby.Count-1)/PageSize));RequestRefresh();}}
+    if(actionId!=null)dirty=true;
+    if(signature!=rosterSignature){rosterSignature=signature;if(!friends&&!pending){page=Mathf.Clamp(page,0,Mathf.Max(0,(lobby.Count-1)/PageSize));RequestRefresh();}}
    }
    if(busy&&Time.unscaledTime-requestStarted>RequestTimeout){generation++;busy=false;Failure("Request timed out. Retrying...");}
-   if(extraPage==0&&!pending&&Time.unscaledTime>=next&&!busy)Fetch();
+   if(!pending&&Time.unscaledTime>=next&&!busy)Fetch();
    if(dirty)Refresh();
    if(!view||ui==null)return;
    // Desktop tracking proxies also have valid transforms; XR state determines the input path.
@@ -103,18 +108,34 @@ namespace Mokra {
 #endif
    rows.Add(new JObject{["Id"]=account&&account.IsReady?account.PlayFabId:"",["Name"]=account&&account.IsReady?account.DisplayName:"Offline",["RGB"]=services?services.ColorCodes:0x999});return rows;
   }
-  void Tab(bool value){extraPage=0;if(!pending&&friends==value){dirty=true;return;}pending=false;friends=value;page=total=failures=0;data.Clear();lastUpdated=-1;status="";RequestRefresh();}
-  void ChangePage(int delta){if(extraPage>0){extraIndex=Mathf.Clamp(extraIndex+delta,0,Mathf.Max(0,ExtraCount()-1));dirty=true;return;}int count=pending?(services?.OSApplications["State"]?["requests"] as JArray)?.Count??0:friends?total:Lobby().Count;int target=Mathf.Clamp(page+delta,0,Mathf.Max(0,(count-1)/PageSize));if(target==page)return;page=target;data.Clear();RequestRefresh();}
+  void Tab(bool value){actionId=null;if(!pending&&friends==value){dirty=true;return;}pending=false;friends=value;page=total=failures=0;data.Clear();lastUpdated=-1;status="";RequestRefresh();}
+  void ChangePage(int delta){int count=pending?(services?.OSApplications["State"]?["requests"] as JArray)?.Count??0:friends?total:Lobby().Count;int target=Mathf.Clamp(page+delta,0,Mathf.Max(0,(count-1)/PageSize));if(target==page)return;page=target;data.Clear();RequestRefresh();}
   static string Name(JToken value){string raw=value?.Type==JTokenType.String?(string)value:"";var clean=new string((raw??"").Where(c=>!char.IsControl(c)).Take(25).ToArray()).Trim();return clean.Length>0?clean:"Player";}
   static string Level(JToken value){if(value?.Type!=JTokenType.Integer)return "--";long level=(long)value;return level>=1&&level<=1000000?level.ToString("N0",System.Globalization.CultureInfo.InvariantCulture):"--";}
   static Color Tint(JToken value){if(value?.Type!=JTokenType.Integer)return Color.white;long code=(long)value;return code>=0&&code<=0x999&&((code>>8)&15)<=9&&((code>>4)&15)<=9&&(code&15)<=9?MokraServices.DecodeDigits((int)code):Color.white;}
+  void DrawPlayerActions(){
+   string id=actionId, name=actionName;
+   ui.Label(new Rect(45,254,1110,70),name,38,bold:true);
+   bool blocked=services&&services.IsBlocked(id), muted=services&&services.IsMuted(id);
+   ui.Button(new Rect(45,355,530,75),muted?"UNMUTE":"MUTE",()=>{services.Social("muted",id,!muted);dirty=true;},enabled:services&&!blocked);
+   ui.Button(new Rect(625,355,530,75),blocked?"UNBLOCK":"BLOCK",()=>{services.Social("blocked",id,!blocked);dirty=true;},enabled:services);
+   ui.Button(new Rect(45,460,530,75),"SEND FRIEND REQUEST",()=>services.OSApplicationAction("friend.request",
+    new JObject{["TargetPlayFabId"]=id,["ExpectedName"]=name}),enabled:services&&services.OSAvailable&&!services.Busy&&!blocked);
+   ui.Button(new Rect(625,460,530,75),"REPORT",()=>{
+     var terminal=FindObjectsOfType<MokraWardrobe>().FirstOrDefault(s=>!s.portable&&!s.WardrobeOnly&&s.player==player);
+     if(terminal){terminal.OpenPlayerReport(id,name);status="Continue the report at the M.O.S computer.";}
+     else status="Place a M.O.S computer to submit reports.";
+     dirty=true;
+   },enabled:services&&services.Verified&&services.ControlVersion>=6&&!services.Busy);
+   ui.Button(new Rect(45,723,310,58),"BACK",()=>{actionId=null;dirty=true;});
+   ui.Label(new Rect(45,821,1110,48),services&&services.Busy?"Waiting for server...":status.Length>0?status:services?services.Feedback:"Offline",19,color:MokraPanel.Muted);
+  }
   void Draw(){
    ui.Clear();ui.Fill(new Rect(0,0,1200,900),MokraPanel.Ink);
    ui.Fill(new Rect(28,24,3,75),MokraPanel.Muted);
    ui.Label(new Rect(48,28,820,65),"M.O.S / PLAYERS",42,bold:true);
-   DrawPageNavigation();
-   if(extraPage>0){DrawExtraPage();ui.Finish();return;}
-   ui.Button(new Rect(45,123,350,62),"LOBBY",()=>Tab(false),!friends&&!pending);ui.Button(new Rect(425,123,350,62),"FRIENDS",()=>Tab(true),friends&&!pending);ui.Button(new Rect(805,123,350,62),"PENDING",()=>{extraPage=0;pending=true;page=0;dirty=true;if(services)services.RefreshOSApplications();},pending);
+   ui.Button(new Rect(45,123,350,62),"LOBBY",()=>Tab(false),!friends&&!pending);ui.Button(new Rect(425,123,350,62),"FRIENDS",()=>Tab(true),friends&&!pending);ui.Button(new Rect(805,123,350,62),"PENDING",()=>{actionId=null;pending=true;page=0;dirty=true;if(services)services.RefreshOSApplications();},pending);
+   if(actionId!=null){DrawPlayerActions();ui.Finish();return;}
    var requests=services?.OSApplications["State"]?["requests"] as JArray??new JArray();
    var all=pending?requests:friends?data:Lobby();int count=pending?requests.Count:friends?total:all.Count;page=Mathf.Clamp(page,0,Mathf.Max(0,(count-1)/PageSize));
    var rows=friends&&!pending?all:new JArray(all.Skip(page*PageSize).Take(PageSize));
@@ -137,7 +158,9 @@ namespace Mokra {
     if(PhotonNetwork.InRoom){var peer=PhotonNetwork.PlayerList.FirstOrDefault(p=>p.UserId==id);if(peer!=null){if(peer.IsMasterClient)connection+=" / HOST";int ping=peer.IsLocal?PhotonNetwork.GetPing():peer.CustomProperties["mokra-ping"] is int value?Mathf.Clamp(value,0,999):0;if(ping>0)connection+=" / "+ping+" MS";}}
 #endif
     ui.Label(new Rect(135,y+37,640,26),connection,17,color:MokraPanel.Muted);
-    if(!own&&ValidId(id)){string reportId=id,reportName=Name(verified?["Name"]??row["Name"]);ui.Button(new Rect(720,y+5,180,58),"REPORT",()=>{var terminal=FindObjectsOfType<MokraWardrobe>().FirstOrDefault(s=>!s.portable&&s.player==player);if(terminal)terminal.OpenPlayerReport(reportId,reportName);else{status="Use Player Safety at the full M.O.S terminal.";dirty=true;}},enabled:services&&services.Verified&&services.ControlVersion>=6&&!services.Busy);}
+    if(!own&&ValidId(id))ui.Button(new Rect(720,y+5,180,58),"ACTIONS",()=>{
+     actionId=id;actionName=Name(verified?["Name"]??row["Name"]);dirty=true;
+    });
     if(own)ui.Label(new Rect(795,y+5,95,58),"YOU",19,TextAnchor.MiddleRight,color:MokraPanel.Muted);
     ui.Label(new Rect(930,y+5,210,58),Level(verified?["Level"]??row["Level"]),31,TextAnchor.MiddleRight);
    }

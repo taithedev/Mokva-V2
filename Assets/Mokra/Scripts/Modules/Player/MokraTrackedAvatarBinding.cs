@@ -2,10 +2,11 @@ using UnityEngine;
 using Photon.Voice.Unity;
 
 namespace Mokra {
-    // Tracking(-200) -> Aylyn(0) -> player grab(20) -> IK targets(60) -> avatar(100) -> network(300).
+    // Tracking(-200) -> locomotion(0) -> player grab(20) -> IK targets(60) -> avatar(100) -> network(300).
     [DefaultExecutionOrder(60)]
     public sealed class MokraTrackedAvatarBinding : MonoBehaviour {
         public Prism.Locomotion.AYLYN.AYLYN locomotion;
+        public GorillaLocomotion.Player gorilla;
         public MokraPlayer proxy;
         public MokraAvatar avatar;
         public Transform leftTarget, rightTarget;
@@ -33,9 +34,9 @@ namespace Mokra {
         void OnDisable() { if (loadout) loadout.Changed -= ApplyOutfit; }
         void ApplyOutfit() { if (outfit && loadout) outfit.Apply(loadout.Snapshot()); }
         void Update() {
-            if (!proxy || !locomotion || !proxy.head) return;
+            if (!proxy || (!locomotion && !gorilla) || !proxy.head) return;
             bool desktop = !(tracking ? tracking.VRActive : UnityEngine.XR.XRSettings.isDeviceActive);
-            locomotion.desktopInputBlocked = MokraInput.EditingText;
+            if(locomotion&&locomotion.enabled)locomotion.desktopInputBlocked = MokraInput.EditingText;
             if (!modeSet || desktopConfigured != desktop) {
                 modeSet = true; desktopConfigured = desktop;
                 if (desktop) {
@@ -43,7 +44,7 @@ namespace Mokra {
                     proxy.head.SetPositionAndRotation(space.TransformPoint(Vector3.up * desktopEyeHeight), space.rotation);
                     proxy.CaptureExternalSpawn();
                 }
-                locomotion.SynchronizeTrackingState();
+                if(gorilla)gorilla.InitializeValues();else if(locomotion)locomotion.SynchronizeTrackingState();
             }
             if (!recorder && Time.unscaledTime >= nextRecorderCheck) {
                 nextRecorderCheck = Time.unscaledTime + 2; recorder = FindObjectOfType<Recorder>();
@@ -51,7 +52,7 @@ namespace Mokra {
             if (face) face.Amplitude = recorder && recorder.IsCurrentlyTransmitting && recorder.LevelMeter != null ? recorder.LevelMeter.CurrentAvgAmp : 0;
         }
         void LateUpdate() {
-            if (!proxy || !locomotion || !proxy.head) return;
+            if (!proxy || (!locomotion && !gorilla) || !proxy.head) return;
             // Desktop simulation never runs when an XR device is active, including tracking loss.
             if (!(tracking ? tracking.VRActive : UnityEngine.XR.XRSettings.isDeviceActive)) {
                 proxy.leftHand.SetPositionAndRotation(proxy.head.TransformPoint(new Vector3(-.32f, -.4f, .48f)), proxy.head.rotation);

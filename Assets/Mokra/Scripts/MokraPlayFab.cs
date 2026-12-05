@@ -126,6 +126,15 @@ namespace Mokra {
                 }
                 failures = 0;
                 DisplayName = (string)account.Data.SelectToken("AccountInfo.TitleInfo.DisplayName") ?? "";
+                if(string.IsNullOrWhiteSpace(DisplayName)){
+                    // Persist only for accounts without an existing chosen name; retry collisions.
+                    for(int naming=0;naming<3;naming++){
+                        string starter=MokraStarterName.For(PlayFabId,naming);Reply named=null;
+                        yield return Request("UpdateUserTitleDisplayName",new JObject{["DisplayName"]=starter},true,x=>named=x);
+                        if(named.Ok){DisplayName=(string)named.Data["DisplayName"]??starter;break;}
+                        if(named.Error!="NameNotAvailable")break;
+                    }
+                }
                 items.Clear(); records.Clear();
                 InventoryAvailable = inventory != null && inventory.Ok && inventory.Data["Inventory"] is JArray;
                 InventoryStatus = InventoryAvailable ? "Legacy inventory connected" : "Unavailable";
@@ -180,12 +189,16 @@ namespace Mokra {
             }
             worker = null;busy=false;
         }
+        internal static bool IsValidName(string name) =>
+            Regex.IsMatch((name ?? "").Trim(), @"^[\p{L}\p{N} _.\-]{3,25}$");
+
         public void Rename(string name) {
             name = (name ?? "").Trim();
-            if (!IsReady || busy || Time.unscaledTime < renameAfter || !Regex.IsMatch(name, @"^[\p{L}\p{N} _.\-]{3,25}$")) return;
+            if (!IsReady || busy || !IsValidName(name)) return;
+            if (Time.unscaledTime < renameAfter) { Set(State, "Wait a few seconds before changing your name again."); return; }
             renameAfter = Time.unscaledTime + 5;
             if (worker != null) StopCoroutine(worker);
-            busy=true; worker = StartCoroutine(RenameThenRefresh(name));
+            busy=true; Set(State,"Saving name…"); worker = StartCoroutine(RenameThenRefresh(name));
         }
         IEnumerator RenameThenRefresh(string name) {
             Reply result = null;
@@ -197,7 +210,9 @@ namespace Mokra {
                 worker=null; busy=false; Connect(); yield break;
             }
             if (result.Ok) DisplayName = (string)result.Data["DisplayName"] ?? name;
-            else { worker=null; busy=false; Set(AccountState.Ready, result.Label); yield break; }
+            busy=false;
+            Set(AccountState.Ready,result.Ok ? "Name saved." : result.Label);
+            yield return new WaitForSecondsRealtime(Mathf.Max(30,refreshSeconds));
             yield return RefreshAndPoll();
         }
         bool Banned(Reply reply) {

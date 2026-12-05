@@ -13,18 +13,20 @@ namespace Mokra {
         bool aiming;
 
         void Awake() {
+            if(!Application.isEditor){enabled=false;return;}
             player = GetComponent<MokraPlayer>();
             body = GetComponent<Rigidbody>();
         }
 
         void Update() {
-            if (XRSettings.isDeviceActive || !player.head || !Application.isFocused) { StopAiming(); return; }
+            if ((player&&player.VRActive) || !player.head || !Application.isFocused) { StopAiming(); return; }
             bool look = !MokraInput.EditingText && Mouse.current != null && Mouse.current.rightButton.isPressed;
             if (look && !aiming) {
                 aiming = true;
                 Cursor.lockState = CursorLockMode.Locked;
             } else if (!look) StopAiming();
 
+            if(MokraInput.EditingText){yaw=0;return;}
             float keyboardYaw = (MokraInput.Held(Key.RightArrow) ? 1 : 0) - (MokraInput.Held(Key.LeftArrow) ? 1 : 0);
             float keyboardPitch = (MokraInput.Held(Key.DownArrow) ? 1 : 0) - (MokraInput.Held(Key.UpArrow) ? 1 : 0);
             yaw += keyboardYaw * keyTurnSpeed * Time.deltaTime;
@@ -39,7 +41,7 @@ namespace Mokra {
         }
 
         void FixedUpdate() {
-            if (XRSettings.isDeviceActive || Mathf.Abs(yaw) < .001f) return;
+            if ((player&&player.VRActive) || MokraInput.EditingText || Mathf.Abs(yaw) < .001f) return;
             body.MoveRotation(body.rotation * Quaternion.Euler(0,yaw,0));
             yaw = 0;
         }

@@ -6,11 +6,12 @@ using Prism.Locomotion.AYLYN;
 namespace Mokra {
     // A single pose owner. XRNode poses are supplied by the installed OpenXR loader;
     // this does not require the missing XR Interaction Toolkit controller component.
-    [DefaultExecutionOrder(-200), DisallowMultipleComponent, RequireComponent(typeof(AYLYN))]
+    [DefaultExecutionOrder(-200), DisallowMultipleComponent]
     public sealed class MokraXRTracking : MonoBehaviour {
         [Header("Tracking references (raw poses, never IK bones)")]
         public Transform trackingSpace, head, leftController, rightController;
-        public AYLYN locomotion;
+        public AYLYN locomotion; // Legacy rigs only.
+        public GorillaLocomotion.Player gorilla;
         [Header("Tracking origin")]
         public bool preferFloorTracking = true;
         [Range(.8f, 2.2f)] public float deviceEyeHeight = 1.6f;
@@ -32,6 +33,8 @@ namespace Mokra {
 
         void Reset() { AssignReferences(); }
         public void AssignReferences() {
+            if(!gorilla)gorilla=GetComponent<GorillaLocomotion.Player>();
+            if(gorilla){if(!head&&gorilla.headCollider)head=gorilla.headCollider.transform;if(!leftController)leftController=gorilla.leftHandTransform;if(!rightController)rightController=gorilla.rightHandTransform;if(!trackingSpace&&head)trackingSpace=head.parent;return;}
             if (!locomotion) locomotion = GetComponent<AYLYN>();
             if (!locomotion) return;
             if (!head && locomotion.headCollider) head = locomotion.headCollider.transform;
@@ -55,7 +58,7 @@ namespace Mokra {
                     if (type == "UnityEngine.SpatialTracking.TrackedPoseDriver" || type == "UnityEngine.InputSystem.XR.TrackedPoseDriver" || type == "UnityEngine.XR.Interaction.Toolkit.XRController") driver.enabled = false;
                 }
             }
-            locomotion.trackingReady = false; locomotion.headTrackingReady = false;
+            SetSolverReady(false,false);
         }
         void Update() {
             HeadTracked = LeftTracked = RightTracked = false;
@@ -76,14 +79,15 @@ namespace Mokra {
         void SetState(string status) {
             Status = status;
             bool ready = Ready;
-            locomotion.trackingReady = ready;
-            locomotion.headTrackingReady = HeadTracked && focused && !paused;
+            SetSolverReady(ready,HeadTracked && focused && !paused);
             if (ready != wasReady || originChanged) {
-                locomotion.SynchronizeTrackingState();
+                SynchronizeSolver();
                 if (logTrackingChanges) Debug.Log("Mokra XR: " + status, this);
                 wasReady = ready; originChanged = false;
             }
         }
+        public void SynchronizeSolver(){if(gorilla)gorilla.InitializeValues();else if(locomotion)locomotion.SynchronizeTrackingState();}
+        void SetSolverReady(bool hands,bool hmd){if(gorilla){gorilla.trackingReady=hands;gorilla.headTrackingReady=hmd;}else if(locomotion){locomotion.trackingReady=hands;locomotion.headTrackingReady=hmd;}}
         bool Sample(XRNode node, Transform target) {
             var device = InputDevices.GetDeviceAtXRNode(node);
             if (!device.isValid || (device.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) && !tracked)) return false;
@@ -120,7 +124,7 @@ namespace Mokra {
             bool accepted=input.TryRecenter();if(accepted)originChanged=true;return accepted;
         }
         void Detach() { if (input != null) input.trackingOriginUpdated -= OriginChanged; input = null; offset = 0; }
-        void Suspend() { HeadTracked = LeftTracked = RightTracked = false; if (locomotion) {locomotion.trackingReady = false;locomotion.headTrackingReady = false;} wasReady = false; originChanged = true; }
+        void Suspend() { HeadTracked = LeftTracked = RightTracked = false; SetSolverReady(false,false); wasReady = false; originChanged = true; }
         void OnApplicationFocus(bool value) { focused = value; if (!value) Suspend(); }
         void OnApplicationPause(bool value) { paused = value; if (value) Suspend(); }
         void OnDisable() { Detach(); Suspend(); }

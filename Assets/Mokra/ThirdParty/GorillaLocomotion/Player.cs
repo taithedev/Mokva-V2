@@ -2,7 +2,7 @@
 {
     using UnityEngine;
 
-    [DefaultExecutionOrder(-50)]
+    [DefaultExecutionOrder(0)]
     [RequireComponent(typeof(Rigidbody))]
     public class Player : MonoBehaviour
     {
@@ -57,13 +57,37 @@
         public bool wasRightHandTouching;
 
         public bool disableMovement = false;
+        [Header("Local tracking ownership")]
+        public bool externallyTracked, trackingReady, headTrackingReady;
+        bool trackingWasReady;
+        Vector3 priorHead,priorLeft,priorRight;
+        void CaptureRaw(){priorHead=headCollider.transform.localPosition;priorLeft=leftHandTransform.localPosition;priorRight=rightHandTransform.localPosition;}
+        bool PoseJumped()=>(headCollider.transform.localPosition-priorHead).sqrMagnitude>.4225f||(leftHandTransform.localPosition-priorLeft).sqrMagnitude>.4225f||(rightHandTransform.localPosition-priorRight).sqrMagnitude>.4225f;
+        [Header("Body follows physical head height")]
+        public bool bodyFollowHead=true;
+        public float minimumBodyHeight=.35f, maximumBodyHeight=1.8f;
+        float bodyRadius;
+        Mokra.MokraXRTracking tracking;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetInstance()=>_instance=null;
+        public void SynchronizeTrackingState()=>InitializeValues();
+        void FixedUpdate(){if(externallyTracked&&playerRigidBody)playerRigidBody.useGravity=((Application.isEditor&&(!tracking||!tracking.VRActive))||headTrackingReady)&&Application.isFocused;}
+        void FollowBody(){
+            if(!bodyFollowHead||!bodyCollider||!headCollider)return;
+            var head=headCollider.transform;float floor=head.parent?head.parent.position.y:transform.position.y;
+            float scale=Mathf.Max(.001f,Mathf.Abs(bodyCollider.transform.lossyScale.y));
+            float height=Mathf.Clamp(head.position.y-floor-headCollider.radius*.5f,minimumBodyHeight,maximumBodyHeight);
+            bodyCollider.height=height/scale;bodyCollider.radius=Mathf.Min(bodyRadius,bodyCollider.height*.45f);
+            Vector3 center=new Vector3(head.position.x,floor+height*.5f,head.position.z);
+            if(bodyCollider.transform==transform)bodyCollider.center=transform.InverseTransformPoint(center);
+            else{bodyCollider.transform.rotation=Quaternion.Euler(0,head.eulerAngles.y,0);bodyCollider.transform.position=center-bodyCollider.transform.TransformVector(bodyCollider.center);}
+        }
 
         private void OnDestroy() { if (_instance == this) _instance = null; }
         private void Awake()
         {
             if (_instance != null && _instance != this)
             {
-                Destroy(this);
+                Debug.LogError("Duplicate active Gorilla locomotion disabled. Check local rig ownership.",this); enabled=false;
                 return;
             }
             else
@@ -77,7 +101,10 @@
         public void InitializeValues()
         {
             playerRigidBody = GetComponent<Rigidbody>();
+            if(!tracking)tracking=GetComponent<Mokra.MokraXRTracking>();
             if (!playerRigidBody || !headCollider || !bodyCollider || !leftHandFollower || !rightHandFollower || !leftHandTransform || !rightHandTransform) { enabled = false; return; }
+            if(bodyRadius<=0)bodyRadius=bodyCollider.radius;
+            FollowBody();
             velocityHistorySize = Mathf.Clamp(velocityHistorySize, 1, 60);
             if (velocityHistory == null || velocityHistory.Length != velocityHistorySize) velocityHistory = new Vector3[velocityHistorySize];
             else System.Array.Clear(velocityHistory, 0, velocityHistory.Length);
@@ -86,11 +113,12 @@
             wasLeftHandTouching = wasRightHandTouching = false;
             lastLeftHandPosition = CurrentLeftHandPosition();
             lastRightHandPosition = CurrentRightHandPosition();
-            leftHandFollower.position = lastLeftHandPosition;
-            rightHandFollower.position = lastRightHandPosition;
+            leftHandFollower.SetPositionAndRotation(lastLeftHandPosition,leftHandTransform.rotation);
+            rightHandFollower.SetPositionAndRotation(lastRightHandPosition,rightHandTransform.rotation);
             lastHeadPosition = headCollider.transform.position;
             velocityIndex = 0;
             lastPosition = transform.position;
+            CaptureRaw();
         }
 
         private Vector3 CurrentLeftHandPosition()
@@ -122,8 +150,14 @@
             return transformToModify.position + transformToModify.rotation * offsetVector;
         }
 
-        private void Update()
+        private void LateUpdate()
         {
+            if(externallyTracked){
+                bool ready=trackingReady&&Application.isFocused;
+                if(!ready){if(trackingWasReady){InitializeValues();playerRigidBody.velocity=new Vector3(0,Mathf.Min(0,playerRigidBody.velocity.y),0);}trackingWasReady=false;return;}
+                if(!trackingWasReady||PoseJumped()){InitializeValues();trackingWasReady=true;return;}
+            }
+            FollowBody();
             if (Time.deltaTime <= 0f || velocityHistory == null || !playerRigidBody) return;
             if (disableMovement) { playerRigidBody.velocity=Vector3.zero; InitializeValues(); return; }
             if (Time.deltaTime > .12f) { playerRigidBody.velocity=Vector3.zero; InitializeValues(); return; }
@@ -240,11 +274,12 @@
                 else if (!contact) playerRigidBody.velocity = previousVelocity;
             }
 
-            leftHandFollower.position = lastLeftHandPosition;
-            rightHandFollower.position = lastRightHandPosition;
+            leftHandFollower.SetPositionAndRotation(lastLeftHandPosition,leftHandTransform.rotation);
+            rightHandFollower.SetPositionAndRotation(lastRightHandPosition,rightHandTransform.rotation);
 
             wasLeftHandTouching = leftHandColliding;
             wasRightHandTouching = rightHandColliding;
+            CaptureRaw();
         }
 
         private bool IterativeCollisionSphereCast(Vector3 startPosition, float sphereRadius, Vector3 movementVector, float precision, out Vector3 endPosition, bool singleHand)
@@ -259,8 +294,10 @@
 
 
                 Vector3 firstPosition = endPosition;
-                gorillaSurface = hitInfo.collider.GetComponent<Surface>();
+                gorillaSurface = hitInfo.collider.GetComponentInParent<Surface>();
                 slipPercentage = gorillaSurface != null ? Mathf.Clamp01(gorillaSurface.slipPercentage) : (!singleHand ? defaultSlideFactor : 0.001f);
+                var material=hitInfo.collider.GetComponentInParent<Mokra.MokraHitSurface>();
+                if(!gorillaSurface&&material)slipPercentage=1-Mathf.Clamp01(material.friction);
                 movementToProjectedAboveCollisionPlane = Vector3.ProjectOnPlane(startPosition + movementVector - firstPosition, hitInfo.normal) * slipPercentage;
                 Vector3 slideEnd = firstPosition + movementToProjectedAboveCollisionPlane;
                 if (CollisionsSphereCast(firstPosition, sphereRadius, movementToProjectedAboveCollisionPlane, precision * precision, out var blockedSlide, out hitInfo))

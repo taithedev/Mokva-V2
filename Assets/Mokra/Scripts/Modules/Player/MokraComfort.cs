@@ -32,7 +32,7 @@ namespace Mokra {
         }
         void ApplyExtras(){
             AudioListener.volume=volume/100f;
-            if(aylyn){aylyn.turnMode=snapEnabled?Prism.Locomotion.AYLYN.TurnMode.Snap:Prism.Locomotion.AYLYN.TurnMode.None;aylyn.snapDegreesOverride=snapDegrees;aylyn.turnController=turnHand==0?Prism.Locomotion.AYLYN.ControllerChoice.Left:Prism.Locomotion.AYLYN.ControllerChoice.Right;aylyn.pcMouseSensitivity=sensitivity==0?1:sensitivity==1?1.6f:2.4f;}
+            if(aylyn&&aylyn.enabled){aylyn.turnMode=snapEnabled?Prism.Locomotion.AYLYN.TurnMode.Snap:Prism.Locomotion.AYLYN.TurnMode.None;aylyn.snapDegreesOverride=snapDegrees;aylyn.turnController=turnHand==0?Prism.Locomotion.AYLYN.ControllerChoice.Left:Prism.Locomotion.AYLYN.ControllerChoice.Right;aylyn.pcMouseSensitivity=sensitivity==0?1:sensitivity==1?1.6f:2.4f;}
             if(desktop)desktop.mouseSensitivity=sensitivity==0?.075f:sensitivity==1?.125f:.2f;
             if(lighting)lighting.maxRealtimeLights=detail==0?4:detail==1?5:8;
             if(player&&player.head){
@@ -76,7 +76,7 @@ namespace Mokra {
             PlayerPrefs.SetInt("Mokra.Haptics",haptics?1:0);PlayerPrefs.Save();ApplyExtras();
         }
         void LateUpdate(){
-            if(aylyn){
+            if(aylyn&&aylyn.enabled){
                 bool left=aylyn.wasLeftHandTouching,right=aylyn.wasRightHandTouching;
                 if(contactFeedback&&!GetComponent<MokraHitFeedback>()){if(left&&!lastL)MokraHaptics.Pulse(true,.12f,.035f);if(right&&!lastR)MokraHaptics.Pulse(false,.12f,.035f);}
                 lastL=left;lastR=right;return;

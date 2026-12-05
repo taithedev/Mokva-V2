@@ -24,8 +24,8 @@ var MOKRA = {
     EnableCreditGrants: false,
     MaxCreditGrant: 10000,
 
-    AdminMaxBanHours: 168,
-    ModeratorMaxBanHours: 24,
+    AdminMaxBanHours: 720,
+    ModeratorMaxBanHours: 720,
     OwnerMaxBanHours: 8760,
 
     EnablePlayerColors: true,
@@ -479,7 +479,7 @@ handlers.MokraStaffReport = function(args) {
  args=args||{};var actor=caller();if(roles(actor).Rank<2)throw 'Permission denied';
  var target=moderationTarget(args,actor);
  if(typeof args.Reason!=='string'||!args.Reason.trim()||args.Reason.trim().length>140)throw 'A report reason is required';
- return MOKRA_BASE.Ban({TargetPlayFabId:target,Reason:'Staff report: '+args.Reason.trim().slice(0,125),DurationInHours:24});
+ return MOKRA_BASE.Ban({TargetPlayFabId:target,Reason:'Staff report: '+args.Reason.trim().slice(0,125),DurationInHours:168});
 };
 
 // Read-only board data. Levels are server statistics, never Photon properties.

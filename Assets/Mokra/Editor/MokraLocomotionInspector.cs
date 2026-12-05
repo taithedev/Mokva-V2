@@ -8,8 +8,8 @@ namespace Mokra {
         public override void OnInspectorGUI() {
             DrawDefaultInspector();
             var tracking = (MokraXRTracking)target;
-            EditorGUILayout.HelpBox(Application.isPlaying ? tracking.Status + "\nHead: " + tracking.HeadTracked + "  Left: " + tracking.LeftTracked + "  Right: " + tracking.RightTracked : "Owns all three raw XR poses and floor/device origin. Aylyn owns contact followers; avatar IK and Photon consume those resolved poses.", MessageType.Info);
-            if (GUILayout.Button("Assign references from Aylyn")) { Undo.RecordObject(tracking, "Assign XR references"); tracking.AssignReferences(); EditorUtility.SetDirty(tracking); }
+            EditorGUILayout.HelpBox(Application.isPlaying ? tracking.Status + "\nHead: " + tracking.HeadTracked + "  Left: " + tracking.LeftTracked + "  Right: " + tracking.RightTracked : "Owns all three raw XR poses and floor/device origin. The selected locomotion solver owns contact followers; avatar IK and Photon consume those resolved poses.", MessageType.Info);
+            if (GUILayout.Button("Assign references from local locomotion")) { Undo.RecordObject(tracking, "Assign XR references"); tracking.AssignReferences(); EditorUtility.SetDirty(tracking); }
         }
     }
     [CustomEditor(typeof(AYLYN))]
