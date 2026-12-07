@@ -19,6 +19,7 @@ namespace Mokra {
             Vector3 correction = Vector3.zero; int count = 0;
             for (int i = 0; i < 2; i++) {
                 var h = hands[i]; bool left = i == 0;
+                if (!player.IsHandTracked(left)) { h.peer = null; h.armed = false; continue; }
                 var raw = left ? player.leftHand : player.rightHand;
                 var device = InputDevices.GetDeviceAtXRNode(left ? XRNode.LeftHand : XRNode.RightHand);
                 bool grip = device.TryGetFeatureValue(CommonUsages.gripButton, out bool down) && down;

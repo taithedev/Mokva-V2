@@ -44,10 +44,16 @@ namespace Mokra {
                 kb.Press(Array.FindIndex(kb.keys,k=>k.value=="CAPS"));kb.Press(Array.FindIndex(kb.keys,k=>k.value=="C"));Require((string)Field(terminal,"draft")=="a!C","Caps Lock changes letter case");
                 kb.Press(Array.FindIndex(kb.keys,k=>k.value=="ENTER"));Require(submitted=="a!C","Enter submits through the existing local form handler");
                 terminal.OpenScreen(MokraOS.Screen.Home);Call(terminal,"Draw");
-                foreach(var removed in new[]{MokraOS.Screen.Home,MokraOS.Screen.Wardrobe,MokraOS.Screen.Account,MokraOS.Screen.Party,MokraOS.Screen.Applications,MokraOS.Screen.Mods,MokraOS.Screen.Announcements,MokraOS.Screen.Safety}){terminal.OpenScreen(removed);Require((MokraOS.Screen)Field(terminal,"screen")==MokraOS.Screen.Rooms,"Removed M.O.S pages cannot be opened: "+removed);}
                 Call(terminal,"Draw");Require(terminal.canvas.GetComponentsInChildren<TMPro.TextMeshProUGUI>().Any(t=>t.gameObject.activeInHierarchy&&t.text=="M.O.S"),"M.O.S branding");
-                var ui=Field(terminal,"ui");var world=terminal.canvas.transform.TransformPoint(new Vector3(154-600,450-255,0));
+                var ui=Field(terminal,"ui");var world=terminal.canvas.transform.TransformPoint(new Vector3(221-600,450-328,0));
                 int hit=(int)ui.GetType().GetMethod("Touch").Invoke(ui,new object[]{world});Require(hit>=0,"Fingertip reaches an actual UI button");ui.GetType().GetMethod("Press").Invoke(ui,new object[]{hit});Require((MokraOS.Screen)Field(terminal,"screen")==MokraOS.Screen.Rooms,"Touching Rooms opens the Rooms page");
+                terminal.OpenScreen(MokraOS.Screen.Home);Call(terminal,"Draw");
+                world=terminal.canvas.transform.TransformPoint(new Vector3(601-600,450-328,0));
+                var normal=terminal.canvas.transform.forward;
+                int aim=(int)ui.GetType().GetMethod("Point").Invoke(ui,new object[]{new Ray(world-normal*.35f,normal),1f,(LayerMask)0});
+                Require(aim>=0,"Controller aim hits the Account button");ui.GetType().GetMethod("Press").Invoke(ui,new object[]{aim});
+                Require((MokraOS.Screen)Field(terminal,"screen")==MokraOS.Screen.Account,"Trigger target opens Account");
+                VerifyWardrobe(preview);
                 terminal.OpenScreen(MokraOS.Screen.Home);Call(terminal,"Draw");terminal.canvas.enabled=true;Canvas.ForceUpdateCanvases();
                 Capture(copy.transform,preview,"Runtime computer",new Vector3(.70f,.67f,-1.05f),new Vector3(0,.32f,0));
                 terminal.canvas.enabled=false;Capture(copy.transform,preview,"Powered off",new Vector3(.70f,.67f,-1.05f),new Vector3(0,.32f,0));
@@ -59,6 +65,24 @@ namespace Mokra {
             }finally{if(copy)Object.DestroyImmediate(copy);if(mini)Object.DestroyImmediate(mini);if(impostor)Object.DestroyImmediate(impostor);EditorSceneManager.ClosePreviewScene(preview);}
             File.WriteAllText("Logs/ComputerVerification/Report.json",JsonUtility.ToJson(new Report{checks=checks,unity=Application.unityVersion},true));
             Debug.Log("Mokra computer verification: "+checks+" checks passed.");
+        }
+        static void VerifyWardrobe(Scene preview) {
+            var source=Object.FindObjectsOfType<MokraWardrobe>().Single(screen=>screen.WardrobeOnly);
+            var copy=Object.Instantiate(source.gameObject);
+            try {
+                SceneManager.MoveGameObjectToScene(copy,preview);
+                var wardrobe=copy.GetComponent<MokraWardrobe>();
+                Call(wardrobe,"Awake");
+                Call(wardrobe,"Draw");
+                var ui=Field(wardrobe,"ui");
+                var screen=wardrobe.canvas.transform;
+                var point=screen.TransformPoint(new Vector3(1060-600,450-150,0));
+                var normal=screen.forward;
+                int aim=(int)ui.GetType().GetMethod("Point").Invoke(ui,new object[]{new Ray(point-normal*.35f,normal),1f,(LayerMask)0});
+                Require(aim>=0,"Controller aim hits the wardrobe color tab");
+                ui.GetType().GetMethod("Press").Invoke(ui,new object[]{aim});
+                Require((bool)Field(wardrobe,"wardrobeColors"),"Wardrobe clicks change the active tab");
+            } finally { Object.DestroyImmediate(copy); }
         }
         [Serializable]class Report{public int checks;public string unity;public string[] errors=Array.Empty<string>();}
         static void Capture(Transform root,Scene scene,string name,Vector3 from,Vector3 at,bool uiOnly=false){

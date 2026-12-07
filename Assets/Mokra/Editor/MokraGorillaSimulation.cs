@@ -55,7 +55,9 @@ namespace Mokra {
                 solver.locomotionEnabledLayers = 1 << 31; 
                 solver.maxArmLength = 1.5f; solver.minimumRaycastDistance = .05f;
                 solver.maxCorrectionSpeed = 8; solver.maxJumpSpeed = 6.5f;
-                solver.jumpMultiplier = 1.1f; solver.velocityHistorySize=8;solver.velocityLimit=.4f; solver.trackingReady = true;
+                solver.jumpMultiplier = 1.1f; solver.velocityHistorySize=8;solver.velocityLimit=.4f;
+                solver.externallyTracked=true;
+                solver.SetControllerTracking(true,true,twoHands);
                 var space = Child(root.transform, "Synthetic floor tracking space", Vector3.zero);
                 var head = Child(space, "Synthetic head", new Vector3(0,.9f,0));
                 solver.headCollider = head.gameObject.AddComponent<SphereCollider>(); solver.headCollider.radius = .15f;

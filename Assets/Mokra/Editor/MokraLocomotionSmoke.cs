@@ -25,7 +25,7 @@ namespace Mokra {
             EditorApplication.update+=Update;
             EditorApplication.delayCall+=()=>{if(File.Exists("Temp/MokraLocomotionSmoke.request")&&!EditorApplication.isPlayingOrWillChangePlaymode){File.Delete("Temp/MokraLocomotionSmoke.request");Begin();}};
         }
-        [MenuItem("Mokra/Locomotion/Run Desktop Play Mode Smoke Check")]
+        [MenuItem("Mokra/Locomotion/Run Quest Movement Smoke Check")]
         public static void Begin(){
             if(EditorApplication.isPlaying)throw new InvalidOperationException("Stop Play Mode first.");
             SessionState.SetBool(KeyName,true);EditorApplication.EnterPlaymode();
@@ -35,7 +35,7 @@ namespace Mokra {
             if(state==PlayModeStateChange.EnteredPlayMode){
                 started=EditorApplication.timeSinceStartup;sampled=released=steps=false;exceptions=0;errors.Clear();simulation="NOT RUN";
                 solver=UnityEngine.Object.FindObjectOfType<GorillaLocomotion.Player>();player=solver?solver.GetComponent<MokraPlayer>():null;body=solver?solver.GetComponent<Rigidbody>():null;
-                xr=player&&player.VRActive;Application.logMessageReceived+=Log;
+                xr=false;Application.logMessageReceived+=Log;
             }
             if(state==PlayModeStateChange.ExitingPlayMode){Application.logMessageReceived-=Log;Release();SessionState.SetBool(KeyName,false);}
         }
@@ -47,7 +47,10 @@ namespace Mokra {
             if(elapsed<2)return;
             try{
                 if(body){
-                    if(!sampled){sampled=true;position=body.position;travel=peakSpeed=0;}
+                    if(!sampled){
+                        sampled=true;position=body.position;travel=peakSpeed=0;
+                        xr=player&&player.VRActive;
+                    }
                     if(!xr&&Keyboard.current!=null&&elapsed<3)InputSystem.QueueStateEvent(Keyboard.current,new KeyboardState(Key.W));
                     else if(!released){Release();released=true;}
                     travel=Mathf.Max(travel,Vector3.ProjectOnPlane(body.position-position,Vector3.up).magnitude);
@@ -58,9 +61,9 @@ namespace Mokra {
                 var report=new StringBuilder("Mokra Gorilla migration Play Mode check\n");
                 report.AppendLine("XR runtime active: "+xr);
                 report.AppendLine("Gorilla initialized and enabled: "+(solver&&solver.isActiveAndEnabled));
-                report.AppendLine("Desktop gravity: "+(!xr&&body&&body.useGravity?"PASS":xr?"SKIPPED (XR active)":"FAIL"));
-                report.AppendLine("Injected W planar travel: "+travel.ToString("F3")+"m; peak speed: "+peakSpeed.ToString("F3")+"m/s");
-                report.AppendLine("Desktop movement: "+(xr?"SKIPPED (XR active)":travel>.05f&&peakSpeed>.1f?"PASS":"FAIL"));
+                report.AppendLine("Gravity waits for headset tracking: "+(xr?"SKIPPED (XR active)":body&&!body.useGravity?"PASS":"FAIL"));
+                report.AppendLine("Injected keyboard planar travel: "+travel.ToString("F3")+"m; peak speed: "+peakSpeed.ToString("F3")+"m/s");
+                report.AppendLine("Keyboard leaves the VR player stationary: "+(xr?"SKIPPED (XR active)":body&&travel<.01f&&peakSpeed<.01f?"PASS":"FAIL"));
                 report.AppendLine("Managed exceptions after startup: "+exceptions+"\n"+errors);
                 report.AppendLine(simulation);MokraInteractionsChecks.FinishPlay();
                 report.AppendLine("Physical tracking, haptics, audio loudness, two-client Photon and device performance remain untested.");

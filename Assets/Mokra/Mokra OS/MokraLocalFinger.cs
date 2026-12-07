@@ -20,7 +20,7 @@ namespace Mokra {
         }
         public static bool Accept(Collider collider, out MokraLocalFinger finger){
             finger=collider?collider.GetComponent<MokraLocalFinger>():null;
-            return collider && collider.enabled && collider.gameObject.activeInHierarchy && collider.CompareTag("FC") && finger && finger.IsLocal && (!Application.isPlaying||finger.owner.proxy.TrackingReady);
+            return collider && collider.enabled && collider.gameObject.activeInHierarchy && collider.CompareTag("FC") && finger && finger.IsLocal && (!Application.isPlaying||finger.owner.proxy.IsHandTracked(finger.left));
         }
     }
 }

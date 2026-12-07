@@ -78,7 +78,7 @@ namespace Mokra {
                 Object.DestroyImmediate(package);
             }
 
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            MokraLocomotionBuild.ConfigureBuildScenes();
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Could not save MainUPDATED.");
             AssetDatabase.SaveAssets();
@@ -147,14 +147,14 @@ namespace Mokra {
             if (!wardrobe.canvas || !wardrobe.loadout || !avatarBinding || !avatarBinding.avatar || !avatarBinding.outfit ||
                 wardrobe.player!=player ||
                 !prefabPlayer || !prefabRooms || prefabRooms.player!=prefabPlayer || !prefabRooms.loadout ||
-                EditorBuildSettings.scenes.Count(s => s.enabled)!=1 || EditorBuildSettings.scenes.Single(s => s.enabled).path!=ScenePath)
+                !MokraLocomotionBuild.HasQuestBuildScenes())
                 throw new InvalidOperationException("MainUPDATED or LiveNetwork prefab has incomplete references.");
             foreach(string name in new[]{"MOS Computer","Leaderboard","Wardrobe","Player"}){
                 var asset=AssetDatabase.LoadAssetAtPath<GameObject>(Folder+"/"+name+".prefab");
                 if(!asset || asset.GetComponentsInChildren<Transform>(true).Any(t=>GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject)>0))
                     throw new InvalidOperationException("Missing prefab or script: "+name);
             }
-            Debug.Log("LiveNetwork verification passed. MainUPDATED is the only enabled build scene.");
+            Debug.Log("LiveNetwork verification passed for MainUPDATED and the Quest build scene list.");
         }
     }
 }

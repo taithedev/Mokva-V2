@@ -99,10 +99,12 @@ public class MokraDoor : MonoBehaviourPunCallbacks
     private void OnTriggerEnter(Collider other)
     {
         if (Role != ComponentRole.Button || !other || Time.unscaledTime < nextPress || !door || door.Role != ComponentRole.Door) return;
+        bool localFinger = Mokra.MokraLocalFinger.Accept(other, out var trackedFinger);
+        if (!keycardScanner && trackedFinger && !localFinger) return;
         if (PhotonNetwork.InRoom)
         {
             PhotonView view = other.GetComponentInParent<PhotonView>();
-            if ((view && !view.IsMine) || (!view && requireLocalPhotonView)) return;
+            if ((view && !view.IsMine) || (!view && requireLocalPhotonView && (keycardScanner || !localFinger))) return;
         }
         int level = -1;
         if (keycardScanner)

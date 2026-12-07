@@ -10,7 +10,6 @@ namespace Mokra {
         public int volume=100, turnHand=1, detail=1, sensitivity=1;
         MokraPlayer player;
         Prism.Locomotion.AYLYN.AYLYN aylyn;
-        MokraDesktopView desktop;
         MokraFacilityLighting lighting;
         bool armed=true,lastL,lastR;
         void Awake(){
@@ -26,14 +25,12 @@ namespace Mokra {
             sensitivity=Mathf.Clamp(PlayerPrefs.GetInt("Mokra.Sensitivity",1),0,2);
         }
         void Start(){
-            desktop=GetComponent<MokraDesktopView>();
             lighting=FindObjectOfType<MokraFacilityLighting>();
             ApplyExtras();
         }
         void ApplyExtras(){
             AudioListener.volume=volume/100f;
-            if(aylyn&&aylyn.enabled){aylyn.turnMode=snapEnabled?Prism.Locomotion.AYLYN.TurnMode.Snap:Prism.Locomotion.AYLYN.TurnMode.None;aylyn.snapDegreesOverride=snapDegrees;aylyn.turnController=turnHand==0?Prism.Locomotion.AYLYN.ControllerChoice.Left:Prism.Locomotion.AYLYN.ControllerChoice.Right;aylyn.pcMouseSensitivity=sensitivity==0?1:sensitivity==1?1.6f:2.4f;}
-            if(desktop)desktop.mouseSensitivity=sensitivity==0?.075f:sensitivity==1?.125f:.2f;
+            if(aylyn&&aylyn.enabled){aylyn.turnMode=snapEnabled?Prism.Locomotion.AYLYN.TurnMode.Snap:Prism.Locomotion.AYLYN.TurnMode.None;aylyn.snapDegreesOverride=snapDegrees;aylyn.turnController=turnHand==0?Prism.Locomotion.AYLYN.ControllerChoice.Left:Prism.Locomotion.AYLYN.ControllerChoice.Right;}
             if(lighting)lighting.maxRealtimeLights=detail==0?4:detail==1?5:8;
             if(player&&player.head){
                 var cam=player.head.GetComponent<Camera>();
@@ -84,9 +81,10 @@ namespace Mokra {
             var loco=player.Locomotion;
             if(!player.TrackingReady||!loco){armed=false;lastL=lastR=false;return;}
             var device=InputDevices.GetDeviceAtXRNode(turnHand==0?XRNode.LeftHand:XRNode.RightHand);
-            if(snapEnabled&&device.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 axis)){
+            if(snapEnabled&&player.IsHandTracked(turnHand==0)&&device.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 axis)){
                 if(Mathf.Abs(axis.x)<.3f)armed=true;
-                if(armed&&Mathf.Abs(axis.x)>.75f&&Mathf.Abs(axis.y)<.55f){armed=false;loco.Turn(Mathf.Sign(axis.x)*snapDegrees);}
+                float threshold=sensitivity==0?.85f:sensitivity==1?.75f:.60f;
+                if(armed&&Mathf.Abs(axis.x)>threshold&&Mathf.Abs(axis.y)<.55f){armed=false;loco.Turn(Mathf.Sign(axis.x)*snapDegrees);}
             }
             bool l=loco.IsHandTouching(true),r=loco.IsHandTouching(false);
             if(contactFeedback&&!GetComponent<MokraHitFeedback>()){if(l&&!lastL)MokraHaptics.Pulse(true,.12f,.035f);if(r&&!lastR)MokraHaptics.Pulse(false,.12f,.035f);}

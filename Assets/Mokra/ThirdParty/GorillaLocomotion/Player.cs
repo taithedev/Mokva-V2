@@ -59,18 +59,33 @@
         public bool disableMovement = false;
         [Header("Local tracking ownership")]
         public bool externallyTracked, trackingReady, headTrackingReady;
-        bool trackingWasReady;
+        bool trackingWasReady, leftTracked, rightTracked, leftWasTracked, rightWasTracked;
         Vector3 priorHead,priorLeft,priorRight;
         void CaptureRaw(){priorHead=headCollider.transform.localPosition;priorLeft=leftHandTransform.localPosition;priorRight=rightHandTransform.localPosition;}
-        bool PoseJumped()=>(headCollider.transform.localPosition-priorHead).sqrMagnitude>.4225f||(leftHandTransform.localPosition-priorLeft).sqrMagnitude>.4225f||(rightHandTransform.localPosition-priorRight).sqrMagnitude>.4225f;
+        bool PoseJumped()=>(headCollider.transform.localPosition-priorHead).sqrMagnitude>.4225f||
+            (leftTracked&&leftWasTracked&&(leftHandTransform.localPosition-priorLeft).sqrMagnitude>.4225f)||
+            (rightTracked&&rightWasTracked&&(rightHandTransform.localPosition-priorRight).sqrMagnitude>.4225f);
         [Header("Body follows physical head height")]
         public bool bodyFollowHead=true;
         public float minimumBodyHeight=.35f, maximumBodyHeight=1.8f;
         float bodyRadius;
-        Mokra.MokraXRTracking tracking;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetInstance()=>_instance=null;
         public void SynchronizeTrackingState()=>InitializeValues();
-        void FixedUpdate(){if(externallyTracked&&playerRigidBody)playerRigidBody.useGravity=((Application.isEditor&&(!tracking||!tracking.VRActive))||headTrackingReady)&&Application.isFocused;}
+        public void SetControllerTracking(bool head,bool left,bool right) {
+            headTrackingReady=head;
+            leftTracked=left;
+            rightTracked=right;
+            trackingReady=head&&(left||right);
+        }
+        void FixedUpdate(){
+            if(!externallyTracked||!playerRigidBody)return;
+            bool headsetReady=headTrackingReady&&Application.isFocused;
+            playerRigidBody.useGravity=headsetReady;
+            if(!headsetReady){
+                playerRigidBody.velocity=Vector3.zero;
+                playerRigidBody.angularVelocity=Vector3.zero;
+            }
+        }
         void FollowBody(){
             if(!bodyFollowHead||!bodyCollider||!headCollider)return;
             var head=headCollider.transform;float floor=head.parent?head.parent.position.y:transform.position.y;
@@ -96,12 +111,12 @@
             }
             if (headCollider && bodyCollider && leftHandFollower && rightHandFollower) InitializeValues();
             else enabled = false;
+            if (externallyTracked && playerRigidBody) playerRigidBody.useGravity = false;
         }
 
         public void InitializeValues()
         {
             playerRigidBody = GetComponent<Rigidbody>();
-            if(!tracking)tracking=GetComponent<Mokra.MokraXRTracking>();
             if (!playerRigidBody || !headCollider || !bodyCollider || !leftHandFollower || !rightHandFollower || !leftHandTransform || !rightHandTransform) { enabled = false; return; }
             if(bodyRadius<=0)bodyRadius=bodyCollider.radius;
             FollowBody();
@@ -152,10 +167,20 @@
 
         private void LateUpdate()
         {
+            bool solveLeft=true,solveRight=true;
             if(externallyTracked){
                 bool ready=trackingReady&&Application.isFocused;
                 if(!ready){if(trackingWasReady){InitializeValues();playerRigidBody.velocity=new Vector3(0,Mathf.Min(0,playerRigidBody.velocity.y),0);}trackingWasReady=false;return;}
-                if(!trackingWasReady||PoseJumped()){InitializeValues();trackingWasReady=true;return;}
+                if(!trackingWasReady||PoseJumped()){
+                    InitializeValues();trackingWasReady=true;
+                    leftWasTracked=leftTracked;rightWasTracked=rightTracked;
+                    return;
+                }
+                solveLeft=leftTracked&&leftWasTracked;
+                solveRight=rightTracked&&rightWasTracked;
+                if(!solveLeft){lastLeftHandPosition=CurrentLeftHandPosition();wasLeftHandTouching=false;}
+                if(!solveRight){lastRightHandPosition=CurrentRightHandPosition();wasRightHandTouching=false;}
+                leftWasTracked=leftTracked;rightWasTracked=rightTracked;
             }
             FollowBody();
             if (Time.deltaTime <= 0f || velocityHistory == null || !playerRigidBody) return;
@@ -177,7 +202,7 @@
 
             Vector3 distanceTraveled = CurrentLeftHandPosition() - lastLeftHandPosition + Vector3.down * 2f * 9.8f * Mathf.Min(dt, .033f) * Mathf.Min(dt, .033f);
 
-            if (IterativeCollisionSphereCast(lastLeftHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, true))
+            if (solveLeft && IterativeCollisionSphereCast(lastLeftHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, true))
             {
 
                 firstIterationLeftHand = finalPosition - CurrentLeftHandPosition();
@@ -189,7 +214,7 @@
 
             distanceTraveled = CurrentRightHandPosition() - lastRightHandPosition + Vector3.down * 2f * 9.8f * Mathf.Min(dt, .033f) * Mathf.Min(dt, .033f);
 
-            if (IterativeCollisionSphereCast(lastRightHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, true))
+            if (solveRight && IterativeCollisionSphereCast(lastRightHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, true))
             {
                 firstIterationRightHand = finalPosition - CurrentRightHandPosition();
 
@@ -230,7 +255,7 @@
 
             distanceTraveled = CurrentLeftHandPosition() - lastLeftHandPosition;
 
-            if (IterativeCollisionSphereCast(lastLeftHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, !((leftHandColliding || wasLeftHandTouching) && (rightHandColliding || wasRightHandTouching))))
+            if (solveLeft && IterativeCollisionSphereCast(lastLeftHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, !((leftHandColliding || wasLeftHandTouching) && (rightHandColliding || wasRightHandTouching))))
             {
                 lastLeftHandPosition = finalPosition;
                 leftHandColliding = true;
@@ -243,7 +268,7 @@
 
             distanceTraveled = CurrentRightHandPosition() - lastRightHandPosition;
 
-            if (IterativeCollisionSphereCast(lastRightHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, !((leftHandColliding || wasLeftHandTouching) && (rightHandColliding || wasRightHandTouching))))
+            if (solveRight && IterativeCollisionSphereCast(lastRightHandPosition, minimumRaycastDistance, distanceTraveled, defaultPrecision, out finalPosition, !((leftHandColliding || wasLeftHandTouching) && (rightHandColliding || wasRightHandTouching))))
             {
                 lastRightHandPosition = finalPosition;
                 rightHandColliding = true;

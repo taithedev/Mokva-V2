@@ -23,7 +23,7 @@ namespace Mokra {
         public bool LeftTracked { get; private set; }
         public bool RightTracked { get; private set; }
         public bool VRActive => XRSettings.isDeviceActive || (input != null && input.running);
-        public bool Ready => HeadTracked && LeftTracked && RightTracked && focused && !paused;
+        public bool Ready => HeadTracked && (gorilla ? LeftTracked || RightTracked : LeftTracked && RightTracked) && focused && !paused;
         public string Status { get; private set; } = "Waiting for XR";
         readonly List<XRInputSubsystem> inputs = new List<XRInputSubsystem>(2);
         XRInputSubsystem input;
@@ -63,14 +63,14 @@ namespace Mokra {
         void Update() {
             HeadTracked = LeftTracked = RightTracked = false;
             EnsureSubsystem();
-            if (!VRActive) { SetState("Desktop controls active"); return; }
+            if (!VRActive) { SetState("Waiting for a VR headset"); return; }
             if (!focused || paused) { SetState("XR suspended while unfocused"); return; }
             if(!Mathf.Approximately(lastHeightAdjustment,heightAdjustment)){lastHeightAdjustment=heightAdjustment;originChanged=true;}
             if(input == null || !input.running) { SetState("Waiting for running XR input subsystem"); return; }
             HeadTracked = Sample(XRNode.Head, head);
             LeftTracked = Sample(XRNode.LeftHand, leftController);
             RightTracked = Sample(XRNode.RightHand, rightController);
-            SetState(Ready ? "Head and both controllers tracked" : "Waiting for tracked head / left / right controller");
+            SetState(Ready ? (LeftTracked && RightTracked ? "Head and both controllers tracked" : "One controller tracked") : "Waiting for headset and controller tracking");
             if (!Ready && Time.unscaledTime >= nextWarning) {
                 nextWarning = Time.unscaledTime + 10;
                 Debug.LogWarning($"Mokra XR waiting: head={HeadTracked}, left={LeftTracked}, right={RightTracked}. Check runtime, controller connection and OpenXR interaction profile.", this);
@@ -87,7 +87,10 @@ namespace Mokra {
             }
         }
         public void SynchronizeSolver(){if(gorilla)gorilla.InitializeValues();else if(locomotion)locomotion.SynchronizeTrackingState();}
-        void SetSolverReady(bool hands,bool hmd){if(gorilla){gorilla.trackingReady=hands;gorilla.headTrackingReady=hmd;}else if(locomotion){locomotion.trackingReady=hands;locomotion.headTrackingReady=hmd;}}
+        void SetSolverReady(bool hands,bool hmd){
+            if(gorilla)gorilla.SetControllerTracking(hmd,hands&&LeftTracked,hands&&RightTracked);
+            else if(locomotion){locomotion.trackingReady=hands;locomotion.headTrackingReady=hmd;}
+        }
         bool Sample(XRNode node, Transform target) {
             var device = InputDevices.GetDeviceAtXRNode(node);
             if (!device.isValid || (device.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) && !tracked)) return false;

@@ -15,17 +15,13 @@ namespace Mokra {
         public MokraCosmeticDisplay outfit;
         [Range(1, 2)] public float desktopEyeHeight = 1.6f;
         Recorder recorder;
-        MokraXRTracking tracking;
         float nextRecorderCheck;
-        bool modeSet, desktopConfigured;
         void Awake() {
-            tracking = GetComponent<MokraXRTracking>();
             MokraLocalFinger.BindExisting(this);
             if (proxy) proxy.enabled = true;
             if (avatar && proxy) {
                 avatar.head = proxy.head;
-                avatar.leftHand = leftTarget ? leftTarget : proxy.leftHand;
-                avatar.rightHand = rightTarget ? rightTarget : proxy.rightHand;
+                avatar.leftHand = avatar.rightHand = null;
                 avatar.useLocalFingerInput = true;
             }
         }
@@ -35,17 +31,6 @@ namespace Mokra {
         void ApplyOutfit() { if (outfit && loadout) outfit.Apply(loadout.Snapshot()); }
         void Update() {
             if (!proxy || (!locomotion && !gorilla) || !proxy.head) return;
-            bool desktop = !(tracking ? tracking.VRActive : UnityEngine.XR.XRSettings.isDeviceActive);
-            if(locomotion&&locomotion.enabled)locomotion.desktopInputBlocked = MokraInput.EditingText;
-            if (!modeSet || desktopConfigured != desktop) {
-                modeSet = true; desktopConfigured = desktop;
-                if (desktop) {
-                    var space = tracking && tracking.trackingSpace ? tracking.trackingSpace : proxy.head.parent;
-                    proxy.head.SetPositionAndRotation(space.TransformPoint(Vector3.up * desktopEyeHeight), space.rotation);
-                    proxy.CaptureExternalSpawn();
-                }
-                if(gorilla)gorilla.InitializeValues();else if(locomotion)locomotion.SynchronizeTrackingState();
-            }
             if (!recorder && Time.unscaledTime >= nextRecorderCheck) {
                 nextRecorderCheck = Time.unscaledTime + 2; recorder = FindObjectOfType<Recorder>();
             }
@@ -53,13 +38,15 @@ namespace Mokra {
         }
         void LateUpdate() {
             if (!proxy || (!locomotion && !gorilla) || !proxy.head) return;
-            // Desktop simulation never runs when an XR device is active, including tracking loss.
-            if (!(tracking ? tracking.VRActive : UnityEngine.XR.XRSettings.isDeviceActive)) {
-                proxy.leftHand.SetPositionAndRotation(proxy.head.TransformPoint(new Vector3(-.32f, -.4f, .48f)), proxy.head.rotation);
-                proxy.rightHand.SetPositionAndRotation(proxy.head.TransformPoint(new Vector3(.32f, -.4f, .48f)), proxy.head.rotation);
-            }
-            if (leftTarget && proxy.LeftContact) leftTarget.SetPositionAndRotation(proxy.LeftContact.position, proxy.leftHand.rotation);
-            if (rightTarget && proxy.RightContact) rightTarget.SetPositionAndRotation(proxy.RightContact.position, proxy.rightHand.rotation);
+            if (!avatar) return;
+            avatar.leftHand = BindHand(true, leftTarget, proxy.LeftContact, proxy.leftHand);
+            avatar.rightHand = BindHand(false, rightTarget, proxy.RightContact, proxy.rightHand);
+        }
+        Transform BindHand(bool left, Transform target, Transform contact, Transform controller) {
+            if (!proxy.IsHandTracked(left) || !contact || !controller) return null;
+            if (!target) return controller;
+            target.SetPositionAndRotation(contact.position, controller.rotation);
+            return target;
         }
     }
 }

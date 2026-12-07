@@ -72,7 +72,7 @@ namespace Mokra {
             var rect=(RectTransform)canvasRoot.transform;rect.sizeDelta=new Vector2(1200,680);rect.localScale=Vector3.one*.0024f;
             queueBoard.canvas=canvasRoot.GetComponent<Canvas>();queueBoard.canvas.renderMode=RenderMode.WorldSpace;queueBoard.canvas.worldCamera=camera;queueBoard.Preview();
             foreach(var component in new Component[]{player,binding,rooms,services,account,game,recovery,screen})if(component)Dirty(component);
-            var builds=EditorBuildSettings.scenes.ToList();if(!builds.Any(entry=>entry.path==ScenePath))builds.Add(new EditorBuildSettingsScene(ScenePath,true));EditorBuildSettings.scenes=builds.ToArray();
+            MokraLocomotionBuild.ConfigureBuildScenes();
             EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();
             Selection.activeGameObject=assembly;
             if(SceneView.lastActiveSceneView)SceneView.lastActiveSceneView.LookAt(new Vector3(0,2,1),Quaternion.Euler(8,0,0),9);

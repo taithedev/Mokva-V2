@@ -23,6 +23,8 @@ namespace Mokra {
         float nextStats;
         readonly Dictionary<int, string> peerOutfits = new();
         readonly Dictionary<int, MokraRemoteRig> peers = new();
+        internal bool IsPeerNear(int actorNumber, Vector3 center, float radiusSquared) =>
+            peers.TryGetValue(actorNumber, out var rig) && rig && rig.HasRecentHeadPose(center, radiusSquared);
         string[] published;
         float nextPose,nextFace; readonly float[] posePacket=new float[27]; readonly byte[] sentFace=new byte[24]; float faceHeartbeat;
         bool cancelling;

@@ -172,7 +172,7 @@ namespace Mokra {
 
         public void OpenScreen(MokraOS.Screen next) {
             if(WardrobeOnly)next=MokraOS.Screen.Wardrobe;
-            else if(next!=MokraOS.Screen.Rooms&&next!=MokraOS.Screen.NameEntry&&next!=MokraOS.Screen.Party&&
+            else if(next!=MokraOS.Screen.Home&&next!=MokraOS.Screen.Account&&next!=MokraOS.Screen.Rooms&&next!=MokraOS.Screen.NameEntry&&next!=MokraOS.Screen.Party&&
                 next!=MokraOS.Screen.Customization&&next!=MokraOS.Screen.Settings&&next!=MokraOS.Screen.Staff&&
                 next!=MokraOS.Screen.TextEntry&&next!=MokraOS.Screen.CodeEntry&&next!=MokraOS.Screen.Safety)next=MokraOS.Screen.Rooms;
             EndEntry();ui?.ResetFocus();
@@ -252,7 +252,7 @@ namespace Mokra {
                 screenContent.localScale = Vector3.one * scale;
             }
             canvas.enabled = visible;
-            if (!visible) { leftTouch = rightTouch = false; portrait?.Tick(false,false);propPreview?.Tick(false); return; }
+            if (!visible) { leftDown=rightDown=leftTouch=rightTouch=false; portrait?.Tick(false,false);propPreview?.Tick(false); return; }
             if((screen==MokraOS.Screen.TextEntry||screen==MokraOS.Screen.NameEntry||screen==MokraOS.Screen.CodeEntry)&&Time.unscaledTime>=nextCursor){nextCursor=Time.unscaledTime+.25f;dirty=true;}
 
 
@@ -264,11 +264,13 @@ namespace Mokra {
             if (dirty) { Draw(); dirty = false; }
             propPreview?.Tick(screen==MokraOS.Screen.Staff&&controlTab=="objects");
             portrait?.Tick(screen == MokraOS.Screen.Wardrobe || screen == MokraOS.Screen.Account || screen == MokraOS.Screen.Customization || screen==MokraOS.Screen.Staff&&controlTab=="testing"&&services&&services.Permission("DeveloperMenu"), screen == MokraOS.Screen.Wardrobe || screen == MokraOS.Screen.Customization);
-            if (!portable && MokraOSMenu.IsOpen) { leftTouch=rightTouch=false; return; }
-            if (screen == MokraOS.Screen.NameEntry || screen == MokraOS.Screen.CodeEntry || screen == MokraOS.Screen.TextEntry || EditingColor)ReadKeyboard();
-            RenewTesting();ReadNavigation();
+            if (!portable && MokraOSMenu.IsOpen) { leftDown=rightDown=leftTouch=rightTouch=false; return; }
+            bool editorInput=Application.isEditor&&(!player||!player.VRActive);
+            if (editorInput&&(screen == MokraOS.Screen.NameEntry || screen == MokraOS.Screen.CodeEntry || screen == MokraOS.Screen.TextEntry || EditingColor))ReadKeyboard();
+            RenewTesting();
+            if(editorInput)ReadNavigation();
             if(Mathf.Abs(scrollOffset)>.01f){scrollOffset=0;ui.ScrollOffset(scrollOffset);dirty=true;}
-            if(Mouse.current!=null&&Mathf.Abs(Mouse.current.scroll.ReadValue().y)>.1f&&(screen==MokraOS.Screen.Wardrobe&&!wardrobeColors||screen==MokraOS.Screen.Staff)){int direction=Mouse.current.scroll.ReadValue().y>0?-1:1;if(screen==MokraOS.Screen.Wardrobe)page=Mathf.Max(0,page+direction);else controlPage=Mathf.Max(0,controlPage+direction);scrollOffset=0;Invalidate();}
+            if(editorInput&&Mouse.current!=null&&Mathf.Abs(Mouse.current.scroll.ReadValue().y)>.1f&&(screen==MokraOS.Screen.Wardrobe&&!wardrobeColors||screen==MokraOS.Screen.Staff)){int direction=Mouse.current.scroll.ReadValue().y>0?-1:1;if(screen==MokraOS.Screen.Wardrobe)page=Mathf.Max(0,page+direction);else controlPage=Mathf.Max(0,controlPage+direction);scrollOffset=0;Invalidate();}
             if (!desktopOverlay && player && player.TrackingReady) {
                 int left = Hand(XRNode.LeftHand, player.leftHand, InputMode != 2, ref leftDown, ref leftTouch);
                 int right = Hand(XRNode.RightHand, player.rightHand, InputMode != 1, ref rightDown, ref rightTouch);
@@ -276,7 +278,7 @@ namespace Mokra {
             } else {
                 leftDown = rightDown = leftTouch = rightTouch = false;
                 var mouse = Mouse.current;
-                if (mouse == null || XRSettings.isDeviceActive) return;
+                if (!editorInput || mouse == null) { ui.Hover(-1); return; }
                 int hit = desktopOverlay ? ui.ScreenPoint(mouse.position.ReadValue()) :
                     ui.Point(viewCamera.ScreenPointToRay(mouse.position.ReadValue()), reach, obstruction);
                 ui.Hover(hit);
@@ -285,42 +287,45 @@ namespace Mokra {
             }
         }
 
-        MokraLocalFinger[] localFingers;
-        Vector3 Tip(Transform hand, bool left) {
-            if(localFingers==null)localFingers=FindObjectsOfType<MokraLocalFinger>();
-            foreach(var finger in localFingers)if(finger&&finger.left==left&&finger.IsLocal&&finger.owner.proxy==player&&finger.name=="FC Index")return finger.GetComponent<Collider>().bounds.center;
-            return hand.position+hand.forward*.075f;
-        }
+        MokraLocalFinger[] localFingers=Array.Empty<MokraLocalFinger>();
+        float nextFingerScan;
+        int lastActivationFrame=-1;
 
         int Hand(XRNode node, Transform hand, bool allowed, ref bool wasDown, ref bool wasTouching) {
-            if (!allowed || !hand) { wasDown = wasTouching = false; return -1; }
+            bool left=node==XRNode.LeftHand;
+            if (!allowed || !hand || !player.IsHandTracked(left)) { wasDown = wasTouching = false; return -1; }
             var device = InputDevices.GetDeviceAtXRNode(node);
-            if (!device.TryGetFeatureValue(CommonUsages.isTracked, out var tracked) || !tracked) {
-                wasDown = wasTouching = false;
-                return -1;
+            bool down = device.TryGetFeatureValue(CommonUsages.triggerButton, out var pressed)
+                ? pressed : device.TryGetFeatureValue(CommonUsages.trigger,out float trigger)&&trigger>.65f;
+            int aim=ui.Point(new Ray(hand.position,hand.forward),reach,obstruction);
+            if(Time.unscaledTime>=nextFingerScan){
+                var binding=player.GetComponent<MokraTrackedAvatarBinding>();
+                localFingers=binding&&binding.avatar?binding.avatar.GetComponentsInChildren<MokraLocalFinger>():Array.Empty<MokraLocalFinger>();
+                nextFingerScan=Time.unscaledTime+1;
             }
-            bool down = device.TryGetFeatureValue(CommonUsages.triggerButton, out var pressed) && pressed;
-            var ray = new Ray(hand.position, hand.forward);
-            int aim = -1; // VR UI requires physical finger contact.
-            var tip = Tip(hand,node==XRNode.LeftHand);
+            var tip=hand.TransformPoint(Vector3.forward*.075f);
             int touch = -1;
-            foreach(var finger in localFingers)if(finger&&finger.left==(node==XRNode.LeftHand)&&finger.owner&&finger.owner.proxy==player&&MokraLocalFinger.Accept(finger.GetComponent<Collider>(),out _)){
-                int hit=finger.Touch(ui);if(hit>=0){touch=hit;break;}
+            foreach(var finger in localFingers){
+                if(!finger||finger.left!=left||!MokraLocalFinger.Accept(finger.GetComponent<Collider>(),out _))continue;
+                if(finger.name=="FC Index")tip=finger.GetComponent<Collider>().bounds.center;
+                int hit=finger.Touch(ui);if(hit>=0&&touch<0)touch=hit;
             }
             bool home = NearKey(homeKey, tip), back = NearKey(backKey, tip);
             bool touching = touch >= 0 || home || back;
             bool activated = false;
-            if (touching && !wasTouching) {
+            int hitTarget=touch>=0?touch:aim;
+            if (lastActivationFrame!=Time.frameCount && (touching && !wasTouching || down && !wasDown && hitTarget>=0)) {
                 if (home) OpenScreen(MokraOS.Screen.Home);
                 else if (back) GoBack();
-                else ui.Press(touch);
+                else ui.Press(hitTarget);
+                lastActivationFrame=Time.frameCount;
                 activated = true;
             }
-            if(touch>=0&&wasTouching)ui.Drag(touch);
+            if(!activated&&hitTarget>=0&&(touch>=0&&wasTouching||down&&wasDown))ui.Drag(hitTarget);
             if (activated) {MokraHaptics.Pulse(node == XRNode.LeftHand, .25f, .055f);if(MokraHitFeedback.Local)MokraHitFeedback.Local.Tap(node==XRNode.LeftHand,tip);}
             wasTouching = touching;
             wasDown = down;
-            return touch >= 0 ? touch : aim;
+            return hitTarget;
         }
 
         bool NearKey(Transform key, Vector3 tip) =>

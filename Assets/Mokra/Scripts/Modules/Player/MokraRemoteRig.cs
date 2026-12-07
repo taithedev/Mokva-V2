@@ -12,6 +12,9 @@ namespace Mokra {
         public string UserId {get;set;}
         public bool AllowGrabbing { get; set; } = true;
         public bool HasFreshPose => isActiveAndEnabled && received && historyNewest>=0 && Time.unscaledTime-historyTimes[historyNewest]<=3;
+        internal bool HasRecentHeadPose(Vector3 center, float radiusSquared) =>
+            received && historyNewest >= 0 && Time.unscaledTime - historyTimes[historyNewest] <= 1f &&
+            (positions[0] - center).sqrMagnitude <= radiusSquared;
         public bool CanBeGrabbed => AllowGrabbing && HasFreshPose;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetActive() => active.Clear();
         void OnEnable() { if (!active.Contains(this)) active.Add(this); }
@@ -41,7 +44,8 @@ namespace Mokra {
         static void Segment(Transform target,Vector3 a,Vector3 b,float radius,Vector3 hand,ref float closest,ref Transform anchor,ref Vector3 point){Vector3 v=b-a;Vector3 center=a+v*Mathf.Clamp01(Vector3.Dot(hand-a,v)/Mathf.Max(.0001f,v.sqrMagnitude));Consider(target,center,radius,hand,ref closest,ref anchor,ref point);}
         static void Consider(Transform target, Vector3 center, float radius, Vector3 hand, ref float closest, ref Transform anchor, ref Vector3 point) {
             if (!target) return; Vector3 offset = hand - center;
-            float distance = Mathf.Max(0, offset.magnitude - radius); if (distance > closest) return;
+            float distance = offset.magnitude - radius;
+            if (distance > closest || (anchor && Mathf.Approximately(distance, closest))) return;
             closest = distance; anchor = target; point = center + Vector3.ClampMagnitude(offset, radius);
         }
         readonly Vector3[] positions = new Vector3[3];

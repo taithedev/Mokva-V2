@@ -10,7 +10,7 @@ using Object=UnityEngine.Object;
 
 namespace Mokra {
     public static partial class MokraMonsterSceneSetup {
-        const string MainPath="Assets/Mokra/Generated/Main.unity";
+        const string MainPath=MokraLocomotionBuild.MainScene;
         static MokraWardrobe MainComputer(Scene scene)=>scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<MokraWardrobe>(true)).First(board=>!board.portable&&board.name=="Mokra Spawn Screen");
         public static void InspectMainComputer(){
             var preview=EditorSceneManager.OpenScene(MainPath,OpenSceneMode.Additive);

@@ -11,12 +11,19 @@ namespace Mokra {
             public Vector3 rotationOffset;
             [NonSerialized] public float upperLength, lowerLength;
             [NonSerialized] public Quaternion tipOffset;
+            [NonSerialized] public Quaternion upperRest, lowerRest, tipRest;
+            [NonSerialized] public Vector3 lowerOffset, tipPosition;
             public bool Ready => upper && lower && tip && upperLength > .001f && lowerLength > .001f;
             public void Initialize() {
                 if (!upper || !lower || !tip) return;
                 upperLength = Vector3.Distance(upper.position, lower.position);
                 lowerLength = Vector3.Distance(lower.position, tip.position);
                 tipOffset = Quaternion.identity;
+                upperRest = upper.localRotation;
+                lowerRest = lower.localRotation;
+                tipRest = tip.localRotation;
+                lowerOffset = lower.localPosition;
+                tipPosition = tip.localPosition;
             }
         }
         [Serializable]
@@ -39,6 +46,8 @@ namespace Mokra {
         public Vector3 leftHandEuler, rightHandEuler;
         public Vector3 curlAxis = Vector3.right;
         public float maxCurl = 75, bodyYawSpeed = 8;
+        [Range(0f, .25f)] public float firstPersonEyeClearance;
+        [Range(1f, 1.6f)] public float maximumArmExtension = 1f;
         public bool useLocalFingerInput = true, followBodyPosition;
         public float[] FingerCurls => curls;
         readonly float[] curls = new float[6];
@@ -78,6 +87,7 @@ namespace Mokra {
             if (!chain.upper) chain.upper = Find("UpperArm." + side);
             if (!chain.lower) chain.lower = Find("LowerArm." + side);
             if (!chain.tip) chain.tip = Find("Hand." + side);
+            if (!chain.pole) chain.pole = Find("ElbowPole." + side);
             chain.Initialize();
             var index = Find("Index1." + side);
             if (!chain.Ready || !index) return;
@@ -95,6 +105,7 @@ namespace Mokra {
         #region Pose
         void LateUpdate() {
             if (!ready || !head) return;
+            transform.rotation *= Quaternion.Inverse(appliedSway);
             if (bodyTarget && followBodyPosition) transform.position = bodyTarget.position;
             Vector3 forward = Vector3.ProjectOnPlane(bodyTarget ? bodyTarget.forward : head.forward, Vector3.up);
             if (forward.sqrMagnitude > .0001f) {
@@ -102,7 +113,6 @@ namespace Mokra {
                 transform.rotation = Quaternion.Slerp(transform.rotation, want, 1 - Mathf.Exp(-bodyYawSpeed * Time.deltaTime));
             }
             if(secondaryMotion&&Time.deltaTime>0&&Time.deltaTime<.12f){
-                transform.rotation*=Quaternion.Inverse(appliedSway);
                 Vector3 velocity=swaySampled?(head.position-priorBodyPosition)/Time.deltaTime:Vector3.zero;
                 Vector3 acceleration=swaySampled?Vector3.ClampMagnitude((velocity-priorBodyVelocity)/Time.deltaTime,12):Vector3.zero;
                 var local=transform.InverseTransformDirection(acceleration);
@@ -110,32 +120,43 @@ namespace Mokra {
                 sway=Vector2.SmoothDamp(sway,want,ref swayVelocity,.13f,100,Time.deltaTime);
                 appliedSway=Quaternion.Euler(sway.x,0,sway.y);transform.rotation*=appliedSway;
                 priorBodyPosition=head.position;priorBodyVelocity=velocity;swaySampled=true;
-            }else{transform.rotation*=Quaternion.Inverse(appliedSway);appliedSway=Quaternion.identity;swaySampled=false;sway=Vector2.zero;swayVelocity=Vector2.zero;}
+            }else{appliedSway=Quaternion.identity;swaySampled=false;sway=Vector2.zero;swayVelocity=Vector2.zero;}
             headBone.rotation = head.rotation * headOffset;
             Vector3 eyes = eyeL && eyeR ? (eyeL.position + eyeR.position) * .5f : headBone.position;
-            transform.position += head.position - eyes;
-            Solve(leftArm, leftHand, leftHandEuler, new Vector3(1, -1, -1));
-            Solve(rightArm, rightHand, rightHandEuler, new Vector3(-1, -1, -1));
-            foreach (var chain in additionalChains) Solve(chain, chain.target, chain.rotationOffset, Vector3.back);
+            transform.position += head.position - head.forward * firstPersonEyeClearance - eyes;
+            Solve(leftArm, leftHand, leftHandEuler, new Vector3(-1, -1, -1), maximumArmExtension);
+            Solve(rightArm, rightHand, rightHandEuler, new Vector3(1, -1, -1), maximumArmExtension);
+            foreach (var chain in additionalChains) Solve(chain, chain.target, chain.rotationOffset, Vector3.back, 1f);
             if (useLocalFingerInput) SampleFingers(curls);
             foreach (var finger in fingers) {
                 if (finger.channel < 0 || finger.channel >= curls.Length) continue;
+                if (finger.rest == null) finger.Initialize();
                 for (int i = 0; i < finger.bones.Length; i++) if (finger.bones[i])
                     finger.bones[i].localRotation = finger.rest[i] * Quaternion.AngleAxis(curls[finger.channel] * finger.curlDegrees, finger.axis);
             }
         }
-        void Solve(Chain chain, Transform target, Vector3 offset, Vector3 defaultPole) {
-            if (!chain.Ready || !target) return;
+        void Solve(Chain chain, Transform target, Vector3 offset, Vector3 defaultPole, float maxExtension) {
+            if (!chain.Ready) return;
+            chain.upper.localRotation = chain.upperRest;
+            chain.lower.SetLocalPositionAndRotation(chain.lowerOffset, chain.lowerRest);
+            chain.tip.SetLocalPositionAndRotation(chain.tipPosition, chain.tipRest);
+            if (!target) return;
             Vector3 root = chain.upper.position, delta = target.position - root;
             if (delta.sqrMagnitude < .000001f) return;
-            float distance = Mathf.Clamp(delta.magnitude, Mathf.Abs(chain.upperLength - chain.lowerLength) + .0001f, chain.upperLength + chain.lowerLength - .0001f);
+            float reach = chain.upperLength + chain.lowerLength;
+            float stretch = Mathf.Clamp(delta.magnitude / (reach * .98f), 1f, maxExtension);
+            float upperLength = chain.upperLength * stretch, lowerLength = chain.lowerLength * stretch;
+            chain.lower.localPosition = chain.lowerOffset * stretch;
+            chain.tip.localPosition = chain.tipPosition * stretch;
+            float distance = Mathf.Clamp(delta.magnitude, Mathf.Abs(upperLength - lowerLength) + .0001f, upperLength + lowerLength - .0001f);
             Vector3 direction = delta.normalized;
             Vector3 pole = chain.pole ? chain.pole.position - root : transform.TransformDirection(defaultPole);
             Vector3 bend = Vector3.ProjectOnPlane(pole, direction).normalized;
-            if (bend.sqrMagnitude < .01f) bend = Vector3.Cross(direction, transform.right).normalized;
-            float cosine = (chain.upperLength * chain.upperLength + distance * distance - chain.lowerLength * chain.lowerLength) / (2 * chain.upperLength * distance);
+            if (bend.sqrMagnitude < .01f) bend = Vector3.ProjectOnPlane(transform.up, direction).normalized;
+            if (bend.sqrMagnitude < .01f) bend = Vector3.ProjectOnPlane(transform.forward, direction).normalized;
+            float cosine = (upperLength * upperLength + distance * distance - lowerLength * lowerLength) / (2 * upperLength * distance);
             float angle = Mathf.Acos(Mathf.Clamp(cosine, -1, 1));
-            Vector3 elbow = root + (direction * Mathf.Cos(angle) + bend * Mathf.Sin(angle)) * chain.upperLength;
+            Vector3 elbow = root + (direction * Mathf.Cos(angle) + bend * Mathf.Sin(angle)) * upperLength;
             chain.upper.rotation = Quaternion.FromToRotation(chain.lower.position - root, elbow - root) * chain.upper.rotation;
             chain.lower.rotation = Quaternion.FromToRotation(chain.tip.position - chain.lower.position, root + direction * distance - chain.lower.position) * chain.lower.rotation;
             chain.tip.rotation = target.rotation * Quaternion.Euler(offset) * chain.tipOffset;

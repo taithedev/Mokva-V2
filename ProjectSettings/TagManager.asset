@@ -33,6 +33,8 @@ TagManager:
   - SamplesInfoPanel
   - QDSUIToggleCheckboxRadio
   - FC
+  - sNOW
+  - Snow
   layers:
   - Default
   - TransparentFX
@@ -57,7 +59,7 @@ TagManager:
   - 
   - 
   - 
-  - 
+  - Snow
   - 
   - 
   - 

@@ -30,7 +30,6 @@ namespace Mokra {
 
         internal static void InstallInScene(Scene scene) {
             var player = InScene<MokraPlayer>(scene).Single();
-            if (!player.TryGetComponent<MokraDesktopView>(out _)) player.gameObject.AddComponent<MokraDesktopView>();
             var account = InScene<MokraPlayFab>(scene).Single();
             var round = InScene<MokraRound>(scene).Single();
             var lighting = InScene<MokraFacilityLighting>(scene).Single();

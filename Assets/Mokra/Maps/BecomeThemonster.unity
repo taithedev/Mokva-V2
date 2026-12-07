@@ -57325,11 +57325,8 @@ MonoBehaviour:
   handSurfaces:
     serializedVersion: 2
     m_Bits: 1
-  armStrength: 1.2
-  moveSpeed: 3.5
   maxSpeed: 7
   grabRadius: 0.18
-  desktopJumpSpeed: 4.6
   externalTracking: 1
   preferFloorTracking: 1
   deviceOriginEyeHeight: 1.6
@@ -57339,7 +57336,6 @@ MonoBehaviour:
   momentumWindow: 0.075
   handCorrectionSpeed: 8
   launchThreshold: 0.35
-  desktopAcceleration: 16
 --- !u!4 &1751644719
 Transform:
   m_ObjectHideFlags: 0
@@ -65809,6 +65805,7 @@ MonoBehaviour:
   standalone: 0
   standaloneCatalog: {fileID: 0}
   canvas: {fileID: 437154161}
+  visibilityZone: {fileID: 0}
   display: {fileID: 58679535}
   displayTurntable: {fileID: 0}
   homeKey: {fileID: 0}
@@ -65818,7 +65815,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 1
   reach: 4
-  startScreen: 4
+  startScreen: 0
 --- !u!4 &1989350364
 Transform:
   m_ObjectHideFlags: 0
@@ -72834,7 +72831,6 @@ GameObject:
   - component: {fileID: 4458967246376271462}
   - component: {fileID: 4458967246376271461}
   - component: {fileID: 4458967246376271460}
-  - component: {fileID: 4458967246376271459}
   m_Layer: 8
   m_Name: GorillaPlayer
   m_TagString: Untagged
@@ -72976,11 +72972,8 @@ MonoBehaviour:
   handSurfaces:
     serializedVersion: 2
     m_Bits: 1
-  armStrength: 1.2
-  moveSpeed: 3.5
   maxSpeed: 7
   grabRadius: 0.18
-  desktopJumpSpeed: 4.6
   externalTracking: 1
   preferFloorTracking: 1
   deviceOriginEyeHeight: 1.6
@@ -72990,21 +72983,6 @@ MonoBehaviour:
   momentumWindow: 0.075
   handCorrectionSpeed: 8
   launchThreshold: 0.35
-  desktopAcceleration: 16
---- !u!114 &4458967246376271459
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4458967246376271389}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cecd2378e51406d4a89142af58c16b36, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  mouseSensitivity: 0.125
-  keyTurnSpeed: 110
 --- !u!114 &4458967246376271460
 MonoBehaviour:
   m_ObjectHideFlags: 0

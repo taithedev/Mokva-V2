@@ -53,7 +53,7 @@ namespace Mokra {
         [MenuItem("Mokra/Computer/Rebuild monitor and keyboard")]
         public static void Build(){
             if(EditorApplication.isPlayingOrWillChangePlaymode)throw new InvalidOperationException("Stop Play mode before rebuilding.");
-            var scene=SceneManager.GetActiveScene();if(scene.path!="Assets/Mokra/Generated/Main.unity")throw new InvalidOperationException("Rebuild targets the open Main map.");
+            var scene=SceneManager.GetActiveScene();if(scene.path!=MokraLocomotionBuild.MainScene)throw new InvalidOperationException("Open MainUPDATED before rebuilding its computer.");
             if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets/Mokra/Mokra OS","Desktop Hardware");
             var screen=scene.GetRootGameObjects().Single(g=>g.name=="Mokra Spawn Screen").GetComponent<MokraWardrobe>();
             var desk=scene.GetRootGameObjects().Single(g=>g.name=="Cube (4)").GetComponent<Renderer>();

@@ -12,8 +12,8 @@ namespace Mokra {
         static void Poll(){if(EditorApplication.isCompiling||EditorApplication.isPlayingOrWillChangePlaymode||!File.Exists("Logs/MokraMOS.request"))return;File.Delete("Logs/MokraMOS.request");try{Install();MokraComputerChecks.Run();File.WriteAllText("Logs/MokraMOS.result","M.O.S installed and verified");}catch(Exception e){File.WriteAllText("Logs/MokraMOS.error",e.ToString());Debug.LogException(e);}}
         [MenuItem("Mokra/Computer/Install M.O.S and wall board")]
         public static void Install(){
-            var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();if(scene.path!="Assets/Mokra/Generated/Main.unity")throw new InvalidOperationException("Open the Main map first.");
-            var screen=scene.GetRootGameObjects().Single(g=>g.name=="Mokra Spawn Screen").GetComponent<MokraWardrobe>();Undo.RecordObject(screen,"Set M.O.S room start");screen.startScreen=MokraOS.Screen.Rooms;
+            var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();if(scene.path!=MokraLocomotionBuild.MainScene)throw new InvalidOperationException("Open MainUPDATED first.");
+            var screen=scene.GetRootGameObjects().Single(g=>g.name=="Mokra Spawn Screen").GetComponent<MokraWardrobe>();Undo.RecordObject(screen,"Set M.O.S home screen");screen.startScreen=MokraOS.Screen.Home;
             var desk=scene.GetRootGameObjects().Single(g=>g.name=="Cube (4)").GetComponent<Renderer>();
             var old=scene.GetRootGameObjects().FirstOrDefault(g=>g.name=="M.O.S wall player board");if(old)Undo.DestroyObjectImmediate(old);
             var go=new GameObject("M.O.S wall player board",typeof(RectTransform),typeof(Canvas));Undo.RegisterCreatedObjectUndo(go,"Add wall board");

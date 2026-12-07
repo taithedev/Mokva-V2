@@ -72,6 +72,7 @@ namespace Mokra {
             receivedAt = Time.unscaledTime;
         }
         void LateUpdate() {
+            if (indices == null) Rebind();
             float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
             if (remote) {
                 if (Time.unscaledTime - receivedAt > .75f) Array.Clear(desired, 0, desired.Length);

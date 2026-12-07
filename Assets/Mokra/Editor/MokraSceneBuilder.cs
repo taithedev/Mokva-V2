@@ -105,7 +105,6 @@ namespace Mokra {
             MokraFacilityRelease.InstallInScene(scene);
             EditorSceneManager.SaveScene(scene,folder+"/TestMap.unity");
             EditorSceneManager.SaveScene(scene);
-            EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(scene.path,true)};
             AssetDatabase.SaveAssets();
         }
         static void AddModeConsole(MokraRound round) {

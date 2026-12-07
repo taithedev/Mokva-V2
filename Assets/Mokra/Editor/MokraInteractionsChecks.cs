@@ -29,7 +29,7 @@ namespace Mokra {
         }
         public static void FinishPlay(){
             Check(rag&&!rag.IsDown,"Ragdoll automatically recovers");Check(rag&&rag.GetComponent<MokraAvatar>().enabled,"Avatar IK resumes after recovery");
-            Check(player&&player.head.parent==cameraParent&&(player.head.localPosition-cameraLocal).sqrMagnitude<.0001f&&Quaternion.Angle(cameraRotation,player.head.localRotation)<.01f,"Ragdoll leaves tracked camera local pose untouched (desktop test)");
+            Check(player&&player.head.parent==cameraParent&&(player.head.localPosition-cameraLocal).sqrMagnitude<.0001f&&Quaternion.Angle(cameraRotation,player.head.localRotation)<.01f,"Ragdoll leaves the camera pose unchanged in the verification fixture");
             var rooms=UnityEngine.Object.FindObjectOfType<MokraRooms>();Check(rooms&&!rooms.CanPlayFight(null),"Missing/unverified peer cannot play-fight");
             report.AppendLine("Not verified: live PlayFab friendship/name persistence, two-client hit delivery, physical VR tracking/haptics, visual quality and Quest performance.");File.WriteAllText("Logs/MokraInteractionsChecks.txt",report.ToString());
         }

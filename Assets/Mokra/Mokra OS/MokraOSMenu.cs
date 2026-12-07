@@ -16,11 +16,11 @@ namespace Mokra {
         bool held,escapeRequested;float nextToggle;
         InputAction escapeAction;
         #region Input
-        void OnEnable(){escapeAction=new InputAction("Mokra OS",InputActionType.Button,"<Keyboard>/escape");escapeAction.performed+=EscapePressed;escapeAction.Enable();}
+        void OnEnable(){if(!Application.isEditor)return;escapeAction=new InputAction("Mokra OS",InputActionType.Button,"<Keyboard>/escape");escapeAction.performed+=EscapePressed;escapeAction.Enable();}
         void OnDisable(){escapeAction?.Dispose();escapeAction=null;escapeRequested=false;}
         void EscapePressed(InputAction.CallbackContext context){escapeRequested=true;}
         #endregion
-        internal bool IsVr => XRSettings.isDeviceActive && player && player.TrackingReady;
+        internal bool IsVr => player && player.VRActive && player.TrackingReady;
         static MokraOSMenu active;
         public static bool IsOpen => active && active.panel && active.panel.gameObject.activeSelf;
 
@@ -67,7 +67,7 @@ namespace Mokra {
         void Update() {
             if (!view||active!=this) return;
             bool menuHeld = Menu(XRNode.LeftHand) || Menu(XRNode.RightHand);
-            bool pcPressed = !IsVr && escapeRequested;escapeRequested=false;
+            bool pcPressed = Application.isEditor && !player.VRActive && escapeRequested;escapeRequested=false;
             if (((menuHeld && !held) || pcPressed)&&Time.unscaledTime>=nextToggle) {
                 nextToggle=Time.unscaledTime+.2f;
                 if (IsOpen) Close();
@@ -76,7 +76,7 @@ namespace Mokra {
             held = menuHeld;
         }
 
-        void OnGUI(){var e=Event.current;if(active==this&&e.type==EventType.KeyDown&&e.keyCode==KeyCode.Escape){escapeRequested=true;e.Use();}}
+        void OnGUI(){var e=Event.current;if(Application.isEditor&&active==this&&e.type==EventType.KeyDown&&e.keyCode==KeyCode.Escape){escapeRequested=true;e.Use();}}
         static bool Menu(XRNode node) =>
             InputDevices.GetDeviceAtXRNode(node).TryGetFeatureValue(CommonUsages.menuButton, out var pressed) && pressed;
 
@@ -86,7 +86,7 @@ namespace Mokra {
 
         public void OpenPage(MokraOS.Screen page){Open();if(panel)panel.OpenScreen(page);}
         public void Open() {
-            if (!view || !template) return;
+            if (!view || !template || (player.VRActive && !IsVr) || (!Application.isEditor && !IsVr)) return;
             if (!panel && portableScreen) {
                 panel = Instantiate(portableScreen);
                 panel.player = player; panel.rooms = template.rooms; panel.round = template.round;

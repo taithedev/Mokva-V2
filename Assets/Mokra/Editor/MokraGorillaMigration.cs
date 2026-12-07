@@ -22,7 +22,7 @@ namespace Mokra {
    // Preserve unsaved scene edits before importing or migrating anything in that scene.
    foreach(var entry in setup){if(string.IsNullOrEmpty(entry.path))continue;var scene=SceneManager.GetSceneByPath(entry.path);if(scene.IsValid()&&scene.isLoaded)EditorSceneManager.SaveScene(scene,Path.Combine(backup,Path.GetFileName(entry.path)),true);}
    EditorSceneManager.SaveOpenScenes();
-   var paths=AssetDatabase.FindAssets("t:Scene",new[]{"Assets/Mokra","Assets/bluh"}).Select(AssetDatabase.GUIDToAssetPath).Concat(setup.Select(s=>s.path)).Where(p=>!string.IsNullOrEmpty(p)).Distinct().ToArray();
+   var paths=new[]{MokraLocomotionBuild.MainScene,MokraLocomotionBuild.MonsterScene};
    string[] prefabs={"Assets/Mokra/Prefabs/Mokra Main Local Rig.prefab","Assets/Mokra/Prefabs/Mokra Local Player.prefab"};
    foreach(string p in paths.Concat(prefabs).Concat(new[]{Source})){if(!File.Exists(p))continue;string dest=Path.Combine(backup,p);Directory.CreateDirectory(Path.GetDirectoryName(dest));File.Copy(p,dest,true);}
    var report=new StringBuilder();
@@ -77,7 +77,7 @@ namespace Mokra {
    foreach(var target in new[]{binding.leftTarget,binding.rightTarget})if(target)target.SetParent(g.transform,true);
    if(binding.avatar){binding.avatar.transform.SetParent(g.transform,true);binding.avatar.head=player.head;binding.avatar.leftHand=binding.leftTarget;binding.avatar.rightHand=binding.rightTarget;binding.avatar.useLocalFingerInput=true;foreach(var c in binding.avatar.GetComponentsInChildren<Collider>(true))c.gameObject.layer=layer;}
    var testing=g.GetComponent<MokraStaffTesting>();if(testing){testing.locomotion=null;testing.gorilla=g;testing.player=player;}
-   var desktop=g.GetComponent<MokraDesktopView>()??g.gameObject.AddComponent<MokraDesktopView>();desktop.enabled=true;
+   if(g.TryGetComponent<MokraDesktopView>(out var desktop))desktop.enabled=false;
    var oldCamera=old.headCollider.GetComponent<Camera>();var camera=g.headCollider.GetComponent<Camera>();if(oldCamera&&camera)map[oldCamera]=camera;
    foreach(var canvas in roots.SelectMany(r=>r.GetComponentsInChildren<Canvas>(true)))if(canvas.worldCamera==oldCamera)canvas.worldCamera=camera;
    var oldRb=old.GetComponent<Rigidbody>();if(oldRb)map[oldRb]=rb;

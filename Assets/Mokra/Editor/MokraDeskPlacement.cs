@@ -15,7 +15,7 @@ namespace Mokra {
         [MenuItem("Mokra/Computer/Place on current desk")]
         public static void Place(){
             var scene=SceneManager.GetActiveScene();
-            if(scene.path!="Assets/Mokra/Generated/Main.unity")throw new InvalidOperationException("Placement requires the currently selected Main map.");
+            if(scene.path!=MokraLocomotionBuild.MainScene)throw new InvalidOperationException("Open MainUPDATED before placing its computer.");
             var desk=scene.GetRootGameObjects().Single(g=>g.name=="Cube (4)").GetComponent<Renderer>();
             var screen=scene.GetRootGameObjects().Single(g=>g.name=="Mokra Spawn Screen").GetComponent<MokraWardrobe>();
             var root=screen.transform.Find("Compact industrial computer");

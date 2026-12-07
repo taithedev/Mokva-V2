@@ -129,7 +129,7 @@ namespace Mokra {
 
                     Extra(3,48,464,"LIGHT DETAIL / " + levels[comfort.detail]);
 
-                    Extra(4,420,464,"MOUSE SPEED / " + levels[comfort.sensitivity]);
+                    Extra(4,420,464,"TURN SENSITIVITY / " + levels[comfort.sensitivity]);
 
 #if PHOTON_UNITY_NETWORKING && PUN_2_OR_NEWER
 
